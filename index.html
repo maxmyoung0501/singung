@@ -1,7 +1,8 @@
 ﻿<!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="utf-8"><meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>신궁백련 · 달빛 사실풍</title>
 <style>
@@ -354,10 +355,10 @@
     bowCamUp: -0.305
   };
   const BALLISTIC = {
-    V0: 62.0,          // 끝까지 당겼을 때 고정 발사 속력 (m/s)
-    G: 4.5,            // 중력 (25m~0.36m / 50m~1.46m / 88m~4.61m 낙차)
-    CURVE_KICK: 6.4,   // 1바퀴 감기 초기 옆 방향 밀어내기 (m/s)
-    CURVE_PULL: 14.5,  // 1바퀴 감기 비행 중 회전 가속 복귀 (m/s^2)
+    V0: 44.0, WK: 0.5036,          // 끝까지 당겼을 때 고정 발사 속력 (m/s)
+    G: 2.266,            // 중력 (25m~0.36m / 50m~1.46m / 88m~4.61m 낙차)
+    CURVE_KICK: 4.542,   // 1바퀴 감기 초기 옆 방향 밀어내기 (m/s)
+    CURVE_PULL: 7.303,  // 1바퀴 감기 비행 중 회전 가속 복귀 (m/s^2)
     DT: 1 / 120        // 고정 적분 간격
   };
   const BOW_LAUNCH_POS = new THREE.Vector3(0, 2.04, 8.95);
@@ -3128,7 +3129,7 @@
   }
   function stepBallistic(pos, vel, dt, windAccel, turnsInt) {
     vel.y -= BALLISTIC.G * dt;
-    vel.x += windAccel * dt;
+    vel.x += windAccel * BALLISTIC.WK * dt;
     if (turnsInt === 1) vel.x -= BALLISTIC.CURVE_PULL * dt;
     else if (turnsInt === -1) vel.x += BALLISTIC.CURVE_PULL * dt;
     pos.addScaledVector(vel, dt);
@@ -3171,7 +3172,7 @@
     let groundImpact = null;
     const st = getStageCfg(state.stageId);
     const isAquatic = (st.env === "lake" || st.env === "waterfall" || st.env === "ferry");
-    const maxT = 1.95;
+    const maxT = 2.9;
     let elapsed = 0;
 
     for (let s = 1; elapsed < maxT; s++) {
@@ -3244,7 +3245,7 @@
       const vel = createLaunchVel(ax, ay, turnsInt);
       const tCurFuture = getTargetPosAtTime(t, state.simTime + tFlight);
       let prev = pos.clone(), crossPt = null, crossT = tFlight;
-      for (let el = BALLISTIC.DT; el < 1.9; el += BALLISTIC.DT) {
+      for (let el = BALLISTIC.DT; el < 2.85; el += BALLISTIC.DT) {
         stepBallistic(pos, vel, BALLISTIC.DT, wind, turnsInt);
         if (prev.z >= tCurFuture.z && pos.z <= tCurFuture.z) {
           const frac = (prev.z - tCurFuture.z) / Math.max(1e-6, prev.z - pos.z);
@@ -3608,10 +3609,7 @@
       const mainH = reqTargetsHit[reqTargetsHit.length - 1];
       const mainT = mainH.target;
       const cutPts = simRes.pathPoints.slice(0, Math.max(2, (mainH.uIdx || simRes.pathPoints.length - 1) + 1));
-      simRes.hits.forEach(h => {
-        if (h.target && h.target !== mainT) completeTargetHit(h.target);
-        if (h.obs) { h.obs.broken = true; h.obs.grp.visible = false; }
-      });
+      state.cineDefer = simRes.hits.filter(h => h.target !== mainT).map(h => ({ h, u: h.uIdx / Math.max(1, mainH.uIdx) }));
       startBreakthroughCine(mainT, cutPts, state.tech, nockWorld, tipWorld);
       state.pullStarted = false; state.isPreWinding = false; state.turns = 0; state.tech = "yuseong"; state.windDegTotal = 0;
       state.pull = 0; state.rawDragDown = 0; state.rawDragSide = 0;
@@ -3856,7 +3854,7 @@
             const hitRad = ob.kind === "shield" ? ob.r * 1.02 : ob.r * 0.85;
             if (Math.abs(ptZ.x - ob.x) <= hitRad && Math.abs(ptZ.y - ob.y) <= halfH) {
               if (pierce && ob.pierceable) {
-                f.appliedObs.add(ob); ob.broken = true; ob.grp.visible = false;
+                f.appliedObs.add(ob); ob.broken = true; breakShield(ob);
                 audio.playMaterialImpact("wood", true);
               } else {
                 blockedObs = ob;
@@ -3884,7 +3882,7 @@
         }
         if (stopped) break;
 
-        if (f.pos.y <= 0.08 || f.elapsed >= 1.95) {
+        if (f.pos.y <= 0.08 || f.elapsed >= 2.9) {
           stopped = true;
           if (!hitAnything && !blockedObs) recordMissedArrow(f.pos, f.vel, isAquatic);
           break;
@@ -3910,6 +3908,7 @@
       flyingArrowMesh.rotateZ(f.spinAng);
 
       if (stopped) {
+        arrowEnd(f, blockedObs);
         flyingArrowMesh.visible = false;
         flyingArrowMesh.scale.setScalar(1.0);
         moonTrailLine.visible = false;
@@ -4039,7 +4038,7 @@
       const latAxis = new THREE.Vector3().crossVectors(flyDir, upVec);
       if (latAxis.lengthSq() < 1e-5) latAxis.set(1, 0, 0);
       latAxis.normalize().multiplyScalar(sideSign);
-      bowGroup.visible = (tSec < 0.35 || (camType === 3 && tSec >= 2.00));
+      bowGroup.visible = tSec < 0.5;
 
       if (tSec < 0.35) {
         // 1. 0~0.35s 응축
@@ -4085,9 +4084,9 @@
         const instantSpeed = 2.45 * Math.pow(Math.max(0.02, k), 1.45) * sPos.distanceTo(tPos);
         c.log.push({ t: Number(tSec.toFixed(3)), p: Number(c.p.toFixed(3)), speed: Number(instantSpeed.toFixed(2)), camType });
 
-        const pathU = u * 0.91;
-        const arrowPos = getBallisticPoint(c.pathPts, pathU);
-        const nextPos  = getBallisticPoint(c.pathPts, Math.min(1, pathU + 0.025));
+        const pathU = cineU(tSec);
+        const arrowPos = cineTip(c, pathU);
+        const nextPos  = cineTip(c, Math.min(1.02, pathU + 0.025));
         const localDir = new THREE.Vector3().subVectors(nextPos, arrowPos).normalize();
         const sideDir = new THREE.Vector3().crossVectors(localDir, upVec);
         if (sideDir.lengthSq() < 1e-5) sideDir.set(1, 0, 0);
@@ -4187,7 +4186,7 @@
         // 4. 1.33~2.00s 관통
         const dtAfter = tSec - 1.33;
         const targetObj = state.targets[c.targetIdx];
-        const peak = c.peakSpeed || 14.0;
+        const peak = 26.0;
         const postSpd = dtAfter <= 0.34
           ? peak * (0.86 - (dtAfter / 0.34) * 0.18)
           : peak * Math.max(0.24, 0.68 - ((dtAfter - 0.34) / 0.33) * 0.44);
@@ -4257,7 +4256,7 @@
         } else if (camType === 3) {
           // ③ 뒤돌아본 사수 (표적 너머에서 연기·표적 잔해와 먼 사수 활을 함께 잡기)
           camera.fov = 56;
-          bowGroup.visible = true;
+          bowGroup.visible = false;
           bowGroup.scale.setScalar(CONFIG.bowScale * 2.2);
           bowGroup.position.copy(BOW_LAUNCH_POS);
           bowGroup.lookAt(tPos);
@@ -4840,6 +4839,7 @@
   // ============================================================================
   // [그래픽 모듈 1] 렌더러 · 질감 · 모델링 도구 (클로드 제작, 게임 규칙과 분리)
   // ============================================================================
+  let breakShield, arrowEnd, cineU, cineTip;
   const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -5177,15 +5177,18 @@
     const hl = handLamp({ x: 0, y: 0.17, z: -0.28 }); hl.scale.setScalar(s); hl.rotation.z = side * 1.2; hl.position.set(0, 0.02, 0); lan.add(hl);
     const li = new THREE.PointLight(0xff9c42, 2.0, 4.5 * s, 1.5); li.position.y = 0.25; lan.add(li); sparksGroup.add(g); g.add(lan);
     const co = { grp: g, fig, upper: new THREE.Group(), lanGrp: lan, inkMats: [], rollSide: side, smokeAcc: 0, worldOrigin: g.position.clone(), art: { body, tip, blade, m, side, t0: state.cine.t, li, glow: hl.userData.glow, s } };
-    state.cine.collapseObj = co;
+    state.cine.collapseObj = co; co.age = 0; co.inCine = state.phase === "cinematic"; fallen.push(co);
   };
+  const fallen = [];
   const _stepSim0 = stepSim;
   stepSim = function (dt) {
-    _stepSim0(dt); const co = state.cine.collapseObj, a = co && co.art; if (!a) return;
-    const t = Math.max(0, state.cine.t - a.t0), k = sstep(0, 0.34, t), f = sstep(0.4, 0.95, t);
+    _stepSim0(dt); const wd = dt * (state.phase === "cinematic" ? 1 : getTimeScale()); for (let i = fallen.length - 1; i >= 0; i--) { const co = fallen[i], a = co.art; co.age += wd;
+    const t = co.age, k = sstep(0, 0.34, t), f = sstep(0.4, 0.95, t);
     co.fig.position.y = 0; a.body.morphTargetInfluences[0] = k; a.tip.rotation.set(-0.12 * Math.sin(Math.min(1, t / 0.18) * 3.14), 0, a.side * f * f * 1.38); a.tip.position.set(-a.side * f * 0.1 * a.s, f * 0.17 * a.s, 0);
+    if (a.arrow) { a.arrow.position.y = a.arrowY - k * 0.5; a.arrow.visible = a.m.opacity > 0.4; }
     if (a.blade) { a.blade.position.set(0, -k * 0.5, 0); a.blade.rotation.x = f * 0.4; a.blade.visible = f < 0.6; }
     const off = 1 - sstep(0.75, 1.15, t) * 0.85; a.li.intensity = 2 * off; a.glow.material.opacity = 0.62 * off; renderer.shadowMap.needsUpdate = true;
+    if (!co.inCine && t > 2.6) { const o = Math.max(0, 1 - (t - 2.6) / 0.9); a.m.opacity = o; co.lanGrp.visible = o > 0.4; if (o <= 0) { sparksGroup.remove(co.grp); fallen.splice(i, 1); } } }
   };
 
   // ---------------------------------------------------------------------------
@@ -5292,7 +5295,7 @@
       const tails = [-1, 0, 1].map(a => { const L = (a ? 0.75 : 1.15) * s, g = gridG(1, 22, () => [0, 0, 0]), q = new THREE.Mesh(g, a ? MATS.red() : MATS.redAlt()); { const N = g.attributes.normal; for (let i = 0; i < N.count; i++) N.setXYZ(i, 0, 0.3, 0.95); } q.frustumCulled = false; q.userData = { a, L }; q.position.set(a * w * 0.42, a ? -0.24 * s : -hD, 0.0); B.add(q); return q; });
       const wd = Math.sign(st.wind || -1), line = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 5), new THREE.MeshBasicMaterial({ color: 0xe9ddc0 })); line.frustumCulled = false; G.add(line); const base = new THREE.Group(); G.add(base);
       const kb = new Kit(); kb.add("wood", cylG(0.05, 0.07, 1.0, 8), 0, 0.5, 0).add("wood", cylG(0.045, 0.045, 0.62, 8), 0, 0.86, 0, 0, 0, Math.PI / 2); [-1, 1].forEach(a => { kb.add("woodDk", cylG(0.24, 0.24, 0.045, 16), a * 0.2, 0.86, 0, 0, 0, Math.PI / 2); }); kb.add("rope", cylG(0.15, 0.15, 0.36, 14), 0, 0.86, 0, 0, 0, Math.PI / 2).add("stone", rockG(9, 0.5), 0.2, 0.05, 0.1, 0, 0, 0, 0.3).add("stone", rockG(12, 0.6), -0.22, 0.04, -0.05, 0, 0, 0, 0.26); kb.done(base);
-      m.onBeforeRender = () => { const T = state.simTime; tails.forEach(q => { const P = q.geometry.attributes.position, { a, L } = q.userData; for (let j = 0, n = 0; j <= 22; j++) { const v = j / 22, bx = wd * v * v * L * 0.75 + Math.sin(T * 5 - v * 7 + a) * 0.07 * s * v, by = -v * L * (1 - v * 0.25), bz = Math.sin(T * 4.2 - v * 6 + a * 2) * 0.09 * s * v, hw = 0.032 * s * (1 - v * 0.35); P.setXYZ(n++, bx - hw, by, bz); P.setXYZ(n++, bx + hw, by + hw * 0.4 * wd, bz + Math.sin(T * 6 - v * 9) * 0.02 * s); } P.needsUpdate = true; });
+      m.onBeforeRender = () => { if (t.cut) line.visible = false; const T = state.simTime; tails.forEach(q => { const P = q.geometry.attributes.position, { a, L } = q.userData; for (let j = 0, n = 0; j <= 22; j++) { const v = j / 22, bx = wd * v * v * L * 0.75 + Math.sin(T * 5 - v * 7 + a) * 0.07 * s * v, by = -v * L * (1 - v * 0.25), bz = Math.sin(T * 4.2 - v * 6 + a * 2) * 0.09 * s * v, hw = 0.032 * s * (1 - v * 0.35); P.setXYZ(n++, bx - hw, by, bz); P.setXYZ(n++, bx + hw, by + hw * 0.4 * wd, bz + Math.sin(T * 6 - v * 9) * 0.02 * s); } P.needsUpdate = true; });
         base.position.set(t.baseX - G.position.x - wd * 1.3, -G.position.y, 1.8); const A = V3(0, 0, 0), Bp = base.position.clone().add(V3(0, 0.98, 0)), d = Bp.clone().sub(A), l = d.length(); line.position.copy(A).addScaledVector(d, 0.5); line.scale.set(px * 0.62, l, px * 0.62); line.quaternion.setFromUnitVectors(V3(0, 1, 0), d.normalize()); };
     } else if (def.kind === "orb") {
       const s = r / 0.21, keep = [t.crackGrp, t.glow]; wipe(keep); t.glow.material.opacity = 0.42;
@@ -5363,7 +5366,7 @@
 
   const TONE = { lake: [0x5b6fa8, 0x1d2036, 0x36466e], bamboo: [0x6f9a94, 0x1a221c, 0x2c4a4c], waterfall: [0x7c9ccc, 0x1c2430, 0x35506e], cliff: [0x7f97c8, 0x221f26, 0x3a4a6e], ruin: [0x7c96cc, 0x24242c, 0x32456c], snow: [0x9ab4e4, 0x4a5468, 0x566c92], market: [0x7086c0, 0x2c2224, 0x2c3558], ferry: [0x7890b4, 0x1c2026, 0x3a4a60], fortress: [0x7a8cba, 0x2a201c, 0x30395a], heukru: [0x9a7ca4, 0x301a1c, 0x4a2438] };
   buildStageEnv = function (st) {
-    clearGroup(envRoot); lampSpots = []; fires = []; _seed = st.id * 7919 + 13; state.flags = []; state.boatObj = null;
+    clearGroup(envRoot); acts.length = 0; fallen.length = 0; state.cineDefer = []; rel = null; lampSpots = []; fires = []; _seed = st.id * 7919 + 13; state.flags = []; state.boatObj = null;
     const E = st.env, wet = E === "lake" || E === "waterfall" || E === "ferry", k = new Kit(), Z = BOW_LAUNCH_POS.z;
     waterMesh.visible = wet; groundMesh.visible = false; pineInst.visible = false; reedInst.visible = false; mistBands.forEach(m => { m.visible = false; });
     snowPoints.visible = E === "snow"; rainLines.visible = E === "ferry"; waterUniforms.uRainRipples.value = E === "ferry" ? 1 : 0; waterUniforms.uSplitStrength.value = 0;
@@ -5458,6 +5461,196 @@
     if (d < 3.4 * s) { const v = camera.position.clone().sub(_look); v.y = Math.max(v.y, 0.7 * s); v.normalize(); camera.position.lerp(_look.clone().addScaledVector(v, 3.4 * s), w); }
     camera.position.y = Math.max(camera.position.y, o.worldOrigin.y + 0.5); _qa.copy(camera.quaternion); camera.lookAt(_look); const to = camera.quaternion.clone(); camera.quaternion.copy(_qa).slerp(to, w * 0.94); camera.updateMatrixWorld(true);
   };
+  // ============================================================================
+  // [그래픽 모듈 4] 원인 → 과정 → 결과: 발사, 비행, 명중 뒤의 반응
+  // 원칙: 화살은 활에 걸려 있던 바로 그 자리에서 떠나고, 닿은 뒤에만 무언가가 부서지며, 결과는 그 자리에 남는다
+  // ============================================================================
+  const acts = [], NOCK_L = 1.0525, FLY_L = 0.82, SNAP = 0.06, FP_POS = V3(0, 2.05, 9.8), ZF = V3(0, 0, 1);
+  let rel = null; // 방금 놓은 활의 상태
+  const act = (dur, fn, end) => acts.push({ t: 0, dur, fn, end });
+  const ARROW = fineArrow(0.74, 1);
+  let lastPlant = null;
+  function plantArrow(parent, tipW, dirW, sc, sink) { // 화살촉이 tipW에 박힌 화살을 남긴다
+    const a = ARROW.clone(), d = dirW.clone().normalize(), p = tipW.clone().addScaledVector(d, -FLY_L * sc + (sink === undefined ? 0.16 : sink) * sc), q = new THREE.Quaternion().setFromUnitVectors(ZF, d);
+    a.scale.setScalar(sc); parent.updateWorldMatrix(true, false); const inv = parent.matrixWorld.clone().invert(), m = new THREE.Matrix4().compose(p, q, V3(sc, sc, sc)).premultiply(inv); m.decompose(a.position, a.quaternion, a.scale); const fat = 1 + 1.9 * sstep(12, 34, BOW_LAUNCH_POS.z - tipW.z); a.scale.x *= fat; a.scale.y *= fat; a.children[0].castShadow = true; parent.add(a); lastPlant = { a, tipW: tipW.clone(), sc, fat, len: FLY_L }; return a;
+  }
+  const stuckIn = (parent, tip, dir, sc, sink) => plantArrow(parent, tip, V3(dir.x + 0.16, dir.y - 0.42, dir.z), sc * 1.2, sink); // 박히며 꼬리가 들려 대가 보인다
+  function puff(pos, col, n, size, rise) { for (let i = 0; i < n; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, color: col, transparent: true, opacity: 0.6, depthWrite: false })), a = i / n * 6.28 + Math.random(), v = size * (0.7 + Math.random()); s.position.copy(pos); s.scale.setScalar(size * 0.5); sparksGroup.add(s); act(0.9, (t, dt) => { const k = t / 0.9; s.position.x += Math.cos(a) * v * dt * (1 - k); s.position.z += Math.sin(a) * v * dt * (1 - k); s.position.y += rise * size * dt * (1 - k); s.scale.setScalar(size * (0.5 + k * 1.3)); s.material.opacity = 0.6 * (1 - k); }, () => sparksGroup.remove(s)); } }
+  const ringTx = createRadialGlowTexture([[0, "rgba(255,255,255,0)"], [0.7, "rgba(255,255,255,0)"], [0.84, "rgba(230,242,255,0.9)"], [1, "rgba(255,255,255,0)"]]);
+  function splash(pos, sc) { for (let j = 0; j < 3; j++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: ringTx, transparent: true, depthWrite: false, opacity: 0 })); m.rotation.x = -Math.PI / 2; m.position.set(pos.x, 0.03, pos.z); sparksGroup.add(m); act(1.5 + j * 0.25, t => { const k = Math.max(0, t - j * 0.25) / 1.5; m.scale.setScalar(sc * (0.3 + k * 2.6)); m.material.opacity = k > 0 ? 0.8 * (1 - k) : 0; }, () => sparksGroup.remove(m)); } puff(pos.clone().setY(0.1), 0xdcecff, 7, sc * 0.5, 3.2); }
+  const flySc = z => Math.max(1, Math.abs(BOW_LAUNCH_POS.z - z) / 16), drop = (o, vy, floor, spin, dur, done) => { let v = vy, rest = false; act(dur || 2.2, (t, dt) => { if (rest) return; v -= 9 * dt; o.position.y += v * dt; o.rotation.x += spin[0] * dt; o.rotation.z += spin[1] * dt; if (o.position.y <= floor) { o.position.y = floor; if (Math.abs(v) < 1.6) { rest = true; if (done) done(); } else { v = -v * 0.28; spin[0] *= 0.4; spin[1] *= 0.4; if (done) { done(); done = null; } } } }); };
+
+  breakShield = function (ob) { // 화살이 지나간 뒤 널판이 갈라져 흩어진다
+    ob.broken = true; const wood = [], g = ob.grp, r = ob.r, fl = -ob.y + 0.06; g.clear();
+    for (let i = -3; i <= 3; i++) for (const s of [1, -1]) { const h = Math.sqrt(Math.max(0.04, 1 - Math.pow(i / 3.6, 2))) * r, m = new THREE.Mesh(boxG(r * 0.27, h * (0.8 + Math.random() * 0.3), 0.1, 0.9), MATS.wood()); m.castShadow = true; m.position.set(i * r * 0.283, s * h * 0.5, 0); g.add(m); const vx = (i * 0.5 + Math.random() - 0.5) * 1.3, vz = -(1.2 + Math.random() * 2.2) * (1 - Math.abs(i) * 0.15); drop(m, 0.6 + Math.random() * 1.6, fl, [-(2 + Math.random() * 5), (Math.random() - 0.5) * 5], 2.6); act(0.8, (t, dt) => { m.position.x += vx * dt; m.position.z += vz * dt; }); }
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.055 * r + 0.012, 8, 36), MATS.iron()); ring.castShadow = true; g.add(ring); drop(ring, 0, -ob.y + 0.1, [-1.9, 0], 2.4); puff(V3(ob.x, ob.y, ob.z), 0x9a7c5c, 6, r * 0.8, 0.5);
+  };
+  const toPlane = z => { const p = lastTip.clone(); if (lastDir.z < -0.2) { const k = (z - p.z) / lastDir.z; if (Math.abs(k) < 3) p.addScaledVector(lastDir, k); } return p; };
+  // 맞은 표적의 반응
+  const gHalf = [0, 1].map(i => { const pts = gourdFine.parameters.points, a = new THREE.LatheGeometry(pts, 18, i * Math.PI, Math.PI), b = new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p.x * 0.88, p.y * 0.95)), 18, i * Math.PI, Math.PI); return mergeGeos([{ g: a, c: 0xe0a95a }, { g: b, c: 0xf6e6c0 }]); });
+  const _hit0 = completeTargetHit;
+  completeTargetHit = function (t, keep) {
+    if (!t || t.done) return; const tip = toPlane(getTargetWorldPos(t).z), dir = lastDir.clone(), sc = lastSc, cine = state.phase === "cinematic"; _hit0(t, keep); react(t, tip, dir, sc, cine);
+  };
+  function swing(p, amp, w, decay, dur) { act(dur, t => { p.rotation.x = -amp * Math.sin(w * t) * Math.exp(-decay * t); }); }
+  function react(t, tip, dir, sc, cine) {
+    const G = t.grp, k = t.kind, p = t.pivotGrp, fl = -t.baseY; if (k === "wuxiaEnemy") { const co = fallen[fallen.length - 1]; if (co && !cine && Math.abs(dir.z) > 0) { co.art.arrow = plantArrow(co.art.tip, co.worldOrigin.clone().add(V3(0.06 * co.art.s, 1.12 * co.art.s, 0.12 * co.art.s)), V3(dir.x - 0.3, dir.y - 0.12, dir.z), Math.min(sc, 1.1 * co.art.s), 0.2); co.art.arrowY = co.art.arrow.position.y; } return; }
+    G.visible = true; G.scale.setScalar(1); G.updateMatrixWorld(true);
+    if (k === "lantern") { if (!cine) stuckIn(t.body, tip, dir, sc, 0.3); if (p) { swing(p, 0.5, 4.6, 0.75, 5); } if (t.glow && !t.isLightSrc) t.glow.material.opacity = 0.75; }
+    else if (k === "gourd") {
+      const s = t.body.scale.x, S = 1.12 * (t.r / 0.21), wp = V3(0, 0, 0); t.body.getWorldPosition(wp); G.worldToLocal(wp); t.body.visible = false;
+      gHalf.forEach((g, i) => { const m = new THREE.Mesh(g, t.paperMat), a = i ? -1 : 1; m.scale.setScalar(S); m.position.copy(wp); m.castShadow = true; G.add(m); act(0.75, (q, dt) => { m.position.x += a * 1.1 * dt; m.position.z -= 1.0 * dt; }); drop(m, 0.9, fl + 0.13 * S, [-1.6, -a * 2.6], 2.6, () => { const w = V3(0, 0, 0); m.getWorldPosition(w); puff(w, 0x8f8468, 4, 0.5, 0.4); }); }); swing(p, 0.75, 6, 0.9, 4.5);
+    } else if (k === "windbell") { const b = new THREE.Group(), wp = V3(0, 0, 0); t.body.getWorldPosition(wp); G.worldToLocal(wp); G.add(b); b.position.copy(wp); t.body.position.set(0, 0, 0); b.add(t.body); p.children.slice(1).forEach(o => { o.visible = false; }); p.scale.y = 0.6; act(0.5, (q, dt) => { b.position.z -= 1.4 * dt; }); drop(b, 0.7, fl + 0.18 * t.r / 0.2, [-3.1, 0.8], 2.8, () => { const w = V3(0, 0, 0); b.getWorldPosition(w); puff(w, 0x8f8468, 6, 0.8, 0.5); }); swing(p, 0.8, 7, 1.1, 4); if (!cine) bounceArrow(tip, dir, sc); }
+    else if (k === "alarmBell") { swing(p, 0.62, 3.6, 0.5, 6); if (!cine) bounceArrow(tip, dir, sc); }
+    else if (k === "iceBell") { G.visible = true; t.body.visible = false; p.children.slice(1).forEach(o => { o.visible = false; }); p.scale.y = 0.6; swing(p, 0.7, 7, 1, 4); }
+    else if (k === "orb") { t.body.visible = false; if (t.glow) t.glow.visible = false; if (t.crackGrp) t.crackGrp.visible = false; }
+    else if (k === "woodenDummy") { const b = new THREE.Group(); b.position.y = fl; G.children.slice().forEach(o => { o.position.y -= fl; b.add(o); }); G.add(b); if (!cine) stuckIn(b, tip, dir, sc, 0.25); let hit = false; act(1.5, q => { const a = q < 0.12 ? -0.05 * q / 0.12 : -0.05 - 1.5 * Math.pow(Math.min(1, (q - 0.12) / 0.72), 2.3); b.rotation.x = Math.max(-1.5, a) + (q > 0.84 ? 0.05 * Math.sin((q - 0.84) * 18) * Math.exp(-(q - 0.84) * 9) : 0); if (q > 0.84 && !hit) { hit = true; puff(V3(t.baseX, 0.2, t.baseZ - t.baseY), 0x9c9484, 8, 0.9, 0.5); } }); }
+    else if (k === "kite") { t.cut = true; const w = Math.sign(getStageCfg(state.stageId).wind || -1), b = t.body; if (!cine) stuckIn(b, tip, dir, sc, 0.22); act(4.5, (q, dt) => { b.position.x += w * (1.2 + q * 1.5) * dt; b.position.y += (q < 0.5 ? 1.6 : -0.75) * dt; b.position.z -= (0.8 + q) * dt; b.rotation.z += w * (0.9 + Math.sin(q * 5) * 1.6) * dt; b.rotation.x = Math.sin(q * 3.7) * 0.5; }, () => { b.visible = false; }); }
+  }
+  function bounceArrow(tip, dir, sc) { // 단단한 것에 맞은 화살은 튕겨 떨어진다
+    const a = plantArrow(sparksGroup, tip, dir, sc, 0); lastPlant = null; let v = V3(dir.x * -2 + (Math.random() - 0.5) * 1.6, 2.2, 3.4), rest = false; const wet = waterMesh.visible;
+    for (let i = 0; i < 9; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowSpriteTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); s.position.copy(tip); s.scale.setScalar(0.16 * sc); sparksGroup.add(s); const q = V3((Math.random() - 0.5) * 4, Math.random() * 3, Math.random() * 3); act(0.45, (t, dt) => { q.y -= 9 * dt; s.position.addScaledVector(q, dt); s.material.opacity = 1 - t / 0.45; }, () => sparksGroup.remove(s)); }
+    act(3, (t, dt) => { if (rest) return; v.y -= 9 * dt; a.position.addScaledVector(v, dt); a.rotateY(5.5 * dt); if (a.position.y < 0.05) { a.position.y = 0.05; rest = true; if (wet) { splash(a.position, sc * 0.5); a.visible = false; } else { a.rotation.set(0, a.rotation.y, 0); puff(a.position, 0x8f8468, 3, 0.4, 0.3); } } });
+  }
+  arrowEnd = function (f, ob) { // 비행이 끝난 화살이 그 자리에서 어떻게 됐는지
+    if (ob) lastTip.copy(toPlane(ob.z + (ob.kind === "shield" ? 0.06 : ob.r)));
+    if (ob) { if (ob.kind === "shield") { stuckIn(ob.grp, lastTip, lastDir, lastSc, 0.12); const g = ob.grp; act(0.4, t => { g.rotation.x = -0.05 * Math.sin(t * 40) * Math.exp(-t * 11); }, () => { g.rotation.x = 0; }); puff(lastTip, 0x9a7c5c, 4, 0.4, 0.3); } else bounceArrow(lastTip, lastDir, lastSc); }
+    else if (f.pos.y <= 0.1 && f.appliedTgt.size) landArrow(f.pos, f.vel, waterMesh.visible);
+  };
+  function landArrow(pos, vel, wet) {
+    const sc = flySc(pos.z), d = vel.clone().normalize(); while (missedArrowList.length >= 5) missedGroup.remove(missedArrowList.shift().mesh); const gp = V3(pos.x, 0.03, pos.z), steep = V3(d.x, Math.min(d.y, -0.34), d.z).normalize();
+    const m = plantArrow(missedGroup, gp, steep, sc, 0.2); missedArrowList.push({ mesh: m, isWater: wet, baseY: m.position.y, phase: state.simTime }); if (wet) splash(gp, sc * 0.6); else { puff(gp, 0xa59a80, 6, 0.32 * sc, 0.8); const q0 = m.quaternion.clone(), ax = V3(1, 0, 0); act(0.5, t => { m.quaternion.copy(q0).multiply(_q.setFromAxisAngle(ax, 0.09 * Math.sin(t * 46) * Math.exp(-t * 9))); }, () => m.quaternion.copy(q0)); }
+  }
+  recordMissedArrow = (pos, vel, wet) => landArrow(pos, vel, wet);
+  create3DArrowMesh = (g, sc, len) => fineArrow(len || 0.74, sc || 1);
+
+  // --- 발사 ---
+  const lastTip = V3(0, 0, 0), lastDir = V3(0, 0, -1); let lastSc = 1;
+  const nockTip = () => { nockedArrowMesh.updateWorldMatrix(true, false); return nockedArrowMesh.localToWorld(V3(0, 0, NOCK_L)); };
+  const arrowQ = o => { const q = new THREE.Quaternion(); o.getWorldQuaternion(q); return q; };
+  const _release0 = releaseShot;
+  releaseShot = function () {
+    const e0 = Math.pow(Math.max(0, Math.min(1, state.pull)), 0.85), deg = state.windDegTotal, sh = state.shotsFired; _release0(); if (state.shotsFired === sh) return;
+    rel = { t: 0, e0, deg, pos: bowGroup.position.clone(), quat: bowGroup.quaternion.clone(), tip: null, q: null, trail: [] };
+    nockedArrowMesh.visible = true; if (state.flight) state.flight.acc = -SNAP; flyingArrowMesh.visible = false; poseReleased();
+    { const pp = state.cine.pathPts; rel.v0 = state.flight ? state.flight.vel.clone().normalize() : pp[1].clone().sub(pp[0]).normalize(); }
+    if (state.phase === "cinematic") { state.cine.defer = state.cineDefer || []; state.cineDefer = []; state.cine.pt = null; }
+  };
+  function poseReleased() { // 시위가 튕기고, 활채가 떨고, 손이 뒤로 빠진다
+    const t = rel.t, back = sstep(0.5, 0.95, t), restP = bowGroup.position.clone(), restQ = bowGroup.quaternion.clone(), cine = state.phase === "cinematic"; if (cine || state.phase === "flying" || back < 1) { if (cine) { bowGroup.position.copy(rel.pos); bowGroup.quaternion.copy(rel.quat); } else { bowGroup.position.copy(rel.pos).lerp(restP, back); bowGroup.quaternion.copy(rel.quat).slerp(restQ, back); } }
+    const tt = Math.max(0, t - SNAP), e = t < SNAP ? rel.e0 * (1 - Math.pow(t / SNAP, 1.7)) : 0, osc = t < SNAP ? 0 : Math.sin(tt * 62) * Math.exp(-tt * 8), { leftTip, rightTip } = rebuildBowLimb(e + Math.max(0, osc) * 0.1, osc * 0.006), z = mixN(leftTip.z, 0.56, e) - osc * 0.05;
+    tipCapL.position.copy(leftTip); tipCapR.position.copy(rightTip); tipGlowL.position.copy(leftTip); tipGlowR.position.copy(rightTip); updateBowString(leftTip, V3(0, 0.074, z), rightTip, rel.deg / 360 * (1 - sstep(0, 0.3, t)));
+    const fly = t < SNAP; if (state.phase !== "ready" || fly) { nockedArrowMesh.visible = fly; nockedArrowMesh.position.set(0, 0.082, z); }
+    bowGroup.translateZ(-0.012 * Math.exp(-tt * 9) * sstep(0, SNAP, t)); bowGroup.updateMatrixWorld(true);
+    const o = sstep(SNAP * 0.3, 0.42, t); drawHand.visible = t < 0.42; drawHand.position.set(0.004 + o * 0.12, 0.066 - o * 0.05, 0.56 * rel.e0 + 0.082 + o * 0.34); holdHand.position.set(0, 0.052, 0.036);
+    if (!fly && !rel.tip) { nockedArrowMesh.position.set(0, 0.082, leftTip.z); rel.tip = nockTip(); rel.q = arrowQ(nockedArrowMesh); }
+  }
+  const offAt = s => { if (!rel || !rel.tip) return V3(0, 0, 0); const o = rel.tip.clone().sub(BOW_LAUNCH_POS).multiplyScalar(1 - sstep(0, 18, s)); if (rel.v0 && s > 0 && s < 14) { if (!rel.w) rel.w = ZF.clone().applyQuaternion(rel.q).sub(rel.v0); o.addScaledVector(rel.w, s * Math.pow(1 - s / 14, 2)); } return o; }; // 활이 향한 쪽으로 떠난 뒤 제 궤적에 오른다
+  function placeFly(tip, dir, s, big, spin) { // 촉 끝을 기준으로 놓는다. 활에 걸린 크기·각도에서 이어진다
+    const d0 = rel && rel.q ? ZF.clone().applyQuaternion(rel.q) : dir.clone(), d = d0.clone().lerp(dir, sstep(0, 1.6, s)).normalize(), q = new THREE.Quaternion().setFromUnitVectors(d0, d); if (rel && rel.q) q.multiply(rel.q); else q.setFromUnitVectors(ZF, d); const sc = mixN(CONFIG.bowScale * NOCK_L / FLY_L, big, sstep(0, 9, s));
+    flyingArrowMesh.quaternion.copy(q); flyingArrowMesh.rotateZ(spin); { const fat = state.phase === "flying" ? 1 + 1.5 * sstep(10, 32, s) : 1; flyingArrowMesh.scale.set(sc * fat, sc * fat, sc); } flyingArrowMesh.position.copy(tip).addScaledVector(d, -FLY_L * sc); lastTip.copy(tip); lastDir.copy(d); lastSc = sc;
+  }
+  // --- 시네마틱: 활을 떠나는 순간을 먼저 보여주고, 그다음 카메라가 따라붙는다 ---
+  cineU = t => { if (t < SNAP) return 0; if (t < 0.35) return 0.035 * (t - SNAP) / (0.35 - SNAP); const k = Math.min(1, (t - 0.35) / 0.9); return 0.035 + 0.965 * (0.1 * k + 0.9 * Math.pow(k, 2.6)); };
+  const cineLen = c => c.pathLen && c.pathRef === c.pathPts ? c.pathLen : (c.pathRef = c.pathPts, c.pathLen = c.pathPts.reduce((a, p, i) => i ? a + p.distanceTo(c.pathPts[i - 1]) : 0, 0));
+  cineTip = (c, u) => { const p = getBallisticPoint(c.pathPts, u); if (u > 1) p.addScaledVector(c.exitDir, (u - 1) * cineLen(c)); return p.add(offAt(u * cineLen(c))); };
+  const _cam2 = updateCameraAndBow, _cp = V3(0, 0, 0), _cq = new THREE.Quaternion();
+  updateCameraAndBow = function (dt) {
+    _cam2(dt); if (rel && bowGroup.visible && rel.t < 1 && !(state.phase === "drawing")) poseReleased();
+    if (state.phase !== "cinematic" || !state.cine.active) return; const c = state.cine, t = c.t, D = Math.abs(BOW_LAUNCH_POS.z - c.targetPos.z), big = Math.max(1, D / 34);
+    if (!rel) rel = { t: 1, e0: 1, deg: 0, pos: bowGroup.position.clone(), quat: bowGroup.quaternion.clone(), tip: V3(0, 1.8, 8.7), q: null, trail: [] };
+    if (t < 1.25) { const u = cineU(t), tip = cineTip(c, u), d = cineTip(c, u + 0.004).sub(tip).normalize(); flyingArrowMesh.visible = t >= SNAP; if (t >= SNAP) placeFly(tip, d, u * cineLen(c), big, (c.spinAng || 0) * sstep(0.1, 0.6, t)); const s = u * cineLen(c), f = sstep(2, 8, s); trailMat1.opacity *= f; tipShockArc.material.opacity *= f; cineHelices.forEach(h => { h.material.opacity *= f; }); }
+    else if (t < 1.33) { placeFly(c.targetPos.clone().addScaledVector(c.exitDir, 0.06 * big), c.exitDir, 99, big, 0); c.pt = null; }
+    else { if (!c.pt) { c.pt = c.targetPos.clone(); c.pv = c.exitDir.clone().multiplyScalar(26); c.stuck = false; } if (!c.stuck) { c.pv.multiplyScalar(Math.pow(0.35, dt)); c.pv.y -= 7 * dt; c.pt.addScaledVector(c.pv, dt); if (c.pt.y < 0.04) { c.pt.y = 0.04; c.stuck = true; if (waterMesh.visible) splash(c.pt, big); else puff(c.pt, 0xa59a80, 5, 0.4 * big, 0.6); } } flyingArrowMesh.visible = !(c.stuck && waterMesh.visible); placeFly(c.pt, c.stuck ? lastDir.clone() : c.pv.clone().normalize(), 99, big, 0); }
+    if (t < 0.75 && (c.camType !== 3 || t < 0.35)) { const w = t < 0.35 ? 0 : sstep(0.35, 0.75, t), fv = camera.fov; _cp.copy(camera.position); _cq.copy(camera.quaternion); camera.position.copy(FP_POS); camera.lookAt(0, 1.45, -8); camera.position.lerp(_cp, w); camera.quaternion.slerp(_cq, w); camera.fov = mixN(CONFIG.baseFov, fv, w); }
+    camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+  };
+  const _step1 = stepSim;
+  stepSim = function (dt) {
+    const wd = dt * (state.phase === "cinematic" ? 1 : getTimeScale()); if (rel) { rel.t += wd; if (rel.t > 2 && state.phase !== "cinematic" && state.phase !== "flying") rel = null; }
+    const c = state.cine; if (state.phase === "cinematic" && c.active && c.defer && c.defer.length) { const u = cineU(c.t + dt), ln = cineLen(c); c.defer = c.defer.filter(d => { if (u < d.u && c.t < 1.25) return true; lastTip.copy(cineTip(c, d.u)); if (d.h.obs) { breakShield(d.h.obs); audio.playMaterialImpact("wood", true); } else completeTargetHit(d.h.target); return false; }); }
+    _step1(dt);
+    const f = state.flight; if (state.phase === "flying" && f) {
+      const on = f.acc >= 0 || f.elapsed > 0; flyingArrowMesh.visible = on; moonTrailLine.visible = false;
+      if (on) { if (!rel || !rel.tip) { if (rel) { rel.t = Math.max(rel.t, SNAP); poseReleased(); } } const a = Math.max(0, f.acc), v = f.vel.length(), s = v * (f.elapsed + a), tip = f.pos.clone().addScaledVector(f.vel, a).add(offAt(s)), d = f.vel.clone().multiplyScalar(1 / v).add(offAt(s + 0.05).sub(offAt(s)).multiplyScalar(20)).normalize(); placeFly(tip, d, s, flySc(tip.z), (f.shotTurns ? f.spinAng : f.spinAng * 0.5) * sstep(0, 6, s));
+        if (rel) { rel.trail.push(flyingArrowMesh.position.clone()); if (rel.trail.length > 13) rel.trail.shift(); if (rel.trail.length > 2 && s > 3) { moonTrailLine.visible = true; moonTrailLine.geometry.dispose(); moonTrailLine.geometry = new THREE.BufferGeometry().setFromPoints(rel.trail); } } }
+    }
+    for (let i = acts.length - 1; i >= 0; i--) { const q = acts[i]; if (!q) continue; q.t += wd; if (q.t < q.dur) q.fn(q.t, wd); else { q.fn(q.dur, 0); if (q.end) q.end(); acts.splice(acts.indexOf(q), 1); } }
+    state.targets.forEach(t => { if (t.done && t.kind !== "wuxiaEnemy" && t.kind !== "ropeTarget") { t.grp.visible = true; t.grp.scale.setScalar(1); if (t.kind === "orb" || t.kind === "iceBell") { t.body.visible = false; if (t.crackGrp) t.crackGrp.visible = false; } } });
+    if (acts.length) renderer.shadowMap.needsUpdate = true;
+  };
+  // --- 검수용 기록: 화살이 매 순간 화면 어디에 있었나 ---
+  window.__plant = () => { const p = lastPlant; if (!p) return null; lastPlant = null; p.a.updateWorldMatrix(true, false); const t = p.a.localToWorld(V3(0, 0, FLY_L)), n = p.a.localToWorld(V3(0, 0, 0)), A = projectToScreen(t), B = projectToScreen(n); return { off: +t.distanceTo(p.tipW).toFixed(2), px: +Math.hypot(A.x - B.x, A.y - B.y).toFixed(0), w: +(0.017 * p.sc * p.fat * 1131 / Math.max(1, camera.position.z - t.z)).toFixed(1) }; };
+  window.__act = () => { const on = flyingArrowMesh.visible, nk = nockedArrowMesh.visible && bowGroup.visible, tw = on ? lastTip.clone() : nk ? nockTip() : null, P = v => { const q = projectToScreen(v); return [+q.x.toFixed(1), +q.y.toFixed(1)]; }; camera.updateMatrixWorld(true); const back = on ? flyingArrowMesh.position : nk ? nockedArrowMesh.localToWorld(V3(0, 0, 0)) : null; return { ph: state.phase, ct: +state.cine.t.toFixed(3), kind: on ? "fly" : nk ? "nock" : "none", tip: tw && P(tw), nock: back && P(back), w: tw && tw.toArray().map(x => +x.toFixed(2)), obs: state.obstacles.map(o => [o.broken ? 1 : 0, o.z]), done: state.targets.map(t => t.done ? 1 : 0), acts: acts.length + fallen.length, stuck: missedArrowList.length, sh: state.obstacles.reduce((a, o) => a + o.grp.children.length, 0) + sparksGroup.children.length }; };
+  // ============================================================================
+  // [그래픽 모듈 5] 스승의 시범: 손가락 → 활 → 화살 → 결과가 한 계산에서 나온다
+  // 화살의 자세는 언제나 궤적의 접선. 손가락은 실제 조작과 같이 화살 반대쪽으로 끈다
+  // ============================================================================
+  lessonDemo.width = 640; lessonDemo.height = 352;
+  const LS = {
+    pull: { bow: [186, 134], tgt: () => [238, 62] }, drop: { side: 1, bow: [104, 98], g: 0.00234, tgt: () => [276, 84], shots: 2 },
+    pierce: { side: 1, bow: [104, 104], g: 0.0005, turns: 2, tgt: () => [284, 104], shield: 214 }, wind: { bow: [186, 136], c: [250, 82], tgt: () => [176, 50] },
+    windR: { bow: [190, 138], c: [272, 86], turns: 1, tgt: () => [190, 40] }, windL: { bow: [190, 138], c: [108, 86], turns: -1, tgt: () => [190, 40] },
+    lanternLight: { bow: [186, 138], tgt: () => [128, 74] }, moving: { bow: [186, 140], tgt: t => [112 + t * 38, 74] }, slowmo: { bow: [186, 138], press: 1, tgt: t => { const a = 0.62 * Math.sin((t < 0.9 ? t * 6 : 5.4 + (t - 0.9) * 1.3)); return [196 + Math.sin(a) * 62, 6 + Math.cos(a) * 62]; } }
+  };
+  const nrm = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l]; }, REACH = 28, DRAW = 14, ALEN = 40;
+  function lessonPath(L, shot, E) {
+    const b = L.bow; let d, pts = [];
+    if (L.side) {
+      d = nrm(E[0] - b[0], E[1] - b[1]); if (shot === (L.shots || 1) - 1) for (let i = 0; i < 24; i++) { const x = E[0] - b[0] - d[0] * REACH, y = E[1] - b[1] - d[1] * REACH; d = nrm(1, (y - L.g * x * x) / x); }
+      const sx = b[0] + d[0] * REACH, sy = b[1] + d[1] * REACH, m = d[1] / d[0], hit = shot === (L.shots || 1) - 1; for (let x = 0; x < 260; x += 1) { const y = sy + m * x + L.g * x * x; if (hit && sx + x > E[0]) { pts.push(E.slice()); break; } pts.push([sx + x, y]); if (y > 150) break; }
+    } else { d = L.c ? nrm(L.c[0] - b[0], L.c[1] - b[1]) : nrm(E[0] - b[0], E[1] - b[1]); const S = [b[0] + d[0] * REACH, b[1] + d[1] * REACH], C = L.c || [(S[0] + E[0]) / 2, (S[1] + E[1]) / 2]; for (let i = 0; i <= 120; i++) { const u = i / 120, v = 1 - u; pts.push([v * v * S[0] + 2 * v * u * C[0] + u * u * E[0], v * v * S[1] + 2 * v * u * C[1] + u * u * E[1]]); } }
+    const acc = [0]; for (let i = 1; i < pts.length; i++) acc.push(acc[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const at = s => { if (s <= 0) return { p: [pts[0][0] + d[0] * s, pts[0][1] + d[1] * s], d }; let i = 1; while (i < pts.length - 1 && acc[i] < s) i++; const k = (s - acc[i - 1]) / Math.max(1e-6, acc[i] - acc[i - 1]); const n = nrm(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]), q = i > 1 ? nrm(pts[i - 1][0] - pts[i - 2][0], pts[i - 1][1] - pts[i - 2][1]) : d; return { p: [mixN(pts[i - 1][0], pts[i][0], k), mixN(pts[i - 1][1], pts[i][1], k)], d: nrm(mixN(q[0], n[0], k), mixN(q[1], n[1], k)) }; };
+    return { d, at, len: acc[acc.length - 1] };
+  }
+  function lessonAt(kind, sec) {
+    const L = LS[kind] || LS.pull, seg = [["press", L.press ? 0.9 : 0], ["wind", L.turns ? 0.35 + 0.75 * Math.abs(L.turns) : 0], ["pull", 0.75], ["aim", 0.7], ["fly", L.side ? 0.85 : 0.7], ["end", 1.7]], one = seg.reduce((a, s) => a + s[1], 0), T = one * (L.shots || 1), tt = ((sec % T) + T) % T, shot = Math.min((L.shots || 1) - 1, Math.floor(tt / one)); let t = tt - shot * one, ph = "end", k = 1, a = 0;
+    const tq = t, tHit = one - 1.7; for (const s of seg) { if (t < s[1]) { ph = s[0]; k = t / s[1]; break; } t -= s[1]; a++; } const E = L.tgt(tHit), path = lessonPath(L, shot, E), ord = ["press", "wind", "pull", "aim", "fly", "end"].indexOf(ph), final = shot === (L.shots || 1) - 1;
+    const pull = ord < 2 ? 0 : ph === "pull" ? sstep(0, 1, k) : ord === 3 ? 1 : 0, rest = L.side ? [1, 0] : [0, -1], w = ord < 3 ? 0 : ph === "aim" ? sstep(0, 0.8, k) : 1, dir = nrm(mixN(rest[0], path.d[0], w), mixN(rest[1], path.d[1], w)), s = ph === "fly" ? -DRAW + (path.len + DRAW) * (L.side ? k : 1 - Math.pow(1 - k, 1.5)) : ph === "end" ? path.len : -DRAW * pull;
+    const now = L.tgt(tq), A = ord < 4 ? { p: [L.bow[0] + dir[0] * (REACH + s), L.bow[1] + dir[1] * (REACH + s)], d: dir } : path.at(s), sc = L.side ? 1 : mixN(1, 0.5, sstep(0, path.len, s)); if (ph === "end" && final) A.p = [A.p[0] + now[0] - E[0], A.p[1] + now[1] - E[1]];
+    return { L, ph, k, shot, final, pull, dir, s, tip: A.p, ad: A.d, sc, tgt: now, E, hit: ph === "end" && final ? k * 1.7 : -1, miss: ph === "end" && !final, tq, w, path };
+  }
+  let _lk = "", _lt0 = 0, _ll = 0;
+  drawLessonDemo = function (kind, sec) {
+    if (kind !== _lk || Math.abs(sec - _ll) > 0.5) { _lk = kind; _lt0 = sec; } _ll = sec; const o = lessonAt(kind, sec - _lt0), { L, ph, k, tgt, hit } = o, c = lessonDemoCtx; c.setTransform(2, 0, 0, 2, 0, 0); c.lineCap = c.lineJoin = "round";
+    const line = (p, col, w) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); p.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.stroke(); }, disc = (x, y, r, col) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }, glow = (x, y, r, col, a) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(1, `rgba(${col},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }, poly = (p, col) => { c.fillStyle = col; c.beginPath(); p.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.fill(); }, at = (x, y, r, f) => { c.save(); c.translate(x, y); c.rotate(r); f(); c.restore(); };
+    const slow = kind === "slowmo" && o.tq > 0.55, bg = c.createLinearGradient(0, 0, 0, 176); bg.addColorStop(0, slow ? "#123048" : "#0c1a30"); bg.addColorStop(0.62, slow ? "#2f5c78" : "#274060"); bg.addColorStop(0.63, "#16263a"); bg.addColorStop(1, "#0d1724"); c.fillStyle = bg; c.fillRect(0, 0, 320, 176); glow(292, 26, 34, "200,220,255", 0.4); disc(292, 26, 8, "#e6eefc");
+    poly([[64, 110], [104, 84], [140, 102], [186, 78], [232, 100], [280, 82], [320, 98], [320, 112], [64, 112]], "#1b2f49"); if (L.side) { c.fillStyle = "#1c2a35"; c.fillRect(64, 150, 256, 26); line([[64, 150], [320, 150]], "#4a6076", 1); }
+    // 표적: 맞은 뒤에만 달라진다
+    const [x, y] = tgt, h = Math.max(0, hit), sw = hit >= 0 ? Math.sin(h * 9) * Math.exp(-h * 2) * 0.35 : 0;
+    const guard = (gx, gy, lit, fall) => at(gx, gy + 24, fall * 1.45, () => { poly([[-9, 0], [-7, -26], [7, -26], [9, 0]], lit ? "#5a4636" : "#1a2433"); disc(0, -32, 6, lit ? "#a98768" : "#263448"); poly([[-10, -34], [0, -42], [10, -34]], lit ? "#3b2d22" : "#141c29"); line([[11, 0], [11, -42]], lit ? "#8c7050" : "#4b6484", 1.4); if (!lit) line([[-7, -26], [-9, 0]], "#6f94bd", 1); });
+    const lantern = (lit) => { line([[0, -40], [0, -13]], "#8b7a5c", 1.2); if (lit) glow(0, 0, 40, "255,178,84", 0.7); c.fillStyle = lit ? "#ffb95c" : "#69707c"; c.beginPath(); c.ellipse(0, 0, 10, 13, 0, 0, 7); c.fill(); c.fillStyle = "#3a2314"; c.fillRect(-7, -14, 14, 3); c.fillRect(-7, 11, 14, 3); };
+    if (kind === "pull") { line([[x - 40, y - 40], [x + 40, y - 40]], "#5a4632", 4); at(x, y - 40, sw, () => { c.translate(0, 40); lantern(hit >= 0); }); }
+    else if (kind === "slowmo") { if (slow) for (let i = 1; i < 4; i++) { const p = L.tgt(o.tq - i * 0.16); disc(p[0], p[1], 9, `rgba(160,220,255,${0.16 / i})`); } line([[196, 6], [x, y - 12]], "#8b7a5c", 1.2); at(x, y, 0, () => { if (hit >= 0) glow(0, 0, 40, "255,178,84", 0.7); c.fillStyle = hit >= 0 ? "#ffb95c" : "#69707c"; c.beginPath(); c.ellipse(0, 0, 10, 13, 0, 0, 7); c.fill(); }); }
+    else if (kind === "drop") { line([[x, 40], [x - 26, 40]], "#5a4632", 4); line([[x - 26, 150], [x - 26, 36]], "#5a4632", 5); line([[x, 40], [x, y - 12 - h * 0]], "#a8946e", 1.2); const half = s => at(x + s * h * 16, Math.min(144, y + h * h * 130), s * Math.min(1.4, h * 3), () => { c.fillStyle = "#d8a45c"; c.beginPath(); c.arc(0, 3, 9, s > 0 ? -1.57 : 1.57, s > 0 ? 1.57 : 4.71); c.fill(); c.beginPath(); c.arc(0, -7, 5, s > 0 ? -1.57 : 1.57, s > 0 ? 1.57 : 4.71); c.fill(); }); half(1); half(-1); c.fillStyle = "#c8d8ee"; c.font = "700 10px sans-serif"; c.fillText("오십 보", 206, 166); line([[104, 158], [200, 158]], "#5f7690", 1); line([[246, 158], [276, 158]], "#5f7690", 1);
+      if (o.ph === "aim" || o.ph === "fly") { c.setLineDash([3, 5]); line([L.bow, [L.bow[0] + o.dir[0] * 186, L.bow[1] + o.dir[1] * 186]], "rgba(255,226,160,0.55)", 1); c.setLineDash([]); } }
+    else if (kind === "pierce") { at(x, 150, hit >= 0 ? 1.45 * Math.min(1, Math.pow(h / 0.8, 2)) : 0, () => { c.fillStyle = "#9a6c40"; c.fillRect(-7, -62, 14, 62); disc(0, -66, 8, "#a87848"); line([[-14, -44], [14, -44]], "#7c5430", 5); }); const bk = o.tip[0] >= L.shield && (ph === "fly" || ph === "end") ? (ph === "fly" ? (o.s - (L.shield - L.bow[0] - REACH)) / o.path.len * 0.85 : 0.3 + h) : 0; for (let i = 0; i < 4; i++) { const f = Math.max(0, bk), py = 72 + i * 17 + 8; at(L.shield + f * (30 + i * 9), Math.min(146, py + (i - 1.5) * f * 16 + f * f * 90), f * (i - 1.4) * 2.6, () => { c.fillStyle = "#84562e"; c.fillRect(-4, -8, 8, 16); }); } if (!bk) line([[L.shield, 140], [L.shield, 150]], "#5a4632", 3); }
+    else if (kind === "wind") { line([[92, 112], [92, 34]], "#7b603f", 2.5); const f = i => Math.sin(sec * 8 + i) * 3; poly([[92, 36], [76, 38 + f(0)], [54, 42 + f(1.4)], [76, 54 + f(0.4)], [92, 54]], "#c9483d"); for (let i = 0; i < 4; i++) { const wx = 310 - ((sec * 90 + i * 77) % 230), wy = 30 + i * 21; line([[wx, wy], [wx - 26, wy]], "rgba(190,226,255,0.45)", 1.2); line([[wx - 22, wy - 3], [wx - 26, wy], [wx - 22, wy + 3]], "rgba(190,226,255,0.45)", 1.2); } const kx = x - h * h * 26, ky = y + h * 9; if (hit < 0) line([[x, y + 14], [x + 10, 112]], "rgba(220,226,236,0.6)", 0.8); at(kx, ky, -h * 0.9, () => { poly([[0, -15], [12, 0], [0, 16], [-12, 0]], "#eadfc6"); line([[0, -15], [0, 16]], "#8b7450", 1); line([[-12, 0], [12, 0]], "#8b7450", 1); disc(0, 0, 4, "#4d79a8"); }); o.sx = kx - x; o.sy = ky - y; o.sr = -h * 0.9; }
+    else if (L.c) { const p = L.turns > 0 ? 1 : -1; line([[160, 20], [220, 20]], "#5a4632", 4); at(x, 20, sw, () => { line([[0, 0], [0, 10]], "#a8946e", 1.2); poly([[-9, 28], [-6, 12], [6, 12], [9, 28]], hit >= 0 ? "#ffe0a0" : "#b98d48"); }); const g = c.createLinearGradient(176, 0, 204, 0); g.addColorStop(0, "#7d8ca2"); g.addColorStop(1, "#38475c"); poly([[178, 62], [202, 62], [206, 116], [174, 116]], g); void p; }
+    else if (kind === "lanternLight") { const lx = 262, ly = 48; line([[lx, 112], [lx, 40]], "#5a4632", 3); poly([[lx - 6, ly], [lx + 6, ly], [lx + 40, 112], [lx - 40, 112]], "rgba(255,190,96,0.28)"); glow(lx, ly, 30, "255,186,92", 0.8); disc(lx, ly, 6, "#ffd08a"); guard(236, 88, true, 0); guard(x, y, false, hit >= 0 ? -Math.min(1, Math.pow(h / 0.7, 2)) : 0); }
+    else if (kind === "moving") { const f = hit >= 0 ? Math.min(1, Math.pow(h / 0.7, 2)) : 0; guard(x, y, false, f); poly([[x - 34, y + 22], [x + 34, y + 22], [x + 24, y + 34], [x - 24, y + 34]], "#6c482c"); line([[x - 44, y + 36], [x - 70, y + 36]], "rgba(190,220,250,0.5)", 1.2); line([[x - 40, y + 40], [x - 58, y + 40]], "rgba(190,220,250,0.35)", 1.2); if (ph === "aim" || ph === "fly") { c.setLineDash([2, 4]); c.strokeStyle = "rgba(255,226,160,0.8)"; c.lineWidth = 1.2; c.beginPath(); c.arc(o.E[0], o.E[1], 13, 0, 7); c.stroke(); c.setLineDash([]); } }
+    // 활: 활채와 시위가 화살과 같은 축에 있다
+    const b = L.bow, ba = Math.atan2(o.dir[1], o.dir[0]), nockS = Math.max(-REACH * 0 - DRAW, Math.min(0, o.s)), sn = ph === "end" ? 0 : ph === "fly" ? nockS : -DRAW * o.pull, vib = ph === "fly" && o.s > 0 ? Math.sin(k * 60) * 1.6 * Math.exp(-k * 5) : 0;
+    at(b[0], b[1], ba, () => { const e = -sn / DRAW, tx = -10 - e * 6 + vib; line([[tx, -30 + e * 3], [REACH - ALEN + sn + vib, 0], [tx, 30 - e * 3]], "#efe3c4", 1.1); c.strokeStyle = "#6e4526"; c.lineWidth = 4.2; c.beginPath(); c.moveTo(tx, -30 + e * 3); c.quadraticCurveTo(6 - e * 2, -22, 1, 0); c.quadraticCurveTo(6 - e * 2, 22, tx, 30 - e * 3); c.stroke(); c.strokeStyle = "#b98a54"; c.lineWidth = 1.2; c.stroke(); line([[1, -5], [1, 5]], "#2c1c12", 5.5); const tw = L.turns && (ph === "wind" ? k * Math.abs(L.turns) : ph === "pull" || ph === "aim" ? Math.abs(L.turns) : 0); if (tw) { const col = Math.abs(L.turns) > 1 ? "255,214,110" : "140,232,255", side = L.turns > 1 ? [-1, 1] : [L.turns > 0 ? 1 : -1]; side.forEach(q => glow(tx, q * 30, 13, col, Math.min(1, tw))); } });
+    // 화살
+    if (!(kind === "drop" && hit > 0.05 && false)) { let [ax, ay] = o.tip, ar = Math.atan2(o.ad[1], o.ad[0]), al = 1; if (hit >= 0) { al = 1 - sstep(0.9, 1.5, h); if (o.sr) { const q = ALEN * 0; ax += o.sx + q; ay += o.sy; ar += o.sr; } if (kind === "pierce" || kind === "lanternLight" || kind === "moving" || kind === "drop") al = 1 - sstep(0.05, 0.35, h); }
+      if (ph === "fly" && o.s > 0) { const n = 14, tr = []; for (let i = 0; i <= n; i++) tr.push(o.path.at(Math.max(0, o.s - ALEN * o.sc - (n - i) * 3.4)).p); line(tr, Math.abs(L.turns || 0) > 1 ? "rgba(255,216,110,0.5)" : "rgba(190,226,255,0.45)", 1.6); }
+      c.globalAlpha = al; at(ax, ay, ar, () => { c.scale(o.sc, o.sc); line([[-ALEN, 0], [-6, 0]], "#d9b27a", 1.9); poly([[0, 0], [-8, -3], [-8, 3]], "#eef3fa"); poly([[-ALEN + 1, 0], [-ALEN - 2, -4], [-ALEN + 9, -4], [-ALEN + 12, 0]], "#f2f0ea"); poly([[-ALEN + 1, 0], [-ALEN - 2, 4], [-ALEN + 9, 4], [-ALEN + 12, 0]], "#c4554a"); }); c.globalAlpha = 1; }
+    if (o.miss) glow(o.tip[0], 150, 14 + k * 12, "190,180,150", 0.6 * (1 - k)); if (hit >= 0 && hit < 0.25) glow(tgt[0], tgt[1], 26, "255,240,200", 0.9 * (1 - hit * 4));
+    // 손가락 화면
+    c.fillStyle = "#0a111c"; c.strokeStyle = "#6f86a4"; c.lineWidth = 1.4; c.beginPath(); c.rect(8, 62, 50, 106); c.fill(); c.stroke(); const fx = 33, fy = 104, on = ph !== "fly" && ph !== "end"; let px = fx, py = fy;
+    if (ph === "press") { c.strokeStyle = "#8ce0ff"; c.fillStyle = slow ? "#8ce0ff" : "rgba(140,224,255,0.15)"; c.beginPath(); c.arc(33, 144, 13, 0, 7); c.fill(); c.stroke(); c.fillStyle = slow ? "#0a111c" : "#d6f2ff"; c.font = "700 9px sans-serif"; c.textAlign = "center"; c.fillText("명경", 33, 147); c.textAlign = "left"; px = 40; py = 152 - Math.abs(0.6 - k) * 14; }
+    else if (ph === "wind") { const sg = Math.sign(L.turns), an = sg * Math.PI * 2 * Math.abs(L.turns) * k; px = fx - Math.sin(an) * 14; py = fy - 14 + Math.cos(an) * 14; c.strokeStyle = Math.abs(L.turns) > 1 ? "#ffd66e" : "#8ce8ff"; c.lineWidth = 2; c.beginPath(); c.arc(fx, fy - 14, 14, Math.PI / 2, Math.PI / 2 + Math.max(-6.283, Math.min(6.283, an)), sg < 0); c.stroke(); if (Math.abs(L.turns) > 1) { c.fillStyle = "#ffd66e"; c.font = "700 13px sans-serif"; c.fillText(Math.min(2, Math.floor(k * 2) + 1), 29, 95); } }
+    else { const v = L.side ? nrm(-(o.dir[1]) * 0, 1) : [-o.dir[0], -o.dir[1]], r = L.side ? 34 + (o.ph === "aim" || o.ph === "fly" ? -o.dir[1] * 40 : 0) : 25, q = on ? (ph === "pull" ? o.pull : 1) : 1; px = fx + v[0] * r * q; py = fy + v[1] * r * q; line([[fx, fy], [px, py]], "rgba(255,220,168,0.55)", 1.6); }
+    if (on) { disc(px, py, 6, "#ffdca8"); c.strokeStyle = "rgba(255,220,168,0.5)"; c.lineWidth = 1.2; c.beginPath(); c.arc(px, py, 9.5, 0, 7); c.stroke(); } else if (ph === "fly" && k < 0.4) { c.strokeStyle = `rgba(255,220,168,${1 - k * 2.5})`; c.beginPath(); c.arc(px, py, 7 + k * 26, 0, 7); c.stroke(); }
+    // 지금 하는 동작
+    const steps = [L.press && ["press", "명경"], L.turns && ["wind", L.turns > 1 ? "두 바퀴 감기" : L.turns > 0 ? "오른쪽 감기" : "왼쪽 감기"], ["pull", "당기기"], ["aim", kind === "drop" ? (o.shot ? "위를 겨누기" : "똑바로 겨누기") : kind === "wind" ? "바람 쪽 겨누기" : kind === "moving" ? "앞길 겨누기" : "겨누기"], ["fly", "놓기"]].filter(Boolean); c.font = "700 10.5px sans-serif"; let sx = 8; steps.forEach(s => { const cur = s[0] === ph || (s[0] === "fly" && ph === "end"), w = c.measureText(s[1]).width + 10; c.fillStyle = cur ? "#ffe0a0" : "rgba(10,17,28,0.6)"; c.fillRect(sx, 6, w, 16); c.fillStyle = cur ? "#1b1408" : "#9fb2c8"; c.fillText(s[1], sx + 5, 17.6); sx += w + 4; });
+    if (o.miss) { c.fillStyle = "#ffd2b0"; c.font = "700 12px sans-serif"; c.fillText("가라앉아 못 미친다", 150, 138); }
+  };
+  // 검수용: 시범 화살이 활에서 이어지는지, 진행 방향을 보는지, 표적에서 끝나는지
+  window.__lesson = kind => { const r = { jump: 0, head: 0, end: 0 }; let p = null; for (let t = 0; t < 12; t += 1 / 240) { const o = lessonAt(kind, t); if (p && p.shot === o.shot && p.ph !== "end" && !(p.ph === "end" && o.ph !== "end")) { const dx = o.tip[0] - p.tip[0], dy = o.tip[1] - p.tip[1], m = Math.hypot(dx, dy); r.jump = Math.max(r.jump, m); if (o.ph === "fly" && m > 0.25) { const c = (dx * o.ad[0] + dy * o.ad[1]) / m; r.head = Math.max(r.head, Math.acos(Math.min(1, c)) * 57.3); } if (o.hit >= 0) r.end = Math.max(r.end, Math.hypot(o.tip[0] - o.tgt[0], o.tip[1] - o.tgt[1])); } p = o; } return `${kind} 튐${r.jump.toFixed(1)}px 각도차${r.head.toFixed(1)}° 끝${r.end.toFixed(1)}px`; };
+  window.__ld = (k, t) => { _lk = k; _lt0 = 0; _ll = t; drawLessonDemo(k, t); };
   // ============================================================================
   // 메인 루프 + 자동 성능 낮춤 + window.__sg 검수 API
   // ============================================================================
