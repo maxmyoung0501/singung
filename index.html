@@ -1,8 +1,7 @@
 ﻿<!DOCTYPE html>
 <html lang="ko">
-<head>
+<head><meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
-<meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>신궁백련 · 달빛 사실풍</title>
 <style>
@@ -249,7 +248,7 @@
       <svg viewBox="0 0 68 68"><circle class="ring-bg" cx="34" cy="34" r="30"/><circle class="ring-fg" id="slowRing" cx="34" cy="34" r="30" stroke-dasharray="188.5" stroke-dashoffset="0"/></svg>
       <span class="slow-title">명경</span>
     </button>
-    <div class="hint-line" id="hintLine">시위를 잡고 원을 그려 감은 뒤, 아래로 당겨 조준하세요</div>
+    <div class="hint-line" id="hintLine">시위를 잡고 원을 그려 감은 뒤, 아래로 당긴 뒤 겨눌 쪽으로 움직이세요</div>
     <div class="skip-hint" id="skipHint">눌러서 건너뛰기</div>
 
     <div class="panel-overlay" id="endPanel">
@@ -335,7 +334,7 @@
     aimYBottom: 560,
     aimYTop: 220,
     aimXRange: 220,
-    readyAimY: 485,
+    readyAimY: 445,
 
     breathMaxSec: 3.0,          // 명경지수 3초 사용
     breathChargeSec: 5.0,       // 바닥에서 가득까지 5초
@@ -361,6 +360,15 @@
     CURVE_PULL: 7.303,  // 1바퀴 감기 비행 중 회전 가속 복귀 (m/s^2)
     DT: 1 / 120        // 고정 적분 간격
   };
+  // 비행 시간표: 시위에서 부드럽게 빨라지고(6→62m/s, 0.2초) 공기 저항으로 서서히 느려진다. 궤적 모양은 그대로다
+  const FLIGHT = { SNAP: 0.06, V1: 6, V2: 62, V3: 50, R: 0.2, D: 1.2 };
+  function flightDist(t) { // 놓인 뒤 t초 동안 나아간 거리(m)
+    const F = FLIGHT; if (t <= 0) return 0; const a = Math.min(t, F.R), k = a / F.R, d = F.V1 * a + (F.V2 - F.V1) * F.R * (k * k * k - k * k * k * k / 2);
+    if (t <= F.R) return d; const q = t - F.R; return d + F.V3 * q + (F.V2 - F.V3) * F.D * (1 - Math.exp(-q / F.D));
+  }
+  const flightTau = t => t <= 0 ? t : flightDist(t) / BALLISTIC.V0; // 실제 시간 → 궤적 시간
+  const FLIGHT_TBL = []; for (let i = 0, t = 0; i <= 720; i++) { const tau = i / 240; while (flightTau(t) < tau) t += 0.0005; FLIGHT_TBL.push(t); }
+  function flightReal(tau) { const f = Math.max(0, Math.min(719.999, tau * 240)), i = Math.floor(f); return FLIGHT.SNAP + FLIGHT_TBL[i] + (FLIGHT_TBL[i + 1] - FLIGHT_TBL[i]) * (f - i); }
   const BOW_LAUNCH_POS = new THREE.Vector3(0, 2.04, 8.95);
   const SAVE_KEY = "singung_save_v1";
 
@@ -368,7 +376,7 @@
   // 스승의 가르침 두루마리 9종 (두 줄 이내 자연스러운 끊김 + 먹빛 시범)
   // ============================================================================
   const LESSONS = {
-    1: { tag: "첫째 가르침 · 당기고 겨누기", text: "아래로 당겨 시위를 채운 뒤,\n화살촉이 향한 등불에 놓거라.", demo: "pull" },
+    1: { tag: "첫째 가르침 · 당기고 겨누기", text: "아래로 당겨 시위를 채운 뒤,\n겨눌 쪽으로 손을 움직여 놓거라.", demo: "pull" },
     2: { tag: "둘째 가르침 · 거리와 낙차", text: "멀수록 화살은 아래로 가라앉는다.\n오십 보 너머는 표적 위를 겨누어라.", demo: "drop" },
     3: { tag: "셋째 가르침 · 관통", text: "당기기 전 두 바퀴를 감아 잠그면\n화살이 나무 방패를 뚫고 나간다.", demo: "pierce" },
     4: { tag: "넷째 가르침 · 바람", text: "바람에 깃발이 휘날리는 쪽을 보고\n바람이 불어오는 쪽을 겨누어라.", demo: "wind" },
@@ -2086,7 +2094,7 @@
         state.bestStars = (d.bestStars && typeof d.bestStars === "object") ? d.bestStars : {};
         state.seenCineOnce = !!d.seenCineOnce;
         state.seenTips = (d.seenTips && typeof d.seenTips === "object") ? d.seenTips : {};
-        state.seenLessons = (d.seenLessons && typeof d.seenLessons === "object") ? d.seenLessons : {};
+        state.seenLessons = (d.seenLessons && typeof d.seenLessons === "object") ? d.seenLessons : {}; if (!d.aimSameWay) delete state.seenLessons[1];
         if (typeof d.muted === "boolean") { audio.setMuted(d.muted); muteBtn.textContent = d.muted ? "음소거" : "소리"; }
         if (d.breathSide === "right") {
           state.breathSide = "right";
@@ -2099,7 +2107,7 @@
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify({
         unlockedStage: state.unlockedStage, bestStars: state.bestStars,
-        seenCineOnce: state.seenCineOnce, seenTips: state.seenTips, seenLessons: state.seenLessons,
+        seenCineOnce: state.seenCineOnce, seenTips: state.seenTips, seenLessons: state.seenLessons, aimSameWay: 1,
         muted: audio.muted, breathSide: state.breathSide
       }));
     } catch (_) {}
@@ -2916,12 +2924,12 @@
   }
   function calcAimFromRaw(rawDown, rawSide, fullDrawn) {
     const pull = fullDrawn ? 1.0 : Math.max(0, Math.min(1, rawDown / CONFIG.drawPullFullPx));
-    const aimX = Math.max(VW * 0.5 - CONFIG.aimXRange, Math.min(VW * 0.5 + CONFIG.aimXRange, VW * 0.5 - rawSide * CONFIG.aimRatio));
+    const aimX = Math.max(VW * 0.5 - CONFIG.aimXRange, Math.min(VW * 0.5 + CONFIG.aimXRange, VW * 0.5 + rawSide * CONFIG.aimRatio));
     let aimY;
     if (!fullDrawn && rawDown <= CONFIG.drawPullFullPx) {
       aimY = CONFIG.readyAimY - pull * (CONFIG.readyAimY - CONFIG.aimBaseY);
     } else {
-      aimY = Math.max(CONFIG.aimYTop, Math.min(CONFIG.aimYBottom, CONFIG.aimBaseY - (rawDown - CONFIG.drawPullFullPx) * CONFIG.aimRatio));
+      aimY = Math.max(CONFIG.aimYTop, Math.min(CONFIG.aimYBottom, CONFIG.aimBaseY + (rawDown - CONFIG.drawPullFullPx) * CONFIG.aimRatio));
     }
     return { pull, aimX, aimY };
   }
@@ -3206,7 +3214,7 @@
       let doneEarly = false;
       for (const t of state.targets) {
         if (t.done || hitSet.has(t.idx)) continue;
-        const wp = getTargetPosAtTime(t, t0Sim + elapsed);
+        const wp = getTargetPosAtTime(t, t0Sim + flightReal(elapsed));
         const D = Math.max(24, camera.position.z - wp.z);
         const hitR = Math.max(t.r * 1.22, 23.0 * D / 1131.0);
         const c = segClosestDist(prev, pos, wp);
@@ -3233,7 +3241,7 @@
     const wind = st.wind || 0;
     const tech = t.needTech || "yuseong";
     const turnsInt = techToTurnsInt(tech);
-    let tFlight = Math.max(0.2, (BOW_LAUNCH_POS.z - t.baseZ) / BALLISTIC.V0);
+    let tFlight = flightReal((BOW_LAUNCH_POS.z - t.baseZ) / BALLISTIC.V0);
     let aimPos = getTargetPosAtTime(t, state.simTime + tFlight);
     let sp = projectToScreen(aimPos);
 
@@ -3256,8 +3264,8 @@
         prev.copy(pos);
       }
       if (!crossPt) break;
-      tFlight = crossT;
-      const tgtAtCross = getTargetPosAtTime(t, state.simTime + crossT);
+      tFlight = flightReal(crossT);
+      const tgtAtCross = getTargetPosAtTime(t, state.simTime + tFlight);
       aimPos.add(tgtAtCross.clone().sub(crossPt));
     }
     sp = projectToScreen(aimPos);
@@ -3832,7 +3840,7 @@
       const f = state.flight;
       const pierce = Math.abs(f.turnsInt) >= 2;
       const isAquatic = (st.env === "lake" || st.env === "waterfall" || st.env === "ferry");
-      f.acc += worldDt;
+      { const r0 = f.real === undefined ? f.acc : f.real; f.real = r0 + worldDt; f.acc += flightTau(f.real) - flightTau(r0); }
       let stopped = false;
       let hitAnything = false;
       let blockedObs = null;
@@ -4770,9 +4778,9 @@
         // 2단계 진입: 50px까지 당김 완료 후 겨누기 전환
         state.pullStarted = true;
         state.isPreWinding = false;
-        state.rawDragDown = Math.max(CONFIG.drawCommitDownPx, Math.min(CONFIG.maxDragDownPx, downFromAnchor));
+        state.rawDragDown = Math.max(CONFIG.drawCommitDownPx, Math.min(CONFIG.drawPullFullPx, downFromAnchor));
         state.fullDrawn = (state.rawDragDown >= CONFIG.drawPullFullPx);
-        state.rawDragSide = 0;
+        state.rawDragSide = 0; state.settled = false; state.overPull = 0; state.moveT = now;
         state.lastCreakPull = 0;
         updateAimFromRaw();
         audio.playCreak(state.pull); buzz(6);
@@ -4780,9 +4788,16 @@
       return;
     }
 
-    // 2단계: 50px 당김 -> 일정한 비율(1px -> 1.15px)로 위아래/좌우 겨누기
-    state.rawDragDown = Math.max(state.fullDrawn ? -60 : 0, Math.min(CONFIG.maxDragDownPx, state.rawDragDown + dy));
-    if (state.rawDragDown >= CONFIG.drawPullFullPx) state.fullDrawn = true;
+    // 2단계: 50px 당김 -> 손가락이 가는 쪽으로 화살도 간다(1px -> 1.15px)
+    const FULL = CONFIG.drawPullFullPx, mdt = Math.max(1, now - (state.moveT || now)); state.moveT = now;
+    if (!state.fullDrawn) {
+      state.rawDragDown = Math.max(0, Math.min(FULL, state.rawDragDown + dy));
+      if (state.rawDragDown >= FULL) state.fullDrawn = true;
+    } else {
+      // 힘껏 당기던 여세로 화살이 내려가지 않게, 손이 멎거나 방향을 바꿀 때부터 위아래를 겨눈다
+      if (!state.settled) { state.overPull += Math.max(0, dy); if (dy <= 0 || dy / mdt < 0.3 || Math.abs(dx) > dy || state.overPull > 70) state.settled = true; }
+      if (state.settled) state.rawDragDown = Math.max(FULL - (CONFIG.aimBaseY - CONFIG.aimYTop) / CONFIG.aimRatio, Math.min(FULL + (CONFIG.aimYBottom - CONFIG.aimBaseY) / CONFIG.aimRatio, state.rawDragDown + dy));
+    }
     state.rawDragSide = Math.max(-CONFIG.maxDragSidePx, Math.min(CONFIG.maxDragSidePx, state.rawDragSide + dx));
     updateAimFromRaw();
     if (state.pull - state.lastCreakPull >= CONFIG.creakStepPull) {
@@ -5465,7 +5480,7 @@
   // [그래픽 모듈 4] 원인 → 과정 → 결과: 발사, 비행, 명중 뒤의 반응
   // 원칙: 화살은 활에 걸려 있던 바로 그 자리에서 떠나고, 닿은 뒤에만 무언가가 부서지며, 결과는 그 자리에 남는다
   // ============================================================================
-  const acts = [], NOCK_L = 1.0525, FLY_L = 0.82, SNAP = 0.06, FP_POS = V3(0, 2.05, 9.8), ZF = V3(0, 0, 1);
+  const acts = [], NOCK_L = 1.0525, FLY_L = 0.82, SNAP = FLIGHT.SNAP, FP_POS = V3(0, 2.05, 9.8), ZF = V3(0, 0, 1);
   let rel = null; // 방금 놓은 활의 상태
   const act = (dur, fn, end) => acts.push({ t: 0, dur, fn, end });
   const ARROW = fineArrow(0.74, 1);
@@ -5474,11 +5489,11 @@
     const a = ARROW.clone(), d = dirW.clone().normalize(), p = tipW.clone().addScaledVector(d, -FLY_L * sc + (sink === undefined ? 0.16 : sink) * sc), q = new THREE.Quaternion().setFromUnitVectors(ZF, d);
     a.scale.setScalar(sc); parent.updateWorldMatrix(true, false); const inv = parent.matrixWorld.clone().invert(), m = new THREE.Matrix4().compose(p, q, V3(sc, sc, sc)).premultiply(inv); m.decompose(a.position, a.quaternion, a.scale); const fat = 1 + 1.9 * sstep(12, 34, BOW_LAUNCH_POS.z - tipW.z); a.scale.x *= fat; a.scale.y *= fat; a.children[0].castShadow = true; parent.add(a); lastPlant = { a, tipW: tipW.clone(), sc, fat, len: FLY_L }; return a;
   }
-  const stuckIn = (parent, tip, dir, sc, sink) => plantArrow(parent, tip, V3(dir.x + 0.16, dir.y - 0.42, dir.z), sc * 1.2, sink); // 박히며 꼬리가 들려 대가 보인다
+  const stuckIn = (parent, tip, dir, sc, sink) => plantArrow(parent, tip, V3(dir.x + 0.16, dir.y - 0.42, dir.z), Math.max(sc * 1.2, 1.2 * Math.abs(BOW_LAUNCH_POS.z - tip.z) / 16), sink); // 박히며 꼬리가 들려 대가 보인다
   function puff(pos, col, n, size, rise) { for (let i = 0; i < n; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, color: col, transparent: true, opacity: 0.6, depthWrite: false })), a = i / n * 6.28 + Math.random(), v = size * (0.7 + Math.random()); s.position.copy(pos); s.scale.setScalar(size * 0.5); sparksGroup.add(s); act(0.9, (t, dt) => { const k = t / 0.9; s.position.x += Math.cos(a) * v * dt * (1 - k); s.position.z += Math.sin(a) * v * dt * (1 - k); s.position.y += rise * size * dt * (1 - k); s.scale.setScalar(size * (0.5 + k * 1.3)); s.material.opacity = 0.6 * (1 - k); }, () => sparksGroup.remove(s)); } }
   const ringTx = createRadialGlowTexture([[0, "rgba(255,255,255,0)"], [0.7, "rgba(255,255,255,0)"], [0.84, "rgba(230,242,255,0.9)"], [1, "rgba(255,255,255,0)"]]);
   function splash(pos, sc) { for (let j = 0; j < 3; j++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: ringTx, transparent: true, depthWrite: false, opacity: 0 })); m.rotation.x = -Math.PI / 2; m.position.set(pos.x, 0.03, pos.z); sparksGroup.add(m); act(1.5 + j * 0.25, t => { const k = Math.max(0, t - j * 0.25) / 1.5; m.scale.setScalar(sc * (0.3 + k * 2.6)); m.material.opacity = k > 0 ? 0.8 * (1 - k) : 0; }, () => sparksGroup.remove(m)); } puff(pos.clone().setY(0.1), 0xdcecff, 7, sc * 0.5, 3.2); }
-  const flySc = z => Math.max(1, Math.abs(BOW_LAUNCH_POS.z - z) / 16), drop = (o, vy, floor, spin, dur, done) => { let v = vy, rest = false; act(dur || 2.2, (t, dt) => { if (rest) return; v -= 9 * dt; o.position.y += v * dt; o.rotation.x += spin[0] * dt; o.rotation.z += spin[1] * dt; if (o.position.y <= floor) { o.position.y = floor; if (Math.abs(v) < 1.6) { rest = true; if (done) done(); } else { v = -v * 0.28; spin[0] *= 0.4; spin[1] *= 0.4; if (done) { done(); done = null; } } } }); };
+  const flySc = z => Math.max(1, Math.pow(Math.abs(BOW_LAUNCH_POS.z - z) / 16, 0.75)), drop = (o, vy, floor, spin, dur, done) => { let v = vy, rest = false; act(dur || 2.2, (t, dt) => { if (rest) return; v -= 9 * dt; o.position.y += v * dt; o.rotation.x += spin[0] * dt; o.rotation.z += spin[1] * dt; if (o.position.y <= floor) { o.position.y = floor; if (Math.abs(v) < 1.6) { rest = true; if (done) done(); } else { v = -v * 0.28; spin[0] *= 0.4; spin[1] *= 0.4; if (done) { done(); done = null; } } } }); };
 
   breakShield = function (ob) { // 화살이 지나간 뒤 널판이 갈라져 흩어진다
     ob.broken = true; const wood = [], g = ob.grp, r = ob.r, fl = -ob.y + 0.06; g.clear();
@@ -5545,13 +5560,13 @@
     const o = sstep(SNAP * 0.3, 0.42, t); drawHand.visible = t < 0.42; drawHand.position.set(0.004 + o * 0.12, 0.066 - o * 0.05, 0.56 * rel.e0 + 0.082 + o * 0.34); holdHand.position.set(0, 0.052, 0.036);
     if (!fly && !rel.tip) { nockedArrowMesh.position.set(0, 0.082, leftTip.z); rel.tip = nockTip(); rel.q = arrowQ(nockedArrowMesh); }
   }
-  const offAt = s => { if (!rel || !rel.tip) return V3(0, 0, 0); const o = rel.tip.clone().sub(BOW_LAUNCH_POS).multiplyScalar(1 - sstep(0, 18, s)); if (rel.v0 && s > 0 && s < 14) { if (!rel.w) rel.w = ZF.clone().applyQuaternion(rel.q).sub(rel.v0); o.addScaledVector(rel.w, s * Math.pow(1 - s / 14, 2)); } return o; }; // 활이 향한 쪽으로 떠난 뒤 제 궤적에 오른다
+  const offAt = s => { if (!rel || !rel.tip) return V3(0, 0, 0); const o = rel.tip.clone().sub(BOW_LAUNCH_POS).multiplyScalar(1 - sstep(0, 18, s)); if (rel.v0 && s > 0 && s < 14) { if (!rel.w) { rel.w = ZF.clone().applyQuaternion(rel.q).sub(rel.v0); rel.w.y = Math.min(0, rel.w.y); } o.addScaledVector(rel.w, s * Math.pow(1 - s / 14, 2)); } return o; }; // 활이 향한 쪽으로 떠난 뒤 제 궤적에 오른다
   function placeFly(tip, dir, s, big, spin) { // 촉 끝을 기준으로 놓는다. 활에 걸린 크기·각도에서 이어진다
-    const d0 = rel && rel.q ? ZF.clone().applyQuaternion(rel.q) : dir.clone(), d = d0.clone().lerp(dir, sstep(0, 1.6, s)).normalize(), q = new THREE.Quaternion().setFromUnitVectors(d0, d); if (rel && rel.q) q.multiply(rel.q); else q.setFromUnitVectors(ZF, d); const sc = mixN(CONFIG.bowScale * NOCK_L / FLY_L, big, sstep(0, 9, s));
-    flyingArrowMesh.quaternion.copy(q); flyingArrowMesh.rotateZ(spin); { const fat = state.phase === "flying" ? 1 + 1.5 * sstep(10, 32, s) : 1; flyingArrowMesh.scale.set(sc * fat, sc * fat, sc); } flyingArrowMesh.position.copy(tip).addScaledVector(d, -FLY_L * sc); lastTip.copy(tip); lastDir.copy(d); lastSc = sc;
+    const d0 = rel && rel.q ? ZF.clone().applyQuaternion(rel.q) : dir.clone(), d = d0.clone().lerp(dir, sstep(0, 1.6, s)).normalize(), q = new THREE.Quaternion().setFromUnitVectors(d0, d); if (rel && rel.q) q.multiply(rel.q); else q.setFromUnitVectors(ZF, d); const sc = mixN(CONFIG.bowScale * NOCK_L / FLY_L, big * 1.25, sstep(0, 7, s));
+    flyingArrowMesh.quaternion.copy(q); flyingArrowMesh.rotateZ(spin); { const fat = state.phase === "flying" ? 1 + 1.7 * sstep(1, 9, s) + 1.4 * sstep(10, 34, s) : 1; flyingArrowMesh.scale.set(sc * fat, sc * fat, sc); } flyingArrowMesh.position.copy(tip).addScaledVector(d, -FLY_L * sc); lastTip.copy(tip); lastDir.copy(d); lastSc = sc;
   }
   // --- 시네마틱: 활을 떠나는 순간을 먼저 보여주고, 그다음 카메라가 따라붙는다 ---
-  cineU = t => { if (t < SNAP) return 0; if (t < 0.35) return 0.035 * (t - SNAP) / (0.35 - SNAP); const k = Math.min(1, (t - 0.35) / 0.9); return 0.035 + 0.965 * (0.1 * k + 0.9 * Math.pow(k, 2.6)); };
+  cineU = t => t < SNAP ? 0 : Math.min(1, flightDist(t - SNAP) / flightDist(1.25 - SNAP)); // 평소 비행과 같은 빠르기 흐름
   const cineLen = c => c.pathLen && c.pathRef === c.pathPts ? c.pathLen : (c.pathRef = c.pathPts, c.pathLen = c.pathPts.reduce((a, p, i) => i ? a + p.distanceTo(c.pathPts[i - 1]) : 0, 0));
   cineTip = (c, u) => { const p = getBallisticPoint(c.pathPts, u); if (u > 1) p.addScaledVector(c.exitDir, (u - 1) * cineLen(c)); return p.add(offAt(u * cineLen(c))); };
   const _cam2 = updateCameraAndBow, _cp = V3(0, 0, 0), _cq = new THREE.Quaternion();
@@ -5573,7 +5588,7 @@
     const f = state.flight; if (state.phase === "flying" && f) {
       const on = f.acc >= 0 || f.elapsed > 0; flyingArrowMesh.visible = on; moonTrailLine.visible = false;
       if (on) { if (!rel || !rel.tip) { if (rel) { rel.t = Math.max(rel.t, SNAP); poseReleased(); } } const a = Math.max(0, f.acc), v = f.vel.length(), s = v * (f.elapsed + a), tip = f.pos.clone().addScaledVector(f.vel, a).add(offAt(s)), d = f.vel.clone().multiplyScalar(1 / v).add(offAt(s + 0.05).sub(offAt(s)).multiplyScalar(20)).normalize(); placeFly(tip, d, s, flySc(tip.z), (f.shotTurns ? f.spinAng : f.spinAng * 0.5) * sstep(0, 6, s));
-        if (rel) { rel.trail.push(flyingArrowMesh.position.clone()); if (rel.trail.length > 13) rel.trail.shift(); if (rel.trail.length > 2 && s > 3) { moonTrailLine.visible = true; moonTrailLine.geometry.dispose(); moonTrailLine.geometry = new THREE.BufferGeometry().setFromPoints(rel.trail); } } }
+        if (rel) { rel.trail.push(flyingArrowMesh.position.clone()); { const p0 = flyingArrowMesh.position; while (rel.trail.length > 2 && rel.trail[0].distanceTo(p0) > 1.5 + s * 0.09) rel.trail.shift(); } if (rel.trail.length > 1 && s > 5) { moonTrailLine.visible = true; moonTrailLine.geometry.dispose(); moonTrailLine.geometry = new THREE.BufferGeometry().setFromPoints(rel.trail); } } }
     }
     for (let i = acts.length - 1; i >= 0; i--) { const q = acts[i]; if (!q) continue; q.t += wd; if (q.t < q.dur) q.fn(q.t, wd); else { q.fn(q.dur, 0); if (q.end) q.end(); acts.splice(acts.indexOf(q), 1); } }
     state.targets.forEach(t => { if (t.done && t.kind !== "wuxiaEnemy" && t.kind !== "ropeTarget") { t.grp.visible = true; t.grp.scale.setScalar(1); if (t.kind === "orb" || t.kind === "iceBell") { t.body.visible = false; if (t.crackGrp) t.crackGrp.visible = false; } } });
@@ -5584,7 +5599,7 @@
   window.__act = () => { const on = flyingArrowMesh.visible, nk = nockedArrowMesh.visible && bowGroup.visible, tw = on ? lastTip.clone() : nk ? nockTip() : null, P = v => { const q = projectToScreen(v); return [+q.x.toFixed(1), +q.y.toFixed(1)]; }; camera.updateMatrixWorld(true); const back = on ? flyingArrowMesh.position : nk ? nockedArrowMesh.localToWorld(V3(0, 0, 0)) : null; return { ph: state.phase, ct: +state.cine.t.toFixed(3), kind: on ? "fly" : nk ? "nock" : "none", tip: tw && P(tw), nock: back && P(back), w: tw && tw.toArray().map(x => +x.toFixed(2)), obs: state.obstacles.map(o => [o.broken ? 1 : 0, o.z]), done: state.targets.map(t => t.done ? 1 : 0), acts: acts.length + fallen.length, stuck: missedArrowList.length, sh: state.obstacles.reduce((a, o) => a + o.grp.children.length, 0) + sparksGroup.children.length }; };
   // ============================================================================
   // [그래픽 모듈 5] 스승의 시범: 손가락 → 활 → 화살 → 결과가 한 계산에서 나온다
-  // 화살의 자세는 언제나 궤적의 접선. 손가락은 실제 조작과 같이 화살 반대쪽으로 끈다
+  // 화살의 자세는 언제나 궤적의 접선. 손가락은 실제 조작과 같이 당긴 뒤 화살이 갈 쪽으로 움직인다
   // ============================================================================
   lessonDemo.width = 640; lessonDemo.height = 352;
   const LS = {
@@ -5639,10 +5654,10 @@
       c.globalAlpha = al; at(ax, ay, ar, () => { c.scale(o.sc, o.sc); line([[-ALEN, 0], [-6, 0]], "#d9b27a", 1.9); poly([[0, 0], [-8, -3], [-8, 3]], "#eef3fa"); poly([[-ALEN + 1, 0], [-ALEN - 2, -4], [-ALEN + 9, -4], [-ALEN + 12, 0]], "#f2f0ea"); poly([[-ALEN + 1, 0], [-ALEN - 2, 4], [-ALEN + 9, 4], [-ALEN + 12, 0]], "#c4554a"); }); c.globalAlpha = 1; }
     if (o.miss) glow(o.tip[0], 150, 14 + k * 12, "190,180,150", 0.6 * (1 - k)); if (hit >= 0 && hit < 0.25) glow(tgt[0], tgt[1], 26, "255,240,200", 0.9 * (1 - hit * 4));
     // 손가락 화면
-    c.fillStyle = "#0a111c"; c.strokeStyle = "#6f86a4"; c.lineWidth = 1.4; c.beginPath(); c.rect(8, 62, 50, 106); c.fill(); c.stroke(); const fx = 33, fy = 104, on = ph !== "fly" && ph !== "end"; let px = fx, py = fy;
+    c.fillStyle = "#0a111c"; c.strokeStyle = "#6f86a4"; c.lineWidth = 1.4; c.beginPath(); c.rect(2, 62, 60, 106); c.fill(); c.stroke(); const fx = 32, fy = 104, on = ph !== "fly" && ph !== "end"; let px = fx, py = fy;
     if (ph === "press") { c.strokeStyle = "#8ce0ff"; c.fillStyle = slow ? "#8ce0ff" : "rgba(140,224,255,0.15)"; c.beginPath(); c.arc(33, 144, 13, 0, 7); c.fill(); c.stroke(); c.fillStyle = slow ? "#0a111c" : "#d6f2ff"; c.font = "700 9px sans-serif"; c.textAlign = "center"; c.fillText("명경", 33, 147); c.textAlign = "left"; px = 40; py = 152 - Math.abs(0.6 - k) * 14; }
     else if (ph === "wind") { const sg = Math.sign(L.turns), an = sg * Math.PI * 2 * Math.abs(L.turns) * k; px = fx - Math.sin(an) * 14; py = fy - 14 + Math.cos(an) * 14; c.strokeStyle = Math.abs(L.turns) > 1 ? "#ffd66e" : "#8ce8ff"; c.lineWidth = 2; c.beginPath(); c.arc(fx, fy - 14, 14, Math.PI / 2, Math.PI / 2 + Math.max(-6.283, Math.min(6.283, an)), sg < 0); c.stroke(); if (Math.abs(L.turns) > 1) { c.fillStyle = "#ffd66e"; c.font = "700 13px sans-serif"; c.fillText(Math.min(2, Math.floor(k * 2) + 1), 29, 95); } }
-    else { const v = L.side ? nrm(-(o.dir[1]) * 0, 1) : [-o.dir[0], -o.dir[1]], r = L.side ? 34 + (o.ph === "aim" || o.ph === "fly" ? -o.dir[1] * 40 : 0) : 25, q = on ? (ph === "pull" ? o.pull : 1) : 1; px = fx + v[0] * r * q; py = fy + v[1] * r * q; line([[fx, fy], [px, py]], "rgba(255,220,168,0.55)", 1.6); }
+    else { const q = on ? (ph === "pull" ? o.pull : 1) : 1, w = ph === "pull" ? 0 : 1, by = fy + 34 * q; px = fx + (L.side ? 0 : Math.max(-12, Math.min(12, o.dir[0] * 22))) * w; py = by + (L.side ? o.dir[1] * 40 : 0) * w; line([[fx, fy], [fx, by], [px, py]], "rgba(255,220,168,0.55)", 1.6); if (w && Math.hypot(px - fx, py - by) > 5) { const n = nrm(px - fx, py - by); poly([[px + n[0] * 17, py + n[1] * 17], [px + n[0] * 11 - n[1] * 4, py + n[1] * 11 + n[0] * 4], [px + n[0] * 11 + n[1] * 4, py + n[1] * 11 - n[0] * 4]], "#ffdca8"); } }
     if (on) { disc(px, py, 6, "#ffdca8"); c.strokeStyle = "rgba(255,220,168,0.5)"; c.lineWidth = 1.2; c.beginPath(); c.arc(px, py, 9.5, 0, 7); c.stroke(); } else if (ph === "fly" && k < 0.4) { c.strokeStyle = `rgba(255,220,168,${1 - k * 2.5})`; c.beginPath(); c.arc(px, py, 7 + k * 26, 0, 7); c.stroke(); }
     // 지금 하는 동작
     const steps = [L.press && ["press", "명경"], L.turns && ["wind", L.turns > 1 ? "두 바퀴 감기" : L.turns > 0 ? "오른쪽 감기" : "왼쪽 감기"], ["pull", "당기기"], ["aim", kind === "drop" ? (o.shot ? "위를 겨누기" : "똑바로 겨누기") : kind === "wind" ? "바람 쪽 겨누기" : kind === "moving" ? "앞길 겨누기" : "겨누기"], ["fly", "놓기"]].filter(Boolean); c.font = "700 10.5px sans-serif"; let sx = 8; steps.forEach(s => { const cur = s[0] === ph || (s[0] === "fly" && ph === "end"), w = c.measureText(s[1]).width + 10; c.fillStyle = cur ? "#ffe0a0" : "rgba(10,17,28,0.6)"; c.fillRect(sx, 6, w, 16); c.fillStyle = cur ? "#1b1408" : "#9fb2c8"; c.fillText(s[1], sx + 5, 17.6); sx += w + 4; });
@@ -5750,8 +5765,8 @@
       state.pullStarted = true;
       state.fullDrawn = true;
       state.camZoom = 0;
-      state.rawDragSide = (VW * 0.5 - cx) / CONFIG.aimRatio;
-      state.rawDragDown = CONFIG.drawPullFullPx + (CONFIG.aimBaseY - cy) / CONFIG.aimRatio;
+      state.rawDragSide = (cx - VW * 0.5) / CONFIG.aimRatio;
+      state.rawDragDown = CONFIG.drawPullFullPx + (cy - CONFIG.aimBaseY) / CONFIG.aimRatio;
       updateAimFromRaw();
       if (techId) {
         const tm = { yuseong: 0, uhoepung1: 1, jwahoewol1: -1, gwanilsi: 2 };
