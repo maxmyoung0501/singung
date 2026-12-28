@@ -1,6 +1,6 @@
 ﻿<!DOCTYPE html>
 <html lang="ko">
-<head><meta name="robots" content="noindex"><script>window.__LK=34;window.__OBJ=1;window.__CL=+(location.search.match(/cl=([0-5])/)||[0,4])[1]</script>
+<head><script>window.__LK=34;window.__OBJ=1;window.__CL=+(location.search.match(/cl=([0-5])/)||[0,4])[1]</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>신궁백련 · 달빛 사실풍</title>
@@ -6033,7 +6033,7 @@
         for (let i = inkFx.length - 1; i >= 0; i--) { const f = inkFx[i], t = T - f.t0; if (t > f.life || t < 0 || f.sid !== state.stageId) { scene.remove(f.m); f.m.material.dispose(); inkFx.splice(i, 1); continue; } const g = 1 - Math.exp(-t * (f.flat ? 9 : 17)); f.m.scale.setScalar(f.size * (0.25 + 0.75 * g)); f.m.material.alphaTest = f.flat ? 0.45 : 0.35 + 0.64 * sstep(0.35, 1, t / f.life);
           if (f.flat) { f.m.position.copy(f.p); f.m.rotation.set(-Math.PI / 2, 0, Math.atan2(-f.d.z, f.d.x)); } else { a1.copy(camera.position).sub(f.p).normalize(); a2.copy(f.d).addScaledVector(a1, -f.d.dot(a1)); if (a2.length() < 0.25) a2.addScaledVector(V3(0.75, 0.66, 0).applyQuaternion(camera.quaternion), 0.6); a2.normalize(); a3.crossVectors(a1, a2); f.m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(a2, a3, a1)); f.m.position.copy(f.p).addScaledVector(a1, -0.12).addScaledVector(a2, f.size * 0.2); f.m.position.y -= 0.12 * t * t * f.size; } }
         const on = flyingArrowMesh.visible && (state.phase === "flying" || state.phase === "cinematic"); if (!on) H = []; else { const p = flyingArrowMesh.getWorldPosition(V3()); if (!H.length || H[H.length - 1][0].distanceToSquared(p) > 1e-5) { if (H.length && H[H.length - 1][0].distanceTo(p) > 6) H = []; H.push([p, T]); } while (H.length && T - H[0][1] > 0.28) H.shift(); }
-        trail.visible = H.length > 2; if (trail.visible) { for (let i = 0; i < N; i++) { const f = i / (N - 1) * (H.length - 1), j = Math.min(H.length - 2, Math.floor(f)); a1.lerpVectors(H[j][0], H[j + 1][0], f - j); a2.subVectors(H[j + 1][0], H[j][0]).normalize(); a3.copy(camera.position).sub(a1); const zz = a3.length(), w = Math.max(0.013, 2.0 * zz / 1131) * (0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, i / (N - 1) * 0.72 + 0.1))); a3.normalize().cross(a2).normalize().multiplyScalar(w); tp.set([a1.x + a3.x, a1.y + a3.y, a1.z + a3.z, a1.x - a3.x, a1.y - a3.y, a1.z - a3.z], i * 6); } tg.attributes.position.needsUpdate = true; }
+        trail.visible = !window.__CL && H.length > 2; /* 또렷한 그림체에서는 c_모션블러가 꼬리를 대신한다 */ if (trail.visible) { for (let i = 0; i < N; i++) { const f = i / (N - 1) * (H.length - 1), j = Math.min(H.length - 2, Math.floor(f)); a1.lerpVectors(H[j][0], H[j + 1][0], f - j); a2.subVectors(H[j + 1][0], H[j][0]).normalize(); a3.copy(camera.position).sub(a1); const zz = a3.length(), w = Math.max(0.013, 2.0 * zz / 1131) * (0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, i / (N - 1) * 0.72 + 0.1))); a3.normalize().cross(a2).normalize().multiplyScalar(w); tp.set([a1.x + a3.x, a1.y + a3.y, a1.z + a3.z, a1.x - a3.x, a1.y - a3.y, a1.z - a3.z], i * 6); } tg.attributes.position.needsUpdate = true; }
         state.targets.forEach(t => { const g = t.ghost && t.ghost.material || t.ghost; if (g && g.isMaterial && !g.userData.pg) { g.userData.pg = 1; g.userData.ka = 1; g.color.setHex(0x3a3d46); g.blending = THREE.NoBlending; g.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace("#include <output_fragment>", "#include <output_fragment>\n { vec2 f=gl_FragCoord.xy; float sp=" + (state.dpr > 1.4 ? "9." : "5.") + "; bool k=mod(f.x+f.y,sp)<sp*.46; gl_FragColor=vec4(k?vec3(.02):vec3(.78,.76,.70),.88); }"); }; g.customProgramCacheKey = () => "ghost" + (state.dpr > 1.4); g.needsUpdate = true; } });
       };
     }
@@ -6120,30 +6120,53 @@
       if (E === "fortress") { const Y = 2.65, x0 = 1.05, x1 = 6.45, z0 = -65.25; [0.3, 0.58].forEach(y => { k.add("woodDk", boxG(x1 - x0, 0.07, 0.07), 3.75, Y + y, z0); [x0, x1].forEach(x => k.add("woodDk", boxG(0.07, 0.07, 3.5), x, Y + y, -67)); }); for (let i = 0; i <= 9; i++) k.add("woodDk", boxG(0.06, 0.6, 0.06), x0 + i * 0.6, Y + 0.3, z0); [-0.3, 0.3].forEach(a => k.add("wood", new THREE.TubeGeometry(new THREE.LineCurve3(V3(1.9 + a, 0, -64.2), V3(1.9 + a, 2.9, -65.2)), 1, 0.05, 6), 0, 0, 0)); for (let i = 1; i < 8; i++) k.add("ink", boxG(0.6, 0.05, 0.05), 1.9, i * 0.36, -64.2 - i * 0.124); [[-2.4, -1.45], [2.4, -1.45], [-2.4, 1.45], [2.4, 1.45]].forEach(([a, b]) => smear(envRoot, 3.75 + a, 0, -67 + b, 1.2, 0.8)); }
       k.done(envRoot); if (state.boatObj) { const b = state.boatObj, kb = new Kit(); [-1, 1].forEach(a => { const p = []; for (let i = 0; i <= 12; i++) { const u = i / 6 - 1; p.push(V3(u * 2.98, 0.42 + 0.42 * Math.pow(Math.abs(u), 3), a * (1.06 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u), 2.6)), 0.6) + 0.05))); } kb.add("ink", tubeG(p, 0.045, 20, 5), 0, 0, 0); }); kb.add("woodDk", new THREE.TubeGeometry(new THREE.LineCurve3(V3(2.0, 1.15, 0.2), V3(3.5, -0.1, 1.2)), 1, 0.045, 6), 0, 0, 0); [-0.9, 0.5].forEach(x => kb.add("wood", boxG(0.36, 0.07, 1.7), x, 0.5, 0)); kb.done(b); [[0, 1.15, 6.6, 0.5], [0.5, 1.75, 4.2, 0.3], [-0.7, 2.2, 2.6, 0.2]].forEach(([x, z, w, d]) => smear(b, x, 0.0, z, w, d)); } };
     const bs = buildStage; buildStage = function (id) { bs(id); if (HV !== 4) return; const s = getStageCfg(id).sky; if (s === "longmoon") moonSprite.position.x += 5.2; if (s === "heukru") moonSprite.position.x -= 7; }; }
-  // [모션블러] 1) 시네마틱에서 카메라가 움직인 만큼 풍경이 붓으로 쓸린 듯 흐른다  2) 바람에 눕는 풀이 흔들리는 만큼 번진다
-  // 화살·활·표적(알파 0)은 늘 또렷하게 둔다. 화면이 바뀌는 순간(컷)과 멈춘 화면에는 넣지 않는다
+  // [모션블러] 튕기는 활채·시위, 나는 화살, 빠르게 움직이는 물체만 지나온 자리로 번진다. 풍경·풀·카메라 움직임에는 넣지 않는다(사용자 결정)
+  // 빠른 물체가 없는 순간에는 아무 계산도 더하지 않는다. 겨누는 동안의 활은 늘 또렷하다
   if (HV === 4) {
-    const RT = new THREE.WebGLRenderTarget(540, 960, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false }), pv = new THREE.Matrix4(), cp = V3(), cd = V3(), d0 = V3(); let last = 0, had = false;
-    const U = { tB: { value: RT.texture }, tS: postUniforms.tScene, tD: postUniforms.tD, iP: postUniforms.iP, cW: postUniforms.cW, pPV: { value: new THREE.Matrix4() }, uC: { value: 0 }, uT: artT, uP: { value: V3() } };
-    const M = new THREE.ShaderMaterial({ uniforms: U, depthTest: false, depthWrite: false, vertexShader: "varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }", fragmentShader: `
-      varying vec2 v; uniform sampler2D tB,tS,tD; uniform mat4 iP,cW,pPV; uniform float uC,uT; uniform vec3 uP;
-      float al(vec2 u){return texture2D(tS,u).a;} float leaf(vec2 u){float a=al(u);return step(.755,a)*step(a,.83);} float hero(vec2 u){return 1.-smoothstep(.2,.48,al(u));}
-      vec3 wpos(vec2 u){vec4 q=iP*vec4(u*2.-1.,texture2D(tD,u).r*2.-1.,1.);return (cW*vec4(q.xyz/q.w,1.)).xyz;}
-      void main(){ vec3 c0=texture2D(tB,v).rgb; gl_FragColor=vec4(c0,1.); float h0=hero(v); if(h0>.98)return; vec2 e=1./vec2(540.,960.), vel=vec2(0.); vec3 w=wpos(v);
-        if(uC>0.){ vec2 b=v; float bd=texture2D(tD,v).r; for(int i=0;i<10;i++){ float a=float(i)*2.39996; vec2 p=v+vec2(cos(a),sin(a))*(4.+float(i)*2.2)*e; float d=texture2D(tD,p).r; if(d<bd&&al(p)>.5){bd=d;b=p;} } vec4 q=pPV*vec4(wpos(b),1.); vec2 v0=b; if(q.w>.05) vel=(v0-(q.xy/q.w*.5+.5))*uC; }
-        vec2 lp=v; float lf=leaf(v); if(lf<.5){ vec2 d=vec2(4.,0.)*e; if(leaf(v+d)>.5){lf=.8;lp=v+d;} else if(leaf(v-d)>.5){lf=.8;lp=v-d;} else if(leaf(v+d*2.)>.5){lf=.5;lp=v+d*2.;} else if(leaf(v-d*2.)>.5){lf=.5;lp=v-d*2.;} }
-        if(lf>0.){ vec3 g=wpos(lp); float s=.85*cos(uT*1.7+g.x*.9+g.z*.6)+.68*cos(uT*3.1+g.x*2.3), z=max(distance(g,uP),1.5); vel+=vec2(clamp(s*lf*smoothstep(.0,.8,g.y)*.11*1131./z,-13.,13.),0.)*e; }
-        vec2 px=vel/e; float L=length(px); if(L<.7)return; if(L>36.)vel*=36./L;
-        float j=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5; vec3 s=c0; float n=1.; for(int i=0;i<13;i++){ vec2 u=v+vel*((float(i)+.5+j*.8)/13.-.5); if(u.x<0.||u.x>1.||u.y<0.||u.y>1.)continue; float k=1.-hero(u); s+=texture2D(tB,u).rgb*k; n+=k; }
-        gl_FragColor=vec4(mix(s/n,c0,h0),1.); }` });
+    const O = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false }, RT = new THREE.WebGLRenderTarget(540, 960, O), VT = new THREE.WebGLRenderTarget(540, 960, { ...O, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+    const SW = 9, MAXM = 14, pool = [], VS = new THREE.Scene(), rec = new WeakMap(), pvBow = new THREE.Matrix4(), vPrev = new THREE.Matrix4(), PV = new THREE.Matrix4(), dS = V3(), a = V3(), b = V3(); let last = 0, fno = 0;
+    const vMat = () => new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms: { tD: postUniforms.tD, uA: { value: PV }, uB: { value: PV }, uM: { value: new THREE.Matrix4() }, uQ: { value: new THREE.Matrix4() }, uD: { value: 0 }, uT: { value: 0 }, uS: { value: 1 }, nf: { value: new THREE.Vector2() } },
+      vertexShader: `attribute vec3 pp; uniform mat4 uA,uB,uM,uQ; uniform float uD,uT,uS; varying vec2 vV; varying float vW;
+        void main(){ vec4 c=uA*uM*vec4(position,1.), p=uB*uQ*vec4(uD>.5?pp:position,1.); vec2 d=vec2(0.); if(c.w>.12&&p.w>.12) d=(c.xy/c.w-p.xy/p.w)*vec2(270.,480.)*uS; float L=length(d); if(L>46.) d*=46./L; vV=d; vW=c.w; c.xy-=d/vec2(270.,480.)*uT*c.w; gl_Position=c; }`,
+      fragmentShader: `uniform sampler2D tD; uniform vec2 nf; uniform float uT; varying vec2 vV; varying float vW;
+        void main(){ float d=texture2D(tD,gl_FragCoord.xy/vec2(textureSize(tD,0))).r, z=nf.x*nf.y/(nf.y-d*(nf.y-nf.x)); if(z<vW*.97-.04) discard; gl_FragColor=vec4(vV/96.+.5,uT>0.?0.:1.,1.); }` });
+    for (let i = 0; i < SW + 1; i++) for (let j = 0; j < MAXM; j++) { const m = new THREE.Mesh(postQuadGeo, vMat()); m.frustumCulled = false; m.visible = false; m.renderOrder = i; m.material.uniforms.uT.value = 1 - i / SW; VS.add(m); (pool[j] = pool[j] || []).push(m); }
+    const M = new THREE.ShaderMaterial({ uniforms: { tB: { value: RT.texture }, tV: { value: VT.texture } }, depthTest: false, depthWrite: false, vertexShader: "varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }", fragmentShader: `
+      varying vec2 v; uniform sampler2D tB,tV;
+      void main(){ vec3 c0=texture2D(tB,v).rgb; gl_FragColor=vec4(c0,1.); vec4 A=texture2D(tV,v); if(A.a<.5){ vec2 h=1./vec2(540.,960.); for(int i=0;i<8;i++){ float t=float(i)*.7854; vec4 B=texture2D(tV,v+vec2(cos(t),sin(t))*(i%2==0?3.:1.7)*h); if(B.a>.5){A=vec4(B.rg,0.,1.);break;} } if(A.a<.5)return; } vec2 px=(A.rg-.5)*96.; float L=length(px); if(L<1.5)return; vec2 e=px/vec2(540.,960.);
+        float j=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5, n=0.; vec3 s=vec3(0.), al=vec3(0.); for(int i=0;i<14;i++){ vec2 u=v+e*(float(i)+.5+j*.9)/14.; vec3 c=texture2D(tB,u).rgb; vec4 B=texture2D(tV,u), D=texture2D(tV,u+e*.036); if(D.b>B.b)B=D; float m=B.b*step(distance((B.rg-.5)*96.,px),L*.4+1.5); s+=c*m; n+=m; al+=c; }
+        if(A.b>.5){ gl_FragColor.rgb=mix(c0,al/14.,.45*smoothstep(1.5,10.,L)); return; } if(n<.5)return; float k=1.-pow(1.-n/14.,1.7); gl_FragColor.rgb=mix(c0,s/n,k*.9); }` });
     const S = new THREE.Scene(), q = new THREE.Mesh(postQuadGeo, M); q.frustumCulled = false; S.add(q);
-    const rb = renderer.render; renderer.render = (s, c) => {
-      if (s !== postScene) return rb(s, c);
-      const now = performance.now(), dt = now - last; last = now; camera.getWorldDirection(d0); const cut = !had || dt > 120 || dt < 1 || cp.distanceTo(camera.position) > 4 || cd.dot(d0) < 0.93, on = state.phase === "cinematic" && state.cine.active;
-      U.uC.value = on && !cut ? Math.min(3, 25 / dt) : 0; U.pPV.value.copy(pv); U.uP.value.copy(camera.position); if (window.__MB === 0) U.uC.value = 0;
-      pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); cp.copy(camera.position); cd.copy(d0); had = true;
-      if (window.__MB === 0) return rb(s, c); if (RT.width !== sceneRT.width || RT.height !== sceneRT.height) RT.setSize(sceneRT.width, sceneRT.height);
-      const t = renderer.getRenderTarget(); renderer.setRenderTarget(RT); rb(s, c); renderer.setRenderTarget(t); rb(S, c);
+    const snap = (r, g) => { const P = g.attributes.position; if (!r.old || r.old.length !== P.array.length) r.old = new Float32Array(P.array); else r.old.set(P.array); r.ver = P.version; r.geo = g; };
+    const find = (o, bow, out, sh) => { // 바로 앞 화면과 견주어 빠르게 움직인 물체를 고른다
+      if (!o.visible) return; if (o === bowGroup) bow = true;
+      if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.geometry.attributes.position && !Array.isArray(o.material) && !(o.material.transparent && !o.material.depthWrite)) {
+        const g = o.geometry, P = g.attributes.position; let r = rec.get(o); if (!r) rec.set(o, r = { m: new THREE.Matrix4(), f: -9 });
+        const moved = bow || !r.m.equals(o.matrixWorld), dyn = bow && r.old && (r.ver !== P.version || r.geo !== g) && r.old.length === P.array.length;
+        if (moved && r.f === fno - 1 && sh > 0 && out.length < MAXM) {
+          if (!g.boundingSphere) g.computeBoundingSphere(); const R = g.boundingSphere.radius, c = g.boundingSphere.center; let mx = 0, jump = 0;
+          if (R * o.matrixWorld.getMaxScaleOnAxis() < 4) for (let i = 0; i < 4; i++) { a.copy(c); if (i) a.setComponent(i - 1, a.getComponent(i - 1) + R); b.copy(a).applyMatrix4(r.m); a.applyMatrix4(o.matrixWorld); jump = Math.max(jump, a.distanceTo(b)); a.applyMatrix4(PV); b.applyMatrix4(bow ? pvBow : PV); if (Math.abs(a.z) < 1 && Math.abs(b.z) < 1) mx = Math.max(mx, Math.hypot((a.x - b.x) * 270, (a.y - b.y) * 480)); }
+          if (dyn) { const A = P.array, B = r.old, sx = 540 / 0.7; for (let i = 0; i < A.length; i += 33) mx = Math.max(mx, Math.hypot(A[i] - B[i], A[i + 1] - B[i + 1], A[i + 2] - B[i + 2]) * sx); }
+          if (jump < 6 && mx * sh > 2.5) out.push({ o, r, bow, dyn });
+        }
+        r.next = fno;
+      }
+      for (const c of o.children) find(c, bow, out, sh);
+    };
+    const keep = (o, bow) => { if (!o.visible) return; if (o === bowGroup) bow = true; const r = o.isMesh && rec.get(o); if (r && r.next === fno) { r.m.copy(o.matrixWorld); r.f = fno; if (bow) snap(r, o.geometry); } for (const c of o.children) keep(c, bow); };
+    moonTrailLine.material.visible = false; // 옛 꼬리선은 화살 번짐과 겹치므로 끈다
+    const rb = renderer.render, col = new THREE.Color();
+    renderer.render = (s, c) => {
+      if (s !== postScene || window.__MB === 0) return rb(s, c);
+      const now = performance.now(), dt = now - last; last = now; if (dt < 1) return rb(s, c); fno++;
+      camera.getWorldDirection(a); const cut = a.dot(dS) < 0.93; dS.copy(a); PV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); pvBow.multiplyMatrices(camera.projectionMatrix, vPrev);
+      const sh = dt > 120 ? 0 : Math.min(1.6, 24 / dt), L = []; find(scene, false, L, sh); const F = L.filter(m => !m.bow || (state.phase !== "drawing" && !cut)); window.__mbn = F.length;
+      if (F.length) {
+        if (RT.width !== sceneRT.width || RT.height !== sceneRT.height) { RT.setSize(sceneRT.width, sceneRT.height); VT.setSize(sceneRT.width, sceneRT.height); }
+        pool.forEach((P, j) => { const f = F[j]; P.forEach(p => { p.visible = !!f; if (!f) return; const u = p.material.uniforms; p.geometry = f.o.geometry; u.uM.value.copy(f.o.matrixWorld); u.uQ.value.copy(f.r.m); u.uB.value = f.bow ? pvBow : PV; u.uD.value = f.dyn ? 1 : 0; u.uS.value = sh; u.nf.value.set(camera.near, camera.far); }); if (f && f.dyn) { const g = f.o.geometry; let t = g.attributes.pp; if (!t || t.array.length !== f.r.old.length) g.setAttribute("pp", t = new THREE.BufferAttribute(new Float32Array(f.r.old), 3)); else t.array.set(f.r.old); t.needsUpdate = true; } });
+        const t = renderer.getRenderTarget(), al = renderer.getClearAlpha(); renderer.getClearColor(col); renderer.setClearColor(0, 0); renderer.setRenderTarget(VT); renderer.clear(); rb(VS, c); renderer.setClearColor(col, al); renderer.setRenderTarget(RT); rb(s, c); renderer.setRenderTarget(t); rb(S, c);
+      } else rb(s, c);
+      keep(scene, false); vPrev.copy(camera.matrixWorldInverse);
     };
   }
   // ============================================================================
