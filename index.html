@@ -1,6 +1,7 @@
 ﻿<!DOCTYPE html>
 <html lang="ko">
-<head><meta name="robots" content="noindex,nofollow">
+<head>
+<meta name="robots" content="noindex">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>신궁백련 · 달빛 사실풍</title>
@@ -153,6 +154,8 @@
   .select-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
   .select-head h2 { margin: 0; font-size: 17px; color: #f8ecd4; }
   .select-close { padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(232,216,184,0.34); background: rgba(20,30,48,0.8); color: #efe5cf; font-size: 12px; cursor: pointer; }
+  .lake-map { max-height: 62vh; overflow-y: auto; }
+  .ch-head { grid-column: 1 / -1; font-size: 12px; font-weight: 700; color: #e9d3a0; padding: 6px 2px 0; }
   .lake-map {
     position: relative; border-radius: 14px; padding: 14px 10px 16px;
     background: radial-gradient(circle at 50% 18%, rgba(62, 88, 136, 0.25), transparent 58%),
@@ -200,6 +203,7 @@
   .lake-lantern, .ll-meta { min-width: 0; }
   .ll-name { white-space: normal !important; word-break: keep-all; line-height: 1.25; }
   .hint-line { text-shadow: 0 1px 3px #000, 0 0 6px rgba(0,0,0,.8); }
+  * { scrollbar-width: thin; scrollbar-color: rgba(200,180,130,.45) transparent; }
 </style>
 </head>
 <body>
@@ -252,7 +256,7 @@
     <div class="panel-overlay" id="selectPanel">
       <div class="select-card">
         <div class="select-head">
-          <h2>신궁백련 · 대표 10관문</h2>
+          <h2>신궁백련 · 50관문</h2>
           <button class="select-close" id="selectCloseBtn" type="button">닫기</button>
         </div>
         <div class="lake-map" id="lakeMap"></div>
@@ -348,132 +352,18 @@
   const LESSONS = {
     1: { tag: "첫째 가르침 · 당기고 겨누기", text: "아래로 당겨 시위를 채운 뒤,\n겨눌 쪽으로 손을 움직여 놓거라.", demo: "pull" },
     2: { tag: "둘째 가르침 · 거리와 낙차", text: "멀수록 화살은 아래로 가라앉는다.\n오십 보 너머는 표적 위를 겨누어라.", demo: "drop" },
-    3: { tag: "셋째 가르침 · 관통", text: "당기기 전 두 바퀴를 감아 잠그면\n화살이 나무 방패를 뚫고 나간다.", demo: "pierce" },
-    4: { tag: "넷째 가르침 · 바람", text: "바람에 깃발이 휘날리는 쪽을 보고\n바람이 불어오는 쪽을 겨누어라.", demo: "wind" },
-    5: { tag: "다섯째 가르침 · 오른쪽 감기", text: "당기기 전 오른쪽으로 한 바퀴 감아\n돌기둥 오른쪽을 돌아 치거라.", demo: "windR" },
-    6: { tag: "여섯째 가르침 · 왼쪽 감기", text: "당기기 전 왼쪽으로 한 바퀴 감아\n돌기둥 왼쪽으로 꺾어 맞히거라.", demo: "windL" },
+    3: { tag: "넷째 가르침 · 관통", text: "당기기 전 한 바퀴 반을 넘겨 감으면\n금빛 살선이 되어 나무를 뚫는다.", demo: "pierce" },
+    4: { tag: "다섯째 가르침 · 바람", text: "바람에 깃발이 휘날리는 쪽을 보고\n바람이 불어오는 쪽을 겨누어라.", demo: "wind" },
+    5: { tag: "셋째 가르침 · 휘는 화살", text: "감은 쪽으로, 감은 만큼 휜다.\n알맞게 휘면 멈칫, 그리고 아래로 당겨라.", demo: "windR" },
+    6: { tag: "여섯째 가르침 · 담 너머 치기", text: "곧은 길이 막히면 반대로도 감아 보거라.\n어느 쪽이 열려 있는지 먼저 살펴라.", demo: "windL" },
     7: { tag: "일곱째 가르침 · 흑도의 등불", text: "등불 빛 줄기 밖 어둠에 선 순라병을\n먼저 끊어야 들키지 않는다.", demo: "lanternLight" },
     8: { tag: "여덟째 가르침 · 움직이는 표적", text: "배 위 파수꾼과 흔들리는 매듭은\n가는 앞길을 기다려 쏘거라.", demo: "moving" }
   };
 
   // ============================================================================
-  // 신궁백련 · 달빛 사실풍 10관문 (25m -> 90m, 앞·중간·뒤 거리 혼합)
+  // 신궁백련 · 달빛 사실풍 50관문 (25m -> 90m, 앞·중간·뒤 거리 혼합)
   // ============================================================================
-  const STAGES = [
-    {
-      id: 1, env: "lake", sky: "dusk", label: "달빛 호수 · 25~32보", wind: 0,
-      master: "스승: 마음의 흔들림을 끄고, 화살촉 끝으로 세 등불을 밝히거라.",
-      targets: [
-        { kind: "lantern", x:  0.00, y: 2.10, z: -16.0, needTech: "yuseong" },
-        { kind: "lantern", x: -2.20, y: 1.95, z: -19.0, needTech: "yuseong" },
-        { kind: "lantern", x:  2.40, y: 2.35, z: -23.0, needTech: "yuseong" }
-      ],
-      obstacles: []
-    },
-    {
-      id: 2, env: "bamboo", sky: "bamboo", label: "대나무 숲 · 거리와 낙차", wind: 0,
-      master: "스승: 멀수록 화살이 아래로 흐르니 돌기둥을 보고 위를 겨누어라.",
-      targets: [
-        { kind: "gourd",    x:  0.00, y: 3.15, z: -41.0, needTech: "yuseong" },
-        { kind: "gourd",    x: -2.75, y: 2.40, z: -25.0, needTech: "yuseong" },
-        { kind: "windbell", x:  3.60, y: 3.85, z: -49.0, needTech: "yuseong" }
-      ],
-      obstacles: []
-    },
-    {
-      id: 3, env: "waterfall", sky: "waterfall", label: "폭포 수련장 · 관통", wind: 0,
-      master: "스승: 나무 방패 뒤 목인은 당기기 전 두 바퀴 감은 관일시로 뚫느니라.",
-      targets: [
-        { kind: "woodenDummy", x: -2.25, y: 1.55, z: -29.0, needTech: "gwanilsi" },
-        { kind: "woodenDummy", x:  2.70, y: 2.05, z: -45.0, needTech: "gwanilsi" }
-      ],
-      obstacles: [
-        { kind: "shield", x: -2.18, y: 1.65, z: -24.5, r: 0.72, baseY: 0, pierceable: true },
-        { kind: "shield", x:  2.60, y: 2.15, z: -40.0, r: 0.96, baseY: 0, pierceable: true }
-      ]
-    },
-    {
-      id: 4, env: "cliff", sky: "wind", label: "바람 절벽 · 바람", wind: -4.6,
-      master: "스승: 깃발을 보아라. 바람이 가는 만큼 너는 거슬러 겨누어라.",
-      targets: [
-        { kind: "kite", x:  0.20, y: 3.55, z: -29.0, swayX: 0.08, swayY: 0.06, swaySpd: 0.60, phase: 0.0, needTech: "yuseong" },
-        { kind: "kite", x: -2.40, y: 3.15, z: -39.0, swayX: 0.08, swayY: 0.06, swaySpd: 0.54, phase: 1.5, needTech: "yuseong" },
-        { kind: "kite", x:  3.10, y: 4.85, z: -53.0, swayX: 0.08, swayY: 0.06, swaySpd: 0.58, phase: 2.9, needTech: "yuseong" }
-      ],
-      obstacles: []
-    },
-    {
-      id: 5, env: "ruin", sky: "longmoon", label: "석탑 유적 · 오른쪽 감기", wind: 0,
-      master: "스승: 돌기둥은 뚫지 못한다. 오른쪽으로 한 바퀴 감아 돌아 맞히거라.",
-      targets: [
-        { kind: "orb", x: -2.35, y: 2.05, z: -33.0, needTech: "uhoepung1" },
-        { kind: "orb", x:  2.75, y: 2.55, z: -51.0, needTech: "uhoepung1" }
-      ],
-      obstacles: [
-        { kind: "stonePillar", x: -2.20, y: 2.1, z: -21.0, r: 0.72, h: 4.4, pierceable: false },
-        { kind: "stonePillar", x:  2.55, y: 2.5, z: -31.0, r: 0.88, h: 5.2, pierceable: false }
-      ]
-    },
-    {
-      id: 6, env: "snow", sky: "snow", label: "설산 사찰 · 왼쪽 감기", wind: 0,
-      master: "스승: 눈보라 속 석탑 너머는 왼쪽 한 바퀴 감기로 꺾어 치거라.",
-      targets: [
-        { kind: "orb",         x:  2.45, y: 2.15, z: -37.0, needTech: "jwahoewol1" },
-        { kind: "iceBell",     x: -0.20, y: 4.55, z: -59.0, swayX: 0.16, swaySpd: 0.65, phase: 0.4, needTech: "yuseong" },
-        { kind: "woodenDummy", x: -3.20, y: 1.85, z: -47.0, needTech: "gwanilsi" }
-      ],
-      obstacles: [
-        { kind: "stonePillar", x:  2.25, y: 2.2, z: -23.0, r: 0.78, h: 4.6, pierceable: false },
-        { kind: "shield",      x: -2.95, y: 1.95, z: -38.0, r: 0.94, baseY: 0, pierceable: true }
-      ]
-    },
-    {
-      id: 7, env: "market", sky: "market", label: "밤 저잣거리 · 등불 시야", wind: 0,
-      master: "스승: 손등불이 비추는 시선 밖, 어둠 속 순라병부터 끊거라.",
-      targets: [
-        { kind: "lantern",     x:  0.00, y: 3.15, z: -27.0, optional: true, isLightSrc: true, needTech: "yuseong" },
-        { kind: "wuxiaEnemy",  x: -2.75, y: 0.00, z: -35.0, role: "guard", facing: -0.75, rotSpd: 0.14, fov: 0.72, range: 4.2, needTech: "yuseong" },
-        { kind: "wuxiaEnemy",  x:  2.85, y: 0.00, z: -45.0, role: "guard", facing: -2.35, rotSpd: 0.13, fov: 0.72, range: 4.2, needTech: "yuseong" }
-      ],
-      obstacles: []
-    },
-    {
-      id: 8, env: "ferry", sky: "drizzle", label: "안개 나루 · 움직이는 표적", wind: 0,
-      master: "스승: 흔들리는 배 위 파수꾼은 가는 앞길을 헤아려 쏘거라.",
-      targets: [
-        { kind: "wuxiaEnemy",  x:  3.10, y: 0.36, z: -53.0, role: "guard", onBoat: true, patrolAmp: 2.1, patrolSpd: 0.42, facing: 3.1, fov: 0.68, range: 4.5, needTech: "yuseong" },
-        { kind: "ropeTarget",  x: -2.75, y: 4.65, z: -35.0, swayX: 0.58, swaySpd: 0.56, dropTargetIdx: 2, needTech: "yuseong" },
-        { kind: "wuxiaEnemy",  x: -2.75, y: 0.76, z: -35.0, role: "guard", facing: 0.15, rotSpd: 0.11, fov: 0.68, range: 4.5, needTech: "yuseong" }
-      ],
-      obstacles: []
-    },
-    {
-      id: 9, env: "fortress", sky: "wind", label: "흑도 산채 · 경종", wind: 0,
-      master: "스승: 종을 쳐 시선을 돌리고, 순찰의 박자를 읽어 산채를 열어라.",
-      targets: [
-        { kind: "alarmBell",  x:  0.00, y: 4.45, z: -40.0, optional: true, lureSec: 5.5, needTech: "yuseong" },
-        { kind: "wuxiaEnemy", x:  3.75, y: 2.65, z: -67.0, role: "guard", onTower: true, patrolAmp: 1.5, patrolSpd: 0.56, facing: 2.95, rotSpd: 0.09, fov: 0.72, range: 5.2, needTech: "jwahoewol1" },
-        { kind: "wuxiaEnemy", x: -3.20, y: 0.00, z: -45.0, role: "shield", facing: -0.35, rotSpd: 0.11, fov: 0.65, range: 4.8, needTech: "gwanilsi" }
-      ],
-      obstacles: [
-        { kind: "shield",      x: -2.95, y: 1.65, z: -35.0, r: 0.95, baseY: 0.0, pierceable: true },
-        { kind: "stonePillar", x:  3.45, y: 2.95, z: -41.0, r: 0.86, h: 6.2, pierceable: false }
-      ]
-    },
-    {
-      id: 10, env: "heukru", sky: "heukru", label: "흑루(黑樓) · 아흔 보 결전", wind: 0,
-      master: "스승: 아흔 보 너머 대주까지, 배운 감각을 모두 하나로 모으거라!",
-      targets: [
-        { kind: "wuxiaEnemy", x: -4.10, y: 1.50, z: -52.0, role: "guard", facing:  0.20, rotSpd: 0.09, fov: 0.60, range: 4.5, needTech: "uhoepung1" },
-        { kind: "wuxiaEnemy", x:  4.10, y: 1.50, z: -58.0, role: "shield", facing:  2.95, rotSpd: 0.09, fov: 0.60, range: 4.5, needTech: "gwanilsi" },
-        { kind: "wuxiaEnemy", x:  0.00, y: 3.35, z: -79.0, role: "boss", isBoss: true, facing: 1.57, rotSpd: 0.07, fov: 0.55, range: 5.5, needTech: "yuseong" }
-      ],
-      obstacles: [
-        { kind: "stonePillar", x: -3.70, y: 2.60, z: -34.0, r: 0.90, h: 5.4, pierceable: false },
-        { kind: "shield",      x:  3.75, y: 2.45, z: -41.0, r: 1.05, baseY: 1.50, pierceable: true }
-      ]
-    }
-  ];
+  const STAGES = []; // 50관문은 그래픽/art8_stages.js 에서 채운다
 
   const SKY_THEMES = {
     dusk:      { top: 0x060b18, mid: 0x101f3a, hor: 0x24385c, sunset: 0x42385c, mist: 0x627ea8, water: 0x081326, mtn: 0x111a2e, pine: 0x091320, mistOp: 0.22, moon: "full",     stars: 0.78 },
@@ -1497,7 +1387,7 @@
   function updateBowString(leftTip, nockPos, rightTip, twistTurns) {
     const segsPerHalf = 20;
     const ptsA = [], ptsB = [];
-    const ampBase = 0.0046 + Math.min(2.5, Math.abs(twistTurns)) * 0.0038;
+    const ampBase = 0.0022 + Math.min(2.5, Math.abs(twistTurns)) * 0.0022;
     const phaseTurns = (twistTurns === 0 ? 0.35 : twistTurns * 2.2) * Math.PI * 2;
     strMatB.color.setHex(Math.abs(twistTurns) >= 0.4 ? (twistTurns > 0 ? 0xffe08a : 0x7ae2ff) : 0xd2c4a8);
 
@@ -1524,8 +1414,8 @@
     pushHalf(nockPos, rightTip, -1);
     if (strMeshA.geometry) strMeshA.geometry.dispose();
     if (strMeshB.geometry) strMeshB.geometry.dispose();
-    strMeshA.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ptsA), 28, 0.0044, 5, false);
-    strMeshB.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ptsB), 28, 0.0038, 5, false);
+    strMeshA.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ptsA), 28, 0.0024, 5, false);
+    strMeshB.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ptsB), 28, 0.0021, 5, false);
   }
 
   // 3D 화살 (+Z가 앞쪽(촉)! 깃 3장 중 1장은 붉은색이라 회전 방향이 한눈에 보임!)
@@ -2050,8 +1940,8 @@
       if (!raw) return;
       const d = JSON.parse(raw);
       if (d && typeof d === "object") {
-        state.unlockedStage = Math.max(1, Math.min(10, Number(d.unlockedStage) || 1));
-        { const old = d.cleared || d.bestStars || {}; state.cleared = {}; for (const k in old) if (old[k]) state.cleared[k] = 1; }
+        state.unlockedStage = Math.max(1, Math.min(50, (Number(d.unlockedStage) || 1) * (d.v50 ? 1 : 5) - (d.v50 ? 0 : 4)));
+        { const old = d.v50 ? d.cleared || {} : {}; if (!d.v50) d.seenLessons = {}; state.cleared = {}; for (const k in old) if (old[k]) state.cleared[k] = 1; }
         state.seenCineOnce = !!d.seenCineOnce;
         state.seenTips = (d.seenTips && typeof d.seenTips === "object") ? d.seenTips : {};
         state.seenLessons = (d.seenLessons && typeof d.seenLessons === "object") ? d.seenLessons : {}; if (!d.aimSameWay) delete state.seenLessons[1];
@@ -2063,7 +1953,7 @@
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify({
         unlockedStage: state.unlockedStage, cleared: state.cleared,
-        seenCineOnce: state.seenCineOnce, seenTips: state.seenTips, seenLessons: state.seenLessons, aimSameWay: 1,
+        seenCineOnce: state.seenCineOnce, seenTips: state.seenTips, seenLessons: state.seenLessons, aimSameWay: 1, v50: 1,
         muted: audio.muted
       }));
     } catch (_) {}
@@ -2245,12 +2135,12 @@
     if (def.kind === "lantern") {
       r = Math.max(0.42, minVisR);
       paperMat = new THREE.MeshStandardMaterial({
-        map: st.id === 7 ? lanternMaps.mapOn : lanternMaps.mapOff,
-        color: st.id === 7 ? 0xffb468 : 0xa6bede,
+        map: st.env === "market" ? lanternMaps.mapOn : lanternMaps.mapOff,
+        color: st.env === "market" ? 0xffb468 : 0xa6bede,
         emissiveMap: lanternMaps.emissive, emissive: new THREE.Color(0xff6a14),
-        emissiveIntensity: st.id === 7 ? 1.55 : 0.0, bumpMap: lanternMaps.bump, bumpScale: 0.015, roughness: 0.88
+        emissiveIntensity: st.env === "market" ? 1.55 : 0.0, bumpMap: lanternMaps.bump, bumpScale: 0.015, roughness: 0.88
       });
-      if (st.id === 7) {
+      if (st.env === "market") {
         // 7관문 저잣거리 가로등: 바닥(y=0)까지 기둥 연결
         body = new THREE.Mesh(sharedLanternGeo, paperMat); body.scale.set(r, r * 1.05, r); grp.add(body);
         const topR = new THREE.Mesh(sharedRimGeo, woodMatDark); topR.scale.setScalar(r); topR.position.y = r * 1.06;
@@ -2290,9 +2180,9 @@
         grp.add(pivotGrp);
         body.userData = { rim };
       }
-      core = new THREE.Mesh(sharedCoreGeo, new THREE.MeshBasicMaterial({ color: 0xffd89e, transparent: true, opacity: st.id === 7 ? 0.9 : 0 }));
+      core = new THREE.Mesh(sharedCoreGeo, new THREE.MeshBasicMaterial({ color: 0xffd89e, transparent: true, opacity: st.env === "market" ? 0.9 : 0 }));
       core.scale.setScalar(r); grp.add(core);
-      glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowSpriteTex, transparent: true, opacity: st.id === 7 ? 0.75 : 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+      glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowSpriteTex, transparent: true, opacity: st.env === "market" ? 0.75 : 0, blending: THREE.AdditiveBlending, depthWrite: false }));
       glow.scale.set(r * 6.5, r * 6.5, 1); grp.add(glow);
     } else if (def.kind === "gourd") {
       r = Math.max(0.68, minVisR);
@@ -2474,7 +2364,7 @@
       onBoat: !!def.onBoat, onTower: !!def.onTower, patrolAmp: def.patrolAmp || 0, patrolSpd: def.patrolSpd || 0.8,
       dropTargetIdx: def.dropTargetIdx !== undefined ? def.dropTargetIdx : -1,
       lureSec: def.lureSec || 0, lureTimer: 0, isBoss: !!def.isBoss,
-      r, hitOffsetY, done: false, glowAlpha: (st.id === 7 && def.isLightSrc) ? 1 : 0,
+      r, hitOffsetY, done: false, glowAlpha: (st.env === "market" && def.isLightSrc) ? 1 : 0,
       hitAnim: 0, crateDropY: 0, dropping: false,
       grp, body, paperMat, core, glow, headGrp, visionMesh, cordMesh, crateMesh, crackGrp, pivotGrp, kiteLine, enemyParts
     };
@@ -2838,7 +2728,7 @@
     stageNote.textContent = st.master;
     stageNote.classList.remove("fade");
     hintLine.classList.remove("fade");
-    if (LESSONS[stageId] && !state.seenLessons[stageId]) openLesson(stageId);
+    if (st.lesson && !state.seenLessons[st.lesson]) openLesson(st.lesson);
     else lessonPanel.classList.remove("show");
     updateHudDom();
   }
@@ -3131,12 +3021,8 @@
       // 장애물(방패 / 돌기둥)
       for (const ob of state.obstacles) {
         if (ob.broken || obsSet.has(ob)) continue;
-        if (Math.min(prev.z, pos.z) <= ob.z + ob.r && Math.max(prev.z, pos.z) >= ob.z - ob.r) {
-          const tZ = Math.abs(pos.z - prev.z) > 1e-6 ? Math.max(0, Math.min(1, (ob.z - prev.z) / (pos.z - prev.z))) : 0.5;
-          const ptZ = new THREE.Vector3().lerpVectors(prev, pos, tZ);
-          const halfH = ob.kind === "shield" ? ob.r * 1.15 : (ob.h ? ob.h * 0.52 : 2.2);
-          const hitRad = ob.kind === "shield" ? ob.r * 1.02 : ob.r * 0.85;
-          if (Math.abs(ptZ.x - ob.x) <= hitRad && Math.abs(ptZ.y - ob.y) <= halfH) {
+        { const ptZ = obsHit(ob, prev, pos, t0Sim + flightReal(elapsed));
+          if (ptZ) {
             if (pierce && ob.pierceable) {
               obsSet.add(ob);
               hits.push({ obs: ob, uIdx: pathPoints.length - 1, t: elapsed, pt: ptZ });
@@ -3155,7 +3041,7 @@
         if (t.done || hitSet.has(t.idx)) continue;
         const wp = getTargetPosAtTime(t, t0Sim + flightReal(elapsed));
         const D = Math.max(24, camera.position.z - wp.z);
-        const hitR = Math.max(t.r * 1.22, 23.0 * D / 1131.0);
+        const hitR = Math.max(t.r * 1.12, 17.0 * D / 1131.0);
         const c = segClosestDist(prev, pos, wp);
         if (c.dist <= hitR) {
           hitSet.add(t.idx);
@@ -3536,7 +3422,7 @@
     updateCameraAndBow(0.016);
     const { nockWorld, tipWorld } = getBowArrowWorldPoints();
     const st = getStageCfg(state.stageId);
-    const simRes = simulateBallistic(state.aimX, state.aimY, state.tech, st.wind || 0, state.simTime);
+    const simRes = simulateBallistic(state.aimX, state.aimY, state.shape, st.wind || 0, state.simTime);
 
     state.shotsFired++;
     stageNote.classList.add("fade");
@@ -3561,12 +3447,12 @@
       return;
     }
 
-    const turnsInt = techToTurnsInt(state.tech);
+    const turnsInt = state.shape;
     state.phase = "flying";
     state.flight = {
       pos: BOW_LAUNCH_POS.clone(),
       vel: createLaunchVel(state.aimX, state.aimY, turnsInt),
-      techId: state.tech, turnsInt, shotTurns: state.turns, spinAng: -state.windDegTotal * Math.PI / 180,
+      t0: state.simTime, techId: state.tech, turnsInt, shotTurns: state.turns, spinAng: -state.windDegTotal * Math.PI / 180,
       windVal: st.wind || 0, elapsed: 0, acc: 0,
       trailPts: [{ p: BOW_LAUNCH_POS.clone(), t: state.simTime }],
       appliedObs: new Set(), appliedTgt: new Set()
@@ -3589,11 +3475,11 @@
       state.phase = "roundOver";
       const shots = state.shotsFired;
       state.cleared[state.stageId] = 1;
-      if (state.stageId >= state.unlockedStage && state.stageId < 10) state.unlockedStage = state.stageId + 1;
+      if (state.stageId >= state.unlockedStage && state.stageId < STAGES.length) state.unlockedStage = state.stageId + 1;
       saveProgress();
-      endTitle.textContent = state.stageId === 10 ? "신궁 백련 · 핵심 시험 완수" : `${state.stageId}관문 돌파`;
+      endTitle.textContent = state.stageId === STAGES.length ? "신궁 백련 · 흑루를 끄다" : `${state.stageId}관문 돌파`;
       endSub.textContent = `${getStageCfg(state.stageId).label} · 쏜 화살 ${shots}발 (표적 ${state.reqTotal}개)`;
-      nextBtn.textContent = state.stageId < 10 ? "다음" : "처음부터";
+      nextBtn.textContent = state.stageId < STAGES.length ? "다음" : "처음부터";
       endPanel.classList.add("show");
     } else {
       state.phase = "ready";
@@ -3776,12 +3662,8 @@
         // 장애물
         for (const ob of state.obstacles) {
           if (ob.broken || f.appliedObs.has(ob)) continue;
-          if (Math.min(prev.z, f.pos.z) <= ob.z + ob.r && Math.max(prev.z, f.pos.z) >= ob.z - ob.r) {
-            const tZ = Math.abs(f.pos.z - prev.z) > 1e-6 ? Math.max(0, Math.min(1, (ob.z - prev.z) / (f.pos.z - prev.z))) : 0.5;
-            const ptZ = new THREE.Vector3().lerpVectors(prev, f.pos, tZ);
-            const halfH = ob.kind === "shield" ? ob.r * 1.15 : (ob.h ? ob.h * 0.52 : 2.2);
-            const hitRad = ob.kind === "shield" ? ob.r * 1.02 : ob.r * 0.85;
-            if (Math.abs(ptZ.x - ob.x) <= hitRad && Math.abs(ptZ.y - ob.y) <= halfH) {
+          { const ptZ = obsHit(ob, prev, f.pos, f.t0 + flightReal(f.elapsed));
+            if (ptZ) {
               if (pierce && ob.pierceable) {
                 f.appliedObs.add(ob); ob.broken = true; breakShield(ob);
                 audio.playMaterialImpact("wood", true);
@@ -3798,9 +3680,9 @@
         // 표적
         for (const t of state.targets) {
           if (t.done || f.appliedTgt.has(t.idx)) continue;
-          const wp = getTargetWorldPos(t);
+          const wp = getTargetPosAtTime(t, f.t0 + flightReal(f.elapsed));
           const D = Math.max(24, camera.position.z - wp.z);
-          const hitR = Math.max(t.r * 1.22, 23.0 * D / 1131.0);
+          const hitR = Math.max(t.r * 1.12, 17.0 * D / 1131.0);
           if (segClosestDist(prev, f.pos, wp).dist <= hitR) {
             f.appliedTgt.add(t.idx);
             completeTargetHit(t);
@@ -3842,7 +3724,7 @@
         flyingArrowMesh.scale.setScalar(1.0);
         moonTrailLine.visible = false;
         if (blockedObs) {
-          audio.playBlocked(blockedObs.kind);
+          audio.playBlocked(blockedObs.wood ? "shield" : blockedObs.kind);
         } else if (f.appliedTgt.size === 0 && f.appliedObs.size === 0) {
           audio.playMaterialImpact(getMissMaterialForStage(st, f.pos), false);
         }
@@ -4575,7 +4457,7 @@
     }
   }
   function openLesson(stageId) {
-    const ls = LESSONS[Math.min(8, stageId)];
+    const ls = LESSONS[stageId]; state.openedLesson = stageId;
     if (!ls) return;
     activeLessonDemo = ls.demo;
     lessonTag.textContent = ls.tag;
@@ -4586,11 +4468,11 @@
   }
   lessonOpenBtn.addEventListener("click", () => {
     audio.ensure();
-    openLesson(state.stageId);
+    openLesson(STAGES.filter(s => s.lesson && s.id <= state.stageId).pop().lesson);
   });
   lessonAckBtn.addEventListener("click", () => {
     audio.ensure();
-    state.seenLessons[state.stageId] = true;
+    state.seenLessons[state.openedLesson] = true;
     saveProgress();
     lessonPanel.classList.remove("show");
   });
@@ -4631,8 +4513,7 @@
     state.isPreWinding = false;
     state.rawDragDown = 0; state.rawDragSide = 0; state.lastCreakPull = 0;
     state.turns = 0; state.tech = "yuseong"; state.windDegTotal = 0;
-    const now = performance.now();
-    state.preTrail = [{ x: pt.x, y: pt.y, t: now }];
+    windReset(pt);
     updateAimFromRaw();
     if (uiCanvas.setPointerCapture) try { uiCanvas.setPointerCapture(e.pointerId); } catch (_) {}
   });
@@ -4645,38 +4526,21 @@
     const now = performance.now();
 
     if (!state.pullStarted) {
-      // 1단계: 당기기 전에 시위를 잡고 원을 그리면 감김 (당기기 시작 전까지 조준점 미이동)
-      processPreWindingCircle(pt, now);
-      const downFromAnchor = state.isPreWinding
-        ? pt.y - Math.max(state.downPt.y, state.windCenter.y + state.windRadius * 0.72)
-        : pt.y - state.downPt.y;
-      const pullThresh = state.isPreWinding ? 18 : CONFIG.drawCommitDownPx;
-      const movingDownward = !state.isPreWinding || (dy > 0.4 && downFromAnchor >= pullThresh);
-      if (downFromAnchor >= pullThresh && movingDownward) {
-        // 2단계 진입: 50px까지 당김 완료 후 겨누기 전환
-        state.pullStarted = true;
-        state.isPreWinding = false;
-        state.rawDragDown = Math.max(CONFIG.drawCommitDownPx, Math.min(CONFIG.drawPullFullPx, downFromAnchor));
-        state.fullDrawn = (state.rawDragDown >= CONFIG.drawPullFullPx);
-        state.rawDragSide = 0; state.settled = false; state.overPull = 0; state.moveT = now;
-        state.lastCreakPull = 0;
-        updateAimFromRaw();
-        audio.playCreak(state.pull);
-      }
+      if (windPointer(pt)) { state.moveT = now; audio.playCreak(state.pull); }
       return;
     }
 
-    // 2단계: 50px 당김 -> 손가락이 가는 쪽으로 화살도 간다(1px -> 1.15px)
-    const FULL = CONFIG.drawPullFullPx, mdt = Math.max(1, now - (state.moveT || now)); state.moveT = now;
-    if (!state.fullDrawn) {
+    // 2단계: 손가락이 가는 쪽으로 화살도 간다. 천천히 움직이면 더 섬세하게
+    const FULL = CONFIG.drawPullFullPx, mdt = Math.max(1, now - (state.moveT || now)), gain = 0.72 + 0.6 * Math.min(1, Math.hypot(dx, dy) / mdt / 0.9); state.moveT = now;
+        if (!state.fullDrawn) {
       state.rawDragDown = Math.max(0, Math.min(FULL, state.rawDragDown + dy));
       if (state.rawDragDown >= FULL) state.fullDrawn = true;
     } else {
       // 힘껏 당기던 여세로 화살이 내려가지 않게, 손이 멎거나 방향을 바꿀 때부터 위아래를 겨눈다
       if (!state.settled) { state.overPull += Math.max(0, dy); if (dy <= 0 || dy / mdt < 0.3 || Math.abs(dx) > dy || state.overPull > 70) state.settled = true; }
-      if (state.settled) state.rawDragDown = Math.max(FULL - (CONFIG.aimBaseY - CONFIG.aimYTop) / CONFIG.aimRatio, Math.min(FULL + (CONFIG.aimYBottom - CONFIG.aimBaseY) / CONFIG.aimRatio, state.rawDragDown + dy));
+      if (state.settled) state.rawDragDown = Math.max(FULL - (CONFIG.aimBaseY - CONFIG.aimYTop) / CONFIG.aimRatio, Math.min(FULL + (CONFIG.aimYBottom - CONFIG.aimBaseY) / CONFIG.aimRatio, state.rawDragDown + dy * gain));
     }
-    state.rawDragSide = Math.max(-CONFIG.maxDragSidePx, Math.min(CONFIG.maxDragSidePx, state.rawDragSide + dx));
+    state.rawDragSide = Math.max(-CONFIG.maxDragSidePx, Math.min(CONFIG.maxDragSidePx, state.rawDragSide + dx * gain));
     updateAimFromRaw();
     if (state.pull - state.lastCreakPull >= CONFIG.creakStepPull) {
       state.lastCreakPull = state.pull; audio.playCreak(state.pull);
@@ -4701,6 +4565,7 @@
   function renderStageSelect() {
     lakeMap.innerHTML = "";
     for (const st of STAGES) {
+      if (st.id % 5 === 1) { const h = document.createElement("div"); h.className = "ch-head"; h.textContent = st.chapter; lakeMap.appendChild(h); }
       const isLit = !!state.cleared[st.id];
       const isUnlocked = st.id <= state.unlockedStage || isLit;
       const btn = document.createElement("button");
@@ -4718,7 +4583,7 @@
   nextBtn.addEventListener("click", () => {
     audio.ensure();
     if (state.failedReason && state.doneCount < state.reqTotal) buildStage(state.stageId);
-    else buildStage(state.stageId < 10 ? state.stageId + 1 : 1);
+    else buildStage(state.stageId < STAGES.length ? state.stageId + 1 : 1);
   });
 
   // ============================================================================
@@ -4966,15 +4831,17 @@
   const curveAt = (tb, y) => { for (let i = 1; i < tb.length; i++) if (y <= tb[i][0]) { const a = tb[i - 1], b = tb[i], t = sstep(0, 1, (y - a[0]) / (b[0] - a[0])); return [mixN(a[1], b[1], t), mixN(a[2], b[2], t)]; } const l = tb[tb.length - 1]; return [l[1], l[2]]; };
   function ribbonG(pts, w, nrm) { const n = pts.length - 1, c = new THREE.CatmullRomCurve3(pts); return gridG(n * 4, 1, (a, v) => { const p = c.getPoint(a), t = c.getTangent(a), s = t.clone().cross(nrm).normalize().multiplyScalar((v - 0.5) * (typeof w === "function" ? w(a) : w)); return [p.x + s.x, p.y + s.y, p.z + s.z]; }); }
   const ROBE = [[0.05, 0.315, 0.27], [0.32, 0.262, 0.222], [0.7, 0.208, 0.165], [0.96, 0.168, 0.128], [1.06, 0.176, 0.13], [1.2, 0.212, 0.142], [1.33, 0.222, 0.13], [1.41, 0.155, 0.1], [1.47, 0.07, 0.07]];
-  const robePt = (th, y, out) => { const [rx, rz] = curveAt(ROBE, y), dn = sstep(0.98, 0.1, y), f = 1 + dn * (0.075 * Math.sin(th * 9 + y * 1.3) + 0.045 * Math.sin(th * 5 + 1.7 + y * 2)) + (y > 1.0 && y < 1.3 ? 0.02 * Math.sin(th * 14 + y * 30) : 0); return V3(Math.sin(th) * (rx * f + (out || 0)), y, Math.cos(th) * (rz * f + (out || 0))); };
+  const rdg = x => 1 - Math.abs(Math.sin(x)), clothF = (th, y) => { const lo = sstep(0.98, 0.35, y); return lo * (0.58 * rdg(th * 4.5 + 0.55 * Math.sin(y * 3 + th * 2) + 0.4) + 0.42 * rdg(th * 7 + 1.2 * Math.sin(y * 2.2 + th) + 2)) + (1 - lo) * (0.6 * rdg(th * 3 + y * 13 + Math.sin(th * 2) * 1.4) + 0.3 * rdg(th * 5 - y * 9)); }; // 천 주름 높이 0에서 1: 허리 위는 비스듬히 당겨지고 아래는 길게 떨어진다
+  const robePt = (th, y, out) => { const [rx, rz] = curveAt(ROBE, y), dn = sstep(0.98, 0.1, y), f = 1 + (0.045 + dn * 0.2) * (clothF(th, y) - 0.36); return V3(Math.sin(th) * (rx * f + (out || 0)), y, Math.cos(th) * (rz * f + (out || 0))); };
   const figStore = {};
   function figureGeo(role) {
     if (figStore[role]) return figStore[role];
     const boss = role === "boss", sh = role === "shield", cl = [], me = [];
-    const C = boss ? { robe: 0x5a1a22, mant: 0x7c2028, trim: 0xd8a24c, hat: 0x3a2024, under: 0x1e0c12 } : sh ? { robe: 0x2c3a4e, mant: 0x40526a, trim: 0x9fb0c8, hat: 0x5c5040, under: 0x141a26 } : { robe: 0x2a3550, mant: 0x34456a, trim: 0xb9562f, hat: 0xa8895a, under: 0x121725 };
+    const C = boss ? { robe: 0x5e1c20, mant: 0x7a2420, trim: 0xb98a48, hat: 0x3a2622, under: 0x1c0e10 } : sh ? { robe: 0x4a4540, mant: 0x5a5048, trim: 0x7d6a4c, hat: 0x5c4a34, under: 0x1c1a1a } : { robe: 0x3f3a38, mant: 0x4c4540, trim: 0x8c4428, hat: 0x9a7c50, under: 0x181616 };
+    const shade = (g, nu, nv, hex, fn) => { const n = g.attributes.position.count, A = new Float32Array(n * 3), b = new THREE.Color(hex); for (let j = 0, k = 0; j <= nv; j++) for (let i = 0; i <= nu; i++, k++) { const s = fn(i / nu, j / nv); A.set([b.r * s, b.g * s, b.b * s], k * 3); } g.setAttribute("color", new THREE.BufferAttribute(A, 3)); cl.push({ g }); };
     const add = (g, c, m) => cl.push({ g, c, m });
-    add(gridG(64, 30, (a, v) => { const p = robePt(a * 6.28318, 0.05 + v * 1.42); return [p.x, p.y, p.z]; }, 5, 5), C.robe);
-    add(gridG(64, 3, (a, v) => { const p = robePt(a * 6.28318, 0.05 + v * 0.07, 0.006); return [p.x, p.y, p.z]; }, 5, 0.3), C.trim); // 밑단
+    shade(gridG(132, 44, (a, v) => { const p = robePt(a * 6.28318, 0.05 + v * 1.42); return [p.x, p.y, p.z]; }, 9, 9), 132, 44, C.robe, (a, v) => { const y = 0.05 + v * 1.42; return (0.34 + 1.0 * clothF(a * 6.28318, y)) * (1 - 0.35 * Math.exp(-Math.pow((y - 0.9) / 0.06, 2))) * (0.72 + 0.28 * sstep(0.05, 0.4, y)); });
+    add(gridG(132, 2, (a, v) => { const p = robePt(a * 6.28318, 0.05 + v * 0.035, 0.005); return [p.x, p.y, p.z]; }, 5, 0.3), C.trim); // 밑단
     // 앞섶과 겹친 깃
     const front = (x, y, o) => { const [rx, rz] = curveAt(ROBE, y), s = Math.max(-0.95, Math.min(0.95, x / rx)), p = robePt(Math.asin(s), y, o); return V3(x, y, p.z); };
     add(ribbonG([front(-0.075, 1.44, 0.02), front(-0.055, 1.33, 0.02), front(0.01, 1.2, 0.018), front(0.085, 1.06, 0.016)], 0.05, V3(0, 0, 1)), C.trim);
@@ -4985,25 +4852,24 @@
     add(new THREE.SphereGeometry(0.035, 10, 8), C.trim, mat4(0.03, 1.0, 0.165, 0, 0, 0, 1.2, 0.9, 0.6));
     [[0.02, 0.5], [0.055, 0.58]].forEach(([x, y]) => add(ribbonG([V3(x, 1.0, 0.17), V3(x + 0.01, 0.85, 0.2), V3(x + 0.03, y + 0.1, 0.225), V3(x + 0.02, y, 0.25)], a => 0.03 + a * 0.014, V3(0, 0, 1)), C.trim));
     // 어깨 덮개(도롱이처럼 겹쳐 내려온 천)
-    add(gridG(56, 10, (a, v) => { const t = a * 6.28318, k = 1 + v * (0.05 * Math.sin(t * 8) + 0.03 * Math.sin(t * 13 + 1)), R = 0.075 + Math.pow(v, 0.62) * 0.2, y = 1.475 - Math.pow(v, 1.7) * (0.3 + 0.05 * Math.cos(t)); return [Math.sin(t) * R * k * 1.06, y, Math.cos(t) * R * k * 0.76]; }, 5, 1.2), C.mant);
+    const mf = (t, v) => 0.62 * rdg(t * 4 + 0.8 * Math.sin(v * 4 + t * 2)) + 0.38 * rdg(t * 6.5 + v * 2.4 + 1); shade(gridG(120, 18, (a, v) => { const t = a * 6.28318, k = 1 + v * 0.15 * (mf(t, v) - 0.4), R = 0.075 + Math.pow(v, 0.62) * 0.2, y = 1.475 - Math.pow(v, 1.7) * (0.3 + 0.05 * Math.cos(t)) - (v > 0.94 ? 0.012 * Math.sin(t * 17) + 0.008 * Math.sin(t * 31) : 0); return [Math.sin(t) * R * k * 1.06, y, Math.cos(t) * R * k * 0.76]; }, 9, 2.2), 120, 18, C.mant, (a, v) => (0.4 + 0.95 * mf(a * 6.28318, v)) * (0.6 + 0.4 * sstep(0, 0.35, v)));
     // 소매: 어깨 → 팔꿈치 → 넓은 소맷부리
     const sleeve = (s, el, wr) => {
       const c = new THREE.CatmullRomCurve3([V3(s * 0.15, 1.36, 0), V3(s * 0.235, 1.25, 0.0), el, wr]);
-      add(gridG(18, 14, (a, v) => { const p = c.getPoint(v), t = c.getTangent(v), sd = V3(0, 0, 1).cross(t).normalize(), fw = t.clone().cross(sd).normalize(), th = a * 6.28318, r = 0.066 + sstep(0.35, 1, v) * 0.05, f = 1 + 0.06 * Math.sin(th * 4 + v * 7) * v, x = Math.cos(th) * r * f, y = Math.sin(th) * r * f; p.addScaledVector(sd, x).addScaledVector(fw, y); p.y -= Math.max(0, -Math.sin(th) + 0.2) * sstep(0.55, 1, v) * 0.1; return [p.x, p.y, p.z]; }, 2, 3), C.robe);
+      const sf = (th, v) => 0.6 * rdg(v * 9 + 0.8 * Math.sin(th + 1) + 0.3) * Math.exp(-Math.pow((v - 0.5) / 0.22, 2)) + 0.5 * rdg(th * 2 + v * 5) * (0.4 + v * 0.6); shade(gridG(44, 34, (a, v) => { const p = c.getPoint(v), t = c.getTangent(v), sd = V3(0, 0, 1).cross(t).normalize(), fw = t.clone().cross(sd).normalize(), th = a * 6.28318, r = 0.062 + sstep(0.35, 1, v) * 0.046, f = 1 + 0.26 * (sf(th, v) - 0.3) * (1 - 0.5 * sstep(0.85, 1, v)), x = Math.cos(th) * r * f, y = Math.sin(th) * r * f; p.addScaledVector(sd, x).addScaledVector(fw, y); p.y -= Math.max(0, -Math.sin(th) + 0.2) * sstep(0.55, 1, v) * 0.1; return [p.x, p.y, p.z]; }, 4, 6), 44, 34, C.robe, (a, v) => 0.4 + 1.05 * sf(a * 6.28318, v));
       const t = c.getTangent(1), q = new THREE.Quaternion().setFromUnitVectors(V3(0, 0, 1), t), m = new THREE.Matrix4().compose(wr.clone().addScaledVector(t, -0.012), q, V3(1, 1, 1));
-      add(new THREE.CircleGeometry(0.108, 14), 0x07090f, m);
+      add(new THREE.CircleGeometry(0.094, 20), 0x07090f, m);
       const hp = wr.clone().addScaledVector(t, 0.05); // 주먹
-      add(new THREE.SphereGeometry(0.04, 10, 8), 0x9a705a, mat4(hp.x, hp.y, hp.z, 0, 0, 0, 0.95, 1.15, 1.1));
-      for (let i = 0; i < 4; i++) add(new THREE.CapsuleGeometry(0.0115, 0.03, 3, 6), 0x9a705a, mat4(hp.x - s * 0.012, hp.y + 0.03 - i * 0.02, hp.z + 0.036, 0, 0, 1.57));
+      cl.push({ g: fistGeo(s > 0), m: new THREE.Matrix4().makeTranslation(hp.x, hp.y, hp.z + 0.004) });
       add(new THREE.CylinderGeometry(0.04, 0.036, 0.07, 10), 0x171b26, new THREE.Matrix4().compose(wr.clone().addScaledVector(t, 0.0), new THREE.Quaternion().setFromUnitVectors(V3(0, 1, 0), t), V3(1, 1, 1)));
       return hp;
     };
     const hR = sleeve(-1, V3(-0.33, 1.08, 0.05), V3(-0.29, 1.03, 0.25)), hL = sleeve(1, V3(0.33, 1.04, 0.05), V3(0.27, 0.93, 0.25));
     // 머리: 그늘진 얼굴, 복면, 목도리
-    add(new THREE.SphereGeometry(0.096, 20, 16), 0x9a705a, mat4(0, 1.6, 0.008, 0, 0, 0, 0.88, 1.12, 0.95));
+    add(new THREE.SphereGeometry(0.096, 20, 16), 0x33241c, mat4(0, 1.6, 0.008, 0, 0, 0, 0.88, 1.12, 0.95));
     add(gridG(28, 10, (a, v) => { const t = a * 6.28318, y = 1.47 + v * 0.135, k = Math.sin(Math.min(1, 0.45 + v * 0.62) * 1.57), f = 1 + 0.03 * Math.sin(t * 6 + v * 9); return [Math.sin(t) * 0.093 * k * f, y, Math.cos(t) * 0.106 * k * f + 0.01 + 0.014 * Math.max(0, Math.cos(t)) * Math.sin(v * 3.1)]; }, 3, 1), C.under);
     add(new THREE.SphereGeometry(0.103, 18, 12, 0, 6.2832, 0, 1.25), 0x0c0e14, mat4(0, 1.618, 0, 0, 0, 0, 0.92, 1.1, 0.98));
-    [-1, 1].forEach(s => { add(new THREE.SphereGeometry(0.012, 8, 6), 0x0a0a0c, mat4(s * 0.032, 1.627, 0.094, 0, 0, s * 0.2, 1.35, 0.5, 0.5)); add(new THREE.BoxGeometry(0.036, 0.007, 0.01), 0x120e0c, mat4(s * 0.034, 1.645, 0.093, 0, 0, s * 0.24)); });
+    
     add(new THREE.TorusGeometry(0.082, 0.034, 8, 20), C.trim, mat4(0, 1.475, 0.0, 1.45, 0, 0, 1.05, 1, 0.95));
     add(ribbonG([V3(0.04, 1.47, -0.09), V3(0.1, 1.36, -0.2), V3(0.13, 1.18, -0.26), V3(0.2, 1.0, -0.31)], a => 0.075 + a * 0.03, V3(0, 0.2, 1)), C.trim);
     // 삿갓: 정수리가 뾰족한 대오리 갓모
@@ -5019,7 +4885,7 @@
     const wood = 0x5a3a24;
     if (boss) { add(new THREE.CylinderGeometry(0.017, 0.019, 2.0, 10), wood, mat4(hR.x, 1.05, hR.z + 0.01)); me.push({ g: (() => { const s = new THREE.Shape(); s.moveTo(-0.02, 0); s.quadraticCurveTo(0.09, 0.16, 0.05, 0.5); s.quadraticCurveTo(0.0, 0.34, -0.03, 0.26); s.lineTo(-0.02, 0); return new THREE.ExtrudeGeometry(s, { depth: 0.008, bevelSize: 0.006, bevelThickness: 0.005, bevelSegments: 1, curveSegments: 10 }); })(), c: 0xdfe6f0, m: mat4(hR.x, 2.06, hR.z + 0.005) }); add(new THREE.ConeGeometry(0.035, 0.16, 9), 0xb8382c, mat4(hR.x, 1.95, hR.z + 0.01)); }
     else if (sh) { me.push({ g: new THREE.BoxGeometry(0.036, 0.78, 0.009), c: 0xd4dce8, m: mat4(hR.x, hR.y + 0.5, hR.z + 0.06, 0.16) }, { g: new THREE.BoxGeometry(0.13, 0.022, 0.032), c: 0xb88a4a, m: mat4(hR.x, hR.y + 0.09, hR.z + 0.005) });
-      add(gridG(28, 6, (a, v) => { const t = a * 6.28318; return [Math.sin(t) * v * 0.33 + hL.x - 0.03, hL.y + 0.08 + Math.cos(t) * v * 0.4, hL.z + 0.13 - v * v * 0.07]; }), 0x6a4630); add(new THREE.TorusGeometry(0.36, 0.018, 6, 32), 0x8a94a4, mat4(hL.x - 0.03, hL.y + 0.08, hL.z + 0.06, 0, 0, 0, 0.92, 1.11, 1)); me.push({ g: new THREE.SphereGeometry(0.07, 14, 10), c: 0xc6d0de, m: mat4(hL.x - 0.03, hL.y + 0.08, hL.z + 0.12, 0, 0, 0, 1, 1, 0.5) }); }
+      { const pl = (a, v) => { const x = Math.sin(a * 6.28318) * v * 3.4, i = Math.floor(x + 9), e = Math.abs(x + 9 - i - 0.5) * 2; return (0.72 + 0.34 * (Math.sin(i * 7.3) * 0.5 + 0.5)) * (1 - 0.6 * sstep(0.86, 1, e)) * (1 - 0.45 * sstep(0.84, 1, v)) * (v < 0.3 ? 0.75 : 1); }; shade(gridG(96, 26, (a, v) => { const t = a * 6.28318; return [Math.sin(t) * v * 0.33 + hL.x - 0.03, hL.y + 0.08 + Math.cos(t) * v * 0.4, hL.z + 0.13 - v * v * 0.07]; }, 3, 1), 96, 26, 0x86592f, pl); for (let i = 0; i < 12; i++) { const t = i * 0.5236; me.push({ g: new THREE.SphereGeometry(0.013, 8, 6), c: 0x8f8a80, m: mat4(Math.sin(t) * 0.29 + hL.x - 0.03, hL.y + 0.08 + Math.cos(t) * 0.35, hL.z + 0.077) }); } } add(new THREE.TorusGeometry(0.36, 0.018, 6, 32), 0x4e4a48, mat4(hL.x - 0.03, hL.y + 0.08, hL.z + 0.06, 0, 0, 0, 0.92, 1.11, 1)); me.push({ g: new THREE.SphereGeometry(0.07, 14, 10), c: 0xc6d0de, m: mat4(hL.x - 0.03, hL.y + 0.08, hL.z + 0.12, 0, 0, 0, 1, 1, 0.5) }); }
     else { add(new THREE.CylinderGeometry(0.014, 0.016, 2.0, 9), wood, mat4(hR.x, 1.03, hR.z + 0.01)); me.push({ g: new THREE.CylinderGeometry(0.0, 0.036, 0.25, 4), c: 0xdfe6f0, m: mat4(hR.x, 2.17, hR.z + 0.01, 0, 0.78, 0, 1, 1, 0.45) }); add(new THREE.ConeGeometry(0.034, 0.13, 9), 0xb8382c, mat4(hR.x, 1.98, hR.z + 0.01)); add(new THREE.CylinderGeometry(0.008, 0.008, 0.36, 6), wood, mat4(hL.x, hL.y, hL.z + 0.12, 1.45)); }
     const body = mergeGeos(cl), metal = me.length ? mergeGeos(me) : null;
     // 무릎 꿇는 모양 (morph): 아래 옷자락이 접히며 퍼진다
@@ -5097,7 +4963,7 @@
     const p = Math.pow(Math.max(0, Math.min(1, pull)), 0.85), h = bowPts(p), all = []; for (let i = 5; i > 0; i--) all.push(V3(-h[i].x, h[i].y + (vib || 0) * i * 0.3, h[i].z)); for (let i = 0; i < 6; i++) all.push(V3(h[i].x, h[i].y - (vib || 0) * i * 0.3, h[i].z));
     const c = new THREE.CatmullRomCurve3(all, false, "centripetal"), P = bowGeo.attributes.position; let k = 0;
     for (let j = 0; j <= BOW_N; j++) { const t = j / BOW_N, q = c.getPoint(t), T = c.getTangent(t), N = V3(-T.z, 0, T.x), u = Math.abs(t * 2 - 1), w = u < 0.14 ? 0.021 : mixN(0.024, 0.0085, sstep(0.14, 1, u)), th = u < 0.14 ? 0.02 : mixN(0.015, 0.0075, u); for (let i = 0; i <= BOW_R; i++, k++) { const a = i / BOW_R * 6.28318, cy = Math.cos(a) * w, cz = Math.sin(a) * th; P.setXYZ(k, q.x + N.x * cz, q.y + cy, q.z + N.z * cz); } }
-    P.needsUpdate = true; bowGeo.computeVertexNormals(); jade.position.set(0, 0.092, -0.046);
+    P.needsUpdate = true; bowGeo.computeVertexNormals(); jade.position.set(0.034, 0.088, -0.052);
     const tip = h[5]; return { leftTip: V3(-tip.x, tip.y, tip.z), rightTip: V3(tip.x, tip.y, tip.z) };
   };
   // 화살: 대나무 마디, 옥 촉, 깃 석 장(하나는 붉다)
@@ -5162,7 +5028,7 @@
       const b = new THREE.Mesh(bellFine, t.paperMat); b.scale.setScalar(s); b.position.y = -a; b.castShadow = true; p.add(b); const ring = new THREE.Mesh(new THREE.TorusGeometry(0.03 * s, 0.01 * s, 6, 14), t.paperMat); ring.position.y = -a + 0.215 * s; p.add(ring);
       const tag = new THREE.Mesh(gridG(2, 8, (u, v) => [(u - 0.5) * 0.09 * s, -v * 0.26 * s, Math.sin(v * 4) * 0.012 * s]), MATS.red()); tag.position.y = -a - 0.24 * s; p.add(tag); p.add(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.3 * s, 5), MATS.rope()).translateY(-a - 0.1 * s)); t.body = b;
     } else if (def.kind === "lantern") {
-      const lit = st.id === 7, s = r; const keep = [t.core, t.glow]; wipe(keep); t.paperMat.emissiveIntensity = lit ? 1.5 : 0.16; if (!lit) { t.paperMat.color.setHex(0xd6d9e2); t.paperMat.emissive.setHex(0x8fb0e8); rimLit(t.paperMat, 0xcfe2ff, 2.2, 0.75); }
+      const lit = st.env === "market", s = r; const keep = [t.core, t.glow]; wipe(keep); t.paperMat.emissiveIntensity = lit ? 1.5 : 0.16; if (!lit) { t.paperMat.color.setHex(0xd6d9e2); t.paperMat.emissive.setHex(0x8fb0e8); rimLit(t.paperMat, 0xcfe2ff, 2.2, 0.75); }
       const L = new THREE.Group(), b = new THREE.Mesh(sharedLanternGeo, t.paperMat); b.scale.set(s, s * 1.05, s); b.castShadow = true; b.userData = {}; L.add(b); [1, -1].forEach(a => { const q = new THREE.Mesh(sharedRimGeo, MATS.woodDk()); q.scale.setScalar(s); q.position.y = a * s * 1.06; L.add(q); }); const ts = new THREE.Mesh(new THREE.ConeGeometry(0.13 * s, 0.7 * s, 9), MATS.red()); ts.position.y = -1.5 * s; L.add(ts); t.body = b;
       const X = -(0.95 + s), tp = lit ? s * 1.8 : t.pivotGrp.position.y + 0.02, H = def.y + tp + 0.35;
       k.add("wood", boxG(0.17, H, 0.17), X, (tp + 0.35 - def.y) / 2, 0).add("wood", boxG(-X + 0.7, 0.13, 0.13), X * 0.5 + 0.1, tp + 0.06, 0).add("wood", new THREE.TubeGeometry(new THREE.LineCurve3(V3(X, tp - 0.62, 0), V3(X + 0.62, tp, 0)), 1, 0.045, 6), 0, 0, 0).add("stone", rockG(7, 0.55), X, -def.y + 0.02, 0, 0, 0, 0, 0.5); lashing(k, 0, tp + 0.06, 0, 0.1, "x"); k.at(mat4(X, 0, 0)); roofParts(k, "tile", 0.8, 0.6, 0.2, tp + 0.4); k.at(null);
@@ -5514,6 +5380,9 @@
     else if (L.c) { const p = L.turns > 0 ? 1 : -1; line([[160, 20], [220, 20]], "#5a4632", 4); at(x, 20, sw, () => { line([[0, 0], [0, 10]], "#a8946e", 1.2); poly([[-9, 28], [-6, 12], [6, 12], [9, 28]], hit >= 0 ? "#ffe0a0" : "#b98d48"); }); const g = c.createLinearGradient(176, 0, 204, 0); g.addColorStop(0, "#7d8ca2"); g.addColorStop(1, "#38475c"); poly([[178, 62], [202, 62], [206, 116], [174, 116]], g); void p; }
     else if (kind === "lanternLight") { const lx = 262, ly = 48; line([[lx, 112], [lx, 40]], "#5a4632", 3); poly([[lx - 6, ly], [lx + 6, ly], [lx + 40, 112], [lx - 40, 112]], "rgba(255,190,96,0.28)"); glow(lx, ly, 30, "255,186,92", 0.8); disc(lx, ly, 6, "#ffd08a"); guard(236, 88, true, 0); guard(x, y, false, hit >= 0 ? -Math.min(1, Math.pow(h / 0.7, 2)) : 0); }
     else if (kind === "moving") { const f = hit >= 0 ? Math.min(1, Math.pow(h / 0.7, 2)) : 0; guard(x, y, false, f); poly([[x - 34, y + 22], [x + 34, y + 22], [x + 24, y + 34], [x - 24, y + 34]], "#6c482c"); line([[x - 44, y + 36], [x - 70, y + 36]], "rgba(190,220,250,0.5)", 1.2); line([[x - 40, y + 40], [x - 58, y + 40]], "rgba(190,220,250,0.35)", 1.2); if (ph === "aim" || ph === "fly") { c.setLineDash([2, 4]); c.strokeStyle = "rgba(255,226,160,0.8)"; c.lineWidth = 1.2; c.beginPath(); c.arc(o.E[0], o.E[1], 13, 0, 7); c.stroke(); c.setLineDash([]); } }
+    if (L.turns && (ph === "wind" || ph === "pull" || ph === "aim")) { // 감은 만큼 휘어 가는 살선
+      const u = ph === "wind" ? k : 1, pi = Math.abs(L.turns) > 1, S = [L.bow[0] + (L.side ? REACH : 0), L.bow[1] - (L.side ? 0 : REACH)], E = o.E, C = L.c ? [mixN(S[0], L.c[0], u), mixN((S[1] + E[1]) / 2, L.c[1], u)] : null, P = []; for (let i = 0; i <= 30; i++) { const a = i / 30, v = 1 - a; P.push(C ? [v * v * S[0] + 2 * v * a * C[0] + a * a * E[0], v * v * S[1] + 2 * v * a * C[1] + a * a * E[1]] : [mixN(S[0], E[0], a * (0.35 + 0.65 * u)), mixN(S[1], E[1], a)]); }
+      c.setLineDash([5, 5]); c.lineDashOffset = -sec * 22; line(P, pi ? `rgba(255,214,110,${0.25 + 0.5 * u})` : `rgba(190,232,255,${0.25 + 0.5 * u})`, 1.6); c.setLineDash([]); }
     // 활: 활채와 시위가 화살과 같은 축에 있다
     const b = L.bow, ba = Math.atan2(o.dir[1], o.dir[0]), nockS = Math.max(-REACH * 0 - DRAW, Math.min(0, o.s)), sn = ph === "end" ? 0 : ph === "fly" ? nockS : -DRAW * o.pull, vib = ph === "fly" && o.s > 0 ? Math.sin(k * 60) * 1.6 * Math.exp(-k * 5) : 0;
     at(b[0], b[1], ba, () => { const e = -sn / DRAW, tx = -10 - e * 6 + vib; line([[tx, -30 + e * 3], [REACH - ALEN + sn + vib, 0], [tx, 30 - e * 3]], "#efe3c4", 1.1); c.strokeStyle = "#6e4526"; c.lineWidth = 4.2; c.beginPath(); c.moveTo(tx, -30 + e * 3); c.quadraticCurveTo(6 - e * 2, -22, 1, 0); c.quadraticCurveTo(6 - e * 2, 22, tx, 30 - e * 3); c.stroke(); c.strokeStyle = "#b98a54"; c.lineWidth = 1.2; c.stroke(); line([[1, -5], [1, 5]], "#2c1c12", 5.5); const tw = L.turns && (ph === "wind" ? k * Math.abs(L.turns) : ph === "pull" || ph === "aim" ? Math.abs(L.turns) : 0); if (tw) { const col = Math.abs(L.turns) > 1 ? "255,214,110" : "140,232,255", side = L.turns > 1 ? [-1, 1] : [L.turns > 0 ? 1 : -1]; side.forEach(q => glow(tx, q * 30, 13, col, Math.min(1, tw))); } });
@@ -5534,6 +5403,325 @@
   // 검수용: 시범 화살이 활에서 이어지는지, 진행 방향을 보는지, 표적에서 끝나는지
   window.__lesson = kind => { const r = { jump: 0, head: 0, end: 0 }; let p = null; for (let t = 0; t < 12; t += 1 / 240) { const o = lessonAt(kind, t); if (p && p.shot === o.shot && p.ph !== "end" && !(p.ph === "end" && o.ph !== "end")) { const dx = o.tip[0] - p.tip[0], dy = o.tip[1] - p.tip[1], m = Math.hypot(dx, dy); r.jump = Math.max(r.jump, m); if (o.ph === "fly" && m > 0.25) { const c = (dx * o.ad[0] + dy * o.ad[1]) / m; r.head = Math.max(r.head, Math.acos(Math.min(1, c)) * 57.3); } if (o.hit >= 0) r.end = Math.max(r.end, Math.hypot(o.tip[0] - o.tgt[0], o.tip[1] - o.tgt[1])); } p = o; } return `${kind} 튐${r.jump.toFixed(1)}px 각도차${r.head.toFixed(1)}° 끝${r.end.toFixed(1)}px`; };
   window.__ld = (k, t) => { _lk = k; _lt0 = 0; _ll = t; drawLessonDemo(k, t); };
+  // ============================================================================
+  // [모듈 6] 감기와 살선: 감은 만큼 휘고, 날아갈 길이 희미하게 흐른다
+  // 살선·판정·실제 비행이 모두 같은 계산(trace = stepBallistic + obsHit)을 쓴다
+  // ============================================================================
+  const BEND_MAX = 1.5, PIERCE_DEG = 500;
+  state.shape = 0; state.bendV = 0; // shape: -1.5~1.5 휨, ±2 관통
+  function bendOf(deg) { const a = Math.abs(deg), s = Math.sign(deg); return a < 30 ? 0 : a <= 330 ? s * BEND_MAX * (a - 30) / 300 : a <= 400 ? s * BEND_MAX : s * BEND_MAX * (1 - sstep(400, PIERCE_DEG, a)); }
+  techToTurnsInt = t => typeof t === "number" ? t : t === "gwanilsi" ? 2 : t === "uhoepung1" ? 1 : t === "jwahoewol1" ? -1 : 0;
+  const bendN = q => Math.abs(q) >= 2 ? 0 : q;
+  stepBallistic = function (pos, vel, dt, wind, q) { vel.y -= BALLISTIC.G * dt; vel.x += (wind * BALLISTIC.WK - bendN(q) * BALLISTIC.CURVE_PULL) * dt; pos.addScaledVector(vel, dt); };
+  createLaunchVel = function (ax, ay, q) { const d = screenRayDir(ax, ay), v = d.clone().multiplyScalar(BALLISTIC.V0), b = bendN(q); if (b) v.addScaledVector(d.clone().cross(V3(0, 1, 0)).normalize(), b * BALLISTIC.CURVE_KICK); return v; };
+
+  // --- 손가락: 원의 크기나 중심과 상관없이 '방향이 돌아간 만큼' 감긴다 ---
+  let wp = null;
+  function windReset(pt) { wp = { x: pt.x, y: pt.y, h: null, arc: 0, deg: 0, t: 0, log: [{ x: pt.x, y: pt.y, arc: 0, deg: 0 }] }; state.bendV = 0; state.shape = 0; state.aimT = null; }
+  function windPointer(pt) { // 당기기로 넘어가면 true
+    const dx = pt.x - wp.x, dy = pt.y - wp.y, l = Math.hypot(dx, dy); if (l < 5) return false;
+    const h = Math.atan2(dy, dx); let turn = 0; if (wp.h !== null) { turn = Math.atan2(Math.sin(h - wp.h), Math.cos(h - wp.h)) * 57.2958; if (Math.abs(turn) > 50 || performance.now() - wp.t > 110) turn = 0; } wp.t = performance.now(); // 급히 꺾거나 멈췄다 움직이면 감은 양은 그대로 둔다
+    wp.h = h; wp.x = pt.x; wp.y = pt.y; wp.arc += l; wp.deg = Math.max(-760, Math.min(760, wp.deg + turn)); const L = wp.log; L.push({ x: pt.x, y: pt.y, arc: wp.arc, deg: wp.deg }); if (L.length > 90) L.shift();
+    // 곧게 아래로 내려오면 당기기
+    const wound = Math.abs(wp.deg) > 40, need = wound ? 42 : 22; let i = L.length - 1; while (i > 0 && wp.arc - L[i].arc < need) i--;
+    const a = L[i], run = Math.hypot(pt.x - a.x, pt.y - a.y), down = pt.y - a.y;
+    if (wp.arc - a.arc >= need && down > run * 0.8 && run > (wp.arc - a.arc) * 0.985 && Math.abs(wp.deg - a.deg) < (wound ? 17 : 13)) {
+      state.windDegTotal = Math.abs(a.deg) > 30 ? a.deg : 0; windTurns(); state.pullStarted = true; state.isPreWinding = false; state.rawDragDown = Math.min(CONFIG.drawPullFullPx, down); state.fullDrawn = state.rawDragDown >= CONFIG.drawPullFullPx; state.rawDragSide = 0; state.settled = false; state.overPull = 0; state.lastCreakPull = 0; updateAimFromRaw(); return true;
+    }
+    if (Math.abs(wp.deg) > 30) { state.isPreWinding = true; state.windDegTotal = wp.deg; } else if (state.isPreWinding) state.windDegTotal = 0; windTurns(); return false;
+  }
+  function windTurns() { const b = bendOf(state.windDegTotal), t = Math.abs(state.windDegTotal) >= PIERCE_DEG - (Math.abs(state.turns) === 2 ? 25 : 0) ? 2 * Math.sign(state.windDegTotal) : Math.abs(b) > 0.12 ? Math.sign(b) : 0; setTurns(t); }
+
+  // --- 조준은 손을 따라 부드럽게 붙는다 ---
+  updateAimFromRaw = function () { const r = calcAimFromRaw(state.rawDragDown, state.rawDragSide, !!state.fullDrawn); state.aimT = r; if (state.stringPtr === null || state.phase !== "drawing") { state.pull = r.pull; state.aimX = r.aimX; state.aimY = r.aimY; } };
+  function easeAim(dt) {
+    if (state.phase === "drawing") { const T = state.aimT; if (T && state.stringPtr !== null) { const k = 1 - Math.exp(-dt / 0.035); state.pull += (T.pull - state.pull) * k; state.aimX += (T.aimX - state.aimX) * k; state.aimY += (T.aimY - state.aimY) * k; }
+      const pi = Math.abs(state.turns) === 2, want = pi ? 0 : bendOf(state.windDegTotal); state.bendV += (want - state.bendV) * (1 - Math.exp(-dt / 0.06)); state.shape = pi && Math.abs(state.bendV) < 0.12 ? state.turns : Math.abs(state.bendV) < 0.004 ? 0 : state.bendV; }
+  }
+  const _rel6 = releaseShot;
+  releaseShot = function () {
+    if (state.aimT && state.phase === "drawing" && state.pullStarted) state.pull = Math.max(state.pull, state.aimT.pull); if (Math.abs(state.turns) === 2) state.shape = state.turns; const t0 = state.simTime, n = state.shotsFired; _rel6(); state.aimT = null;
+    if (state.shotsFired !== n && state.phase === "cinematic") { state.cine.t0 = t0; state.cine.tau = (state.cine.pathPts.length - 1) * BALLISTIC.DT; }
+  };
+
+  // --- 살선 ---
+  const TR = { P: new Float32Array(3 * 360), n: 0, end: "", idx: -1, ob: null }, _tp = V3(0, 0, 0), _tq = V3(0, 0, 0), _tv = V3(0, 0, 0);
+  function trace(ax, ay, q, t0, out, wind) { // 비행과 똑같이 한 걸음씩 가 본다
+    const o = out || TR, pi = Math.abs(q) >= 2; _tp.copy(BOW_LAUNCH_POS); _tv.copy(createLaunchVel(ax, ay, q)); o.speed = _tv.length(); o.v0 = _tv.clone().normalize(); o.n = 1; o.end = "far"; o.idx = -1; o.ob = null; o.hits = []; o.P[0] = _tp.x; o.P[1] = _tp.y; o.P[2] = _tp.z; const seen = new Set(), W = wind === undefined ? getStageCfg(state.stageId).wind || 0 : wind;
+    for (let i = 1; i < 348; i++) {
+      _tq.copy(_tp); stepBallistic(_tp, _tv, BALLISTIC.DT, W, q); const k = o.n * 3; o.P[k] = _tp.x; o.P[k + 1] = _tp.y; o.P[k + 2] = _tp.z; o.n++; const tm = t0 + flightReal(i * BALLISTIC.DT); let stop = false;
+      for (const ob of state.obstacles) { if (ob.broken || seen.has(ob)) continue; if (obsHit(ob, _tq, _tp, tm)) { if (pi && ob.pierceable) seen.add(ob); else { o.end = "block"; o.ob = ob; stop = true; break; } } } if (stop) break;
+      for (const t of state.targets) { if (t.done || seen.has(t) || _tp.z > t.baseZ + 1.5 || _tq.z < t.baseZ - 1.5) continue; const w = getTargetPosAtTime(t, tm), D = Math.max(24, camera.position.z - w.z), R = Math.max(t.r * 1.12, 17 * D / 1131); if (segClosestDist(_tq, _tp, w).dist <= R) { seen.add(t); o.hits.push(t.idx); if (!pi) { o.end = "hit"; o.idx = t.idx; stop = true; break; } } } if (stop) break;
+      if (_tp.y <= 0.08) { o.end = "ground"; break; }
+    }
+    if (pi && o.hits.length) { o.end = "hit"; o.idx = o.hits[o.hits.length - 1]; } return o;
+  }
+  const GD = { a: 0, len: 0, pts: [], gold: 0, end: "", ea: 0, phase: 0 };
+  function updateGuide(dt) {
+    const on = state.phase === "drawing" && (state.pullStarted || state.isPreWinding), wound = Math.min(1, Math.abs(state.bendV) / 0.35), pi = Math.abs(state.shape) >= 2, strong = pi ? 1 : wound, k = r => 1 - Math.exp(-dt / r);
+    GD.a += ((on ? (state.pullStarted ? 0.5 + 0.42 * strong : 0.62 * Math.max(strong, 0.15)) : 0) - GD.a) * k(on ? 0.12 : 0.09); GD.len += ((strong > 0.3 ? 1 : 0.42 + 0.58 * strong) - GD.len) * k(0.14); GD.gold += ((pi ? 1 : 0) - GD.gold) * k(0.1); GD.phase += dt * 34; if (!on) { if (GD.a < 0.01) GD.pts.length = 0; return; }
+    const T = trace(state.aimX, state.aimY, state.shape, state.simTime), P = T.P, tip0 = nockTip(), nz = nockedArrowMesh.position.z; nockedArrowMesh.position.z = 0.03; nockedArrowMesh.updateMatrixWorld(true); const tip = nockTip(); nockedArrowMesh.position.z = nz; nockedArrowMesh.updateMatrixWorld(true); const ox = tip.x - P[0], oy = tip.y - P[1], oz = tip.z - P[2], aim = screenRayDir(state.aimX, state.aimY).sub(T.v0), pts = []; let last = null; { const c = projectToScreen(tip0); pts.push([c.x, c.y, 0]); }
+    for (let i = 0; i < T.n; i += i < 24 ? 2 : 4) { const j = Math.min(i, T.n - 1), s = T.speed * j * BALLISTIC.DT, f = 1 - sstep(0, 18, s), g = s < 14 ? s * Math.pow(1 - s / 14, 2) : 0; _tq.set(P[j * 3] + ox * f + aim.x * g, P[j * 3 + 1] + oy * f + aim.y * g, P[j * 3 + 2] + oz * f + aim.z * g); const c = projectToScreen(_tq); last = [c.x, c.y, s]; pts.push(last); }
+    { const j = T.n - 1, s = T.speed * j * BALLISTIC.DT, f = 1 - sstep(0, 18, s); _tq.set(P[j * 3] + ox * f, P[j * 3 + 1] + oy * f, P[j * 3 + 2] + oz * f); const c = projectToScreen(_tq); pts.push([c.x, c.y, s]); }
+    GD.pts = pts; GD.end = T.end; GD.idx = T.idx; const see = GD.len > 0.93; GD.ea += ((see && (T.end === "hit" || T.end === "block") ? 1 : 0) - GD.ea) * k(0.08);
+  }
+  const _ov6 = drawOverlayUI;
+  drawOverlayUI = function () {
+    _ov6(); if (GD.a < 0.012 || GD.pts.length < 3 || state.phase === "cinematic" && state.cine.t > 0.3) return; const c = uiCtx, P = GD.pts, dpr = state.dpr; c.save(); c.scale(dpr, dpr); c.lineCap = "round";
+    const S = P[P.length - 1][2], stop = S * GD.len, col = `${Math.round(mixN(206, 255, GD.gold))},${Math.round(mixN(238, 214, GD.gold))},${Math.round(mixN(255, 122, GD.gold))}`;
+    let acc = -(GD.phase % 15), px = P[0][0], py = P[0][1];
+    for (let i = 1; i < P.length; i++) { const [x, y, s] = P[i], l = Math.hypot(x - px, y - py); if (l < 0.01) continue; if (s > stop) break; const fade = (0.4 + 0.6 * Math.min(1, s / 1.2)) * (GD.len > 0.93 ? 1 - 0.35 * s / S : Math.max(0, 1 - s / stop)), w = mixN(3.1, 1.5, sstep(0, 26, s));
+      c.strokeStyle = `rgba(${col},${(GD.a * fade * 0.3).toFixed(3)})`; c.lineWidth = w * 0.8; c.beginPath(); c.moveTo(px, py); c.lineTo(x, y); c.stroke();
+      for (; acc < l; acc += 15) { if (acc < 0) continue; const a0 = acc / l, a1 = Math.min(1, (acc + 6) / l); c.strokeStyle = `rgba(${col},${(GD.a * fade).toFixed(3)})`; c.lineWidth = w; c.beginPath(); c.moveTo(px + (x - px) * a0, py + (y - py) * a0); c.lineTo(px + (x - px) * a1, py + (y - py) * a1); c.stroke(); } acc -= l; px = x; py = y; }
+    if (GD.ea > 0.03) { const e = P[P.length - 1], hit = GD.end === "hit", r = hit ? 17 : 10, q = hit ? col : "255,132,104", g = c.createRadialGradient(e[0], e[1], 0, e[0], e[1], r); g.addColorStop(0, `rgba(${q},${(0.75 * GD.ea * GD.a).toFixed(3)})`); g.addColorStop(1, `rgba(${q},0)`); c.fillStyle = g; c.beginPath(); c.arc(e[0], e[1], r, 0, 7); c.fill(); if (!hit) { c.strokeStyle = `rgba(${q},${(0.9 * GD.ea * GD.a).toFixed(3)})`; c.lineWidth = 1.8; c.beginPath(); c.moveTo(e[0] - 4, e[1] - 4); c.lineTo(e[0] + 4, e[1] + 4); c.moveTo(e[0] + 4, e[1] - 4); c.lineTo(e[0] - 4, e[1] + 4); c.stroke(); } }
+    c.restore();
+  };
+
+  // --- 감은 정도에 따라 활도 함께 기운다 ---
+  const _cam6 = updateCameraAndBow;
+  updateCameraAndBow = function (dt) { const t = state.turns, dr = state.phase === "drawing"; if (dr) state.turns = Math.abs(t) === 2 ? t : 0; _cam6(dt); state.turns = t; if (dr && bowGroup.visible) { bowGroup.updateMatrixWorld(true); const b = state.bendV, P0 = bowGroup.localToWorld(V3(0, 0.082, 0)), ax = V3(0, 0, -1).applyQuaternion(bowGroup.quaternion), q = new THREE.Quaternion().setFromAxisAngle(ax, b * 0.2); bowGroup.position.sub(P0).applyQuaternion(q).add(P0); bowGroup.quaternion.premultiply(q); bowGroup.updateMatrixWorld(true); const g = Math.min(1, Math.abs(b) / 1.2); if (Math.abs(t) !== 2) { tipGlowR.material.opacity = b > 0 ? g * 0.6 : 0; tipGlowL.material.opacity = b < 0 ? g * 0.6 : 0; tipMatR.emissiveIntensity = b > 0 ? g : 0; tipMatL.emissiveIntensity = b < 0 ? g : 0; } } };
+
+  const _step6 = stepSim;
+  stepSim = function (dt) {
+    easeAim(dt); const c = state.cine;
+    if (state.phase === "cinematic" && c.active && c.t0 !== undefined) { const t = c.t + dt, T = t < 1.25 ? (t < FLIGHT.SNAP ? t : flightReal(cineU(t) * c.tau)) : flightReal(c.tau) + t - 1.25; state.simTime = c.t0 + T - dt; } // 화살이 지나가는 순간의 장애물 위치를 판정과 똑같이 맞춘다
+    _step6(dt); moveObstacles(state.simTime); updateGuide(dt);
+  };
+
+  // --- 풀이기: 어떤 휨으로 언제 쏘면 맞는지 찾는다(검수·관문 설계용) ---
+  const TS = { P: new Float32Array(3 * 360) };
+  function solveShape(ti, q, t0) {
+    const t = state.targets[ti], w = getStageCfg(state.stageId).wind || 0; let tf = flightReal((BOW_LAUNCH_POS.z - t.baseZ) / BALLISTIC.V0), aim = getTargetPosAtTime(t, t0 + tf), ax = 0, ay = 0;
+    for (let n = 0; n < 7; n++) {
+      const sp = projectToScreen(aim); ax = Math.max(VW * 0.5 - CONFIG.aimXRange, Math.min(VW * 0.5 + CONFIG.aimXRange, sp.x)); ay = Math.max(CONFIG.aimYTop, Math.min(CONFIG.aimYBottom, sp.y));
+      _tp.copy(BOW_LAUNCH_POS); _tv.copy(createLaunchVel(ax, ay, q)); let i = 0; while (_tp.z > t.baseZ && i++ < 347) { _tq.copy(_tp); stepBallistic(_tp, _tv, BALLISTIC.DT, w, q); } const f = (_tq.z - t.baseZ) / Math.max(1e-6, _tq.z - _tp.z); tf = flightReal((i - 1 + f) * BALLISTIC.DT); aim.add(getTargetPosAtTime(t, t0 + tf).sub(_tq.lerp(_tp, f)));
+    }
+    const r = trace(ax, ay, q, t0, TS); return { x: ax, y: ay, ok: r.hits.includes(ti) && (r.end === "hit"), q };
+  }
+  solveAim = (ti, q) => { const s = solveShape(ti, q === undefined ? state.shape || 0 : q, state.simTime); return { x: +s.x.toFixed(1), y: +s.y.toFixed(1), ok: s.ok }; };
+  const SHAPES = [0, 0.4, -0.4, 0.8, -0.8, 1.15, -1.15, 1.5, -1.5, 2];
+  function planStage(span) { // 표적마다 [휨: 열려 있는 시간 비율]
+    const out = []; state.targets.forEach((t, i) => { if (t.done || t.optional) return; const row = {}; let best = 0, bq = 0; for (const q of SHAPES) { let n = 0; const N = span || 24; for (let k = 0; k < N; k++) if (solveShape(i, q, state.simTime + k * 0.37).ok) n++; row[q] = n / N; const v = n / N - Math.abs(q) * 0.02 + (Math.abs(q) === 0 ? 0.05 : 0); if (v > best) { best = v; bq = q; } } out.push({ target: i, q: bq, open: row[bq], row, z: t.baseZ }); }); return out;
+  }
+  window.__guide = () => ({ a: GD.a, len: GD.len, end: GD.end, idx: GD.idx, pts: GD.pts.map(p => [+p[0].toFixed(1), +p[1].toFixed(1), +p[2].toFixed(2)]), shape: state.shape, deg: state.windDegTotal });
+  // ============================================================================
+  // [모듈 7] 장애물: 모두 땅이나 들보에 이어져 있고, 움직임은 시간의 함수 하나로 정해진다
+  // ============================================================================
+  function obsPos(ob, t) { // 그 시각의 중심과 각도
+    const m = ob.mo; if (ob.kind === "log") { const a = m.amp * Math.sin(t * m.spd + m.ph); return { x: ob.bx + Math.sin(a) * ob.L, y: ob.y + ob.L * (1 - Math.cos(a)), a }; }
+    if (ob.kind === "wheel") return { x: ob.bx, y: ob.y, a: m.spd * t + m.ph };
+    if (m && m.ax) { const s = Math.sin(t * m.spd + m.ph), e = Math.tanh(s * 2.2) / Math.tanh(2.2); return { x: ob.bx + m.ax * e, y: ob.y, a: 0 }; } return { x: ob.bx, y: ob.y, a: 0 };
+  }
+  const _hp = V3(0, 0, 0);
+  function obsHit(ob, a, b, t) {
+    if (!(a.z >= ob.z && b.z < ob.z)) return null; const p = _hp.copy(a).lerp(b, (a.z - ob.z) / Math.max(1e-6, a.z - b.z)), c = obsPos(ob, t), dx = p.x - c.x, dy = p.y - c.y; let h = false;
+    if (ob.kind === "shield") h = Math.hypot(dx, dy) <= ob.r * 1.03;
+    else if (ob.kind === "stonePillar") h = Math.abs(dx) <= ob.r * 0.85 && Math.abs(dy) <= ob.h * 0.5;
+    else if (ob.kind === "log") h = Math.hypot(dx, dy) <= ob.r + 0.03;
+    else if (ob.kind === "wheel") { const d = Math.hypot(dx, dy); if (d < ob.r * 0.17) h = true; else if (d < ob.r) { const st = 6.283185 / ob.n; let q = Math.atan2(dy, dx) - c.a; q -= Math.round(q / st) * st; h = Math.abs(d * Math.sin(q)) < ob.bw * 0.5 + 0.03; } }
+    else { h = Math.abs(dx) <= ob.w / 2 && Math.abs(dy) <= ob.hh / 2; if (h && ob.hole) { const [x, y, w, g] = ob.hole; if (Math.abs(dx - x) < w / 2 && Math.abs(dy - y) < g / 2) h = false; } }
+    return h ? p.clone() : null;
+  }
+  function moveObstacles(t) { for (const ob of state.obstacles) if (ob.mo) { const c = obsPos(ob, t); if (ob.kind === "log") { ob.mov.rotation.z = c.a; } else if (ob.kind === "wheel") ob.mov.rotation.z = c.a; else { ob.mov.position.x = c.x - ob.bx; } if (ob.kind !== "log" && ob.kind !== "wheel") ob.x = c.x; } }
+  MATS.endgrain = () => MT("endgrain", null, 0xb88a58, 0.85);
+  const _obs7 = buildObstacleVisual;
+  buildObstacleVisual = function (d, st) {
+    if (d.kind === "shield" || d.kind === "stonePillar") { const o = _obs7(d, st); o.bx = d.x; o.wood = d.kind === "shield"; if (d.ax) { o.mo = { ax: d.ax, spd: d.spd || 0.9, ph: d.ph || 0 }; const m = new THREE.Group(); o.grp.children.slice().forEach(c => m.add(c)); o.grp.add(m); o.mov = m; const k = new Kit(), y0 = -d.y; [-1, 1].forEach(a => k.add("woodDk", boxG(2 * d.ax + d.r * 2.4, 0.1, 0.12), 0, y0 + 0.07, a * 0.42)); for (let i = -2; i <= 2; i++) k.add("wood", boxG(0.16, 0.06, 1.1), i * (d.ax + d.r) * 0.5, y0 + 0.02, 0); k.done(o.grp); o.solo = m; } else o.mov = o.grp; return o; }
+    const g = new THREE.Group(), mov = new THREE.Group(), k = new Kit(), q = new Kit(), gy = (d.baseY || 0) - d.y, hv = st.env === "heukru"; g.position.set(d.x, d.y, d.z); g.add(mov); const W = hv ? "woodRed" : "wood", post = (x, y0, y1, s, z) => k.add(W, boxG(s, y1 - y0, s, 0.9), x, (y0 + y1) / 2, z || 0).add("stone", boxG(s * 1.9, 0.22, s * 1.9), x, y0 + 0.08, z || 0);
+    const o = { kind: d.kind, x: d.x, bx: d.x, y: d.y, z: d.z, r: d.r || 1, h: d.h || 2, pierceable: !!d.pierceable, broken: false, grp: g, mov, wood: true, th: 0.06, mo: null };
+    if (d.kind === "log") { // 들보에 두 줄로 매단 공성 통나무
+      const L = d.L || 2.4, r = d.r = d.r || 0.42, A = d.amp || 0.6, len = 1.9; Object.assign(o, { r, L, mo: { amp: A, spd: d.spd || 1.3, ph: d.ph || 0 }, th: 0.02 }); const X = Math.sin(A) * L + r + 0.45, zc = -len / 2;
+      [-1, 1].forEach(a => { [0.15, 1.85].forEach(z => { k.add(W, boxG(0.2, L + 0.3 - gy, 0.2, 0.9), a * X, (L + 0.3 + gy) / 2, -z); k.add("stone", boxG(0.42, 0.24, 0.42), a * X, gy + 0.08, -z); }); k.add(W, boxG(0.14, 0.14, 1.9), a * X, L * 0.5 + gy * 0.35, zc); }); [0.15, 1.85].forEach(z => { k.add(W, boxG(X * 2 + 0.7, 0.24, 0.24, 0.9), 0, L + 0.2, -z); lashing(k, 0, L + 0.2, -z, 0.17, "x"); }); k.add(W, boxG(0.2, 0.16, 2.2), 0, L + 0.36, zc);
+      mov.position.y = L; q.add("wood", cylG(r, r * 0.97, len, 26, 1.1), 0, -L, zc, Math.PI / 2); q.add("endgrain", new THREE.CircleGeometry(r * 0.93, 26), 0, -L, 0.012); [0.3, 0.55, 0.78].forEach(u => q.add("woodDk", new THREE.TorusGeometry(r * u * 0.93, 0.008, 4, 30), 0, -L, 0.014)); [0.12, 1.75].forEach(z => q.add("iron", cylG(r * 1.045, r * 1.045, 0.13, 26), 0, -L, -z, Math.PI / 2)); [0.45, 1.5].forEach(z => { [-1, 1].forEach(a => q.add("rope", new THREE.TubeGeometry(new THREE.LineCurve3(V3(a * r * 0.98, -L + 0.05, -z), V3(a * 0.1, 0.12, -z)), 1, 0.034, 7), 0, 0, 0)); q.add("rope", new THREE.TorusGeometry(r * 1.03, 0.036, 6, 26), 0, -L, -z); });
+    } else if (d.kind === "wheel") { // 물레 / 풍차
+      const r = d.r, n = d.n || 4, bw = d.bw || r * 0.36; Object.assign(o, { n, bw, mo: { spd: d.spd || 0.9, ph: d.ph || 0 } }); const cloth = st.env === "cliff";
+      post(0, gy, 0.12, 0.3, -0.55); [-1, 1].forEach(a => k.add(W, new THREE.TubeGeometry(new THREE.LineCurve3(V3(a * Math.min(1.1, r * 0.8), gy + 0.05, -0.6), V3(0, Math.max(gy * 0.35, gy + 0.9), -0.55)), 1, 0.08, 7), 0, 0, 0)); k.add("iron", cylG(0.09, 0.09, 0.8, 12), 0, 0, -0.32, Math.PI / 2);
+      for (let i = 0; i < n; i++) { q.at(new THREE.Matrix4().makeRotationZ(i * 6.283185 / n)); q.add("woodDk", boxG(r * 0.96, 0.09, 0.12, 0.8), r * 0.5, 0, 0); if (cloth) q.add(i % 2 ? "red" : "redAlt", boxG(r * 0.72, bw * 0.94, 0.03), r * 0.6, 0, -0.03); else for (let j = 0; j < 3; j++) q.add("wood", boxG(r * 0.74, bw * 0.3, 0.06, 0.8), r * 0.6, (j - 1) * bw * 0.33, 0.01 + (j % 2) * 0.012); [0.3, 0.9].forEach(u => q.add("woodDk", boxG(0.07, bw, 0.1), r * u, 0, 0.02)); }
+      q.at(null); q.add("wood", cylG(r * 0.16, r * 0.16, 0.34, 20), 0, 0, 0, Math.PI / 2).add("iron", cylG(r * 0.17, r * 0.17, 0.08, 20), 0, 0, 0.15, Math.PI / 2).add("brass", new THREE.SphereGeometry(r * 0.07, 12, 8), 0, 0, 0.2);
+    } else if (d.kind === "wall") { // 구멍 난 돌담
+      const w = d.w, h = d.hh, H = d.hole; Object.assign(o, { w, hh: h, hole: H || null, wood: false, th: 0.3 }); const bh = 0.34, y0 = -h / 2, rows = Math.round(h / bh), rh = h / rows; _seed = Math.round(d.x * 91 + d.z * 37 + 5000);
+      for (let j = 0; j < rows; j++) { let x = -w / 2; const y = y0 + (j + 0.5) * rh; while (x < w / 2 - 0.02) { let bw = Math.min(w / 2 - x, rr(0.42, 0.72)); if (w / 2 - x - bw < 0.2) bw = w / 2 - x; let parts = [[x, x + bw]]; if (H && Math.abs(y - H[1]) < H[3] / 2 + rh * 0.35) parts = [[x, Math.min(x + bw, H[0] - H[2] / 2)], [Math.max(x, H[0] + H[2] / 2), x + bw]]; parts.forEach(([a, b]) => { if (b - a > 0.05) k.add("stone", boxG(b - a - 0.015, rh - 0.015, 0.5 + rr(-0.05, 0.05), 1.3), (a + b) / 2, y, 0); }); x += bw; } }
+      if (gy < y0 - 0.05) k.add("stone", boxG(w + 0.1, y0 - gy, 0.56, 1.4), 0, (y0 + gy) / 2, 0); if (H) { [-1, 1].forEach(a => { k.add("woodDk", boxG(0.09, H[3] + 0.18, 0.62), H[0] + a * (H[2] / 2 + 0.045), H[1], 0); k.add("woodDk", boxG(H[2] + 0.2, 0.1, 0.62), H[0], H[1] + a * (H[3] / 2 + 0.05), 0); }); }
+      k.at(mat4(0, 0, 0)); roofParts(k, "tile", w + 0.25, 0.62, 0.26, h / 2 + 0.05); k.at(null);
+    } else { // gate: 옆으로 여닫는 문 / screen: 세워 둔 종이 병풍
+      const w = d.w, h = d.hh, pap = !!d.pierceable; Object.assign(o, { w, hh: h, wood: true }); const ax = d.kind === "gate" ? d.ax : 0; if (ax) o.mo = { ax, spd: d.spd || 0.8, ph: d.ph || 0 }; const X = w / 2 + ax + 0.14;
+      if (ax) { [-1, 1].forEach(a => post(a * X, gy, h / 2 + 0.3, 0.2, -0.12)); [0.16, -0.16].forEach((z, i) => k.add(W, boxG(X * 2 + 0.3, 0.13, 0.12, 0.9), 0, h / 2 + 0.12, z - 0.02)); k.add(W, boxG(X * 2 + 0.6, 0.12, 0.6), 0, h / 2 + 0.26, -0.02); k.add("woodDk", boxG(X * 2, 0.12, 0.3), 0, -h / 2 - 0.08, 0); if (-h / 2 - gy > 0.4) [-0.5, 0, 0.5].forEach(u => k.add(W, boxG(0.14, -h / 2 - gy, 0.14), u * X * 1.2, (gy - h / 2) / 2, -0.05)); }
+      else [-1, 1].forEach(a => { q.add(W, boxG(0.12, h / 2 - gy + 0.1, 0.12), a * w / 2, (h / 2 + gy) / 2 + 0.05, 0); q.add("woodDk", boxG(0.16, 0.1, 0.9), a * w / 2, gy + 0.05, 0); });
+      if (pap) { q.add("paper7", new THREE.PlaneGeometry(w * 0.98, h * 0.98), 0, 0, 0.0); const nx = Math.max(3, Math.round(w / 0.34)), ny = Math.max(3, Math.round(h / 0.4)); for (let i = 0; i <= nx; i++) q.add("woodDk", boxG(i % nx ? 0.028 : 0.09, h, 0.05), (i / nx - 0.5) * w, 0, 0.02); for (let j = 0; j <= ny; j++) q.add("woodDk", boxG(w, j % ny ? 0.028 : 0.09, 0.05), 0, (j / ny - 0.5) * h, 0.022); }
+      else { const n = Math.max(4, Math.round(w / 0.27)); for (let i = 0; i < n; i++) q.add("wood", boxG(w / n - 0.012, h, 0.09, 0.8), ((i + 0.5) / n - 0.5) * w, 0, (i % 2) * 0.012); [-0.34, 0.34].forEach(u => { q.add("iron", boxG(w, 0.1, 0.05), 0, u * h, 0.07); for (let i = 0; i < n; i++) q.add("brass", new THREE.SphereGeometry(0.028, 7, 5), ((i + 0.5) / n - 0.5) * w, u * h, 0.1); }); [-1, 1].forEach(a => q.add("iron", new THREE.TorusGeometry(0.09, 0.018, 6, 16), a * 0.16, 0, 0.09)); }
+    }
+    k.done(g); q.done(mov); obstacleRoot.add(g); return o;
+  };
+  MATS.paper7 = () => MT("paper7", null, 0xf0dfba, 0.9, { side: THREE.DoubleSide, emissive: 0x8a6a3c, emissiveIntensity: 0.55 });
+  // 뚫린 종이문·병풍: 살이 부러지고 종이가 찢겨 흩어진다
+  const _brk7 = breakShield;
+  breakShield = function (ob) {
+    if (ob.kind === "shield") { if (ob.solo) { const keep = ob.grp.children.filter(c => c !== ob.solo); ob.grp.position.x = ob.x; _brk7(ob); keep.forEach(c => { c.position.x -= ob.x - ob.bx; ob.grp.add(c); }); ob.mo = null; } else _brk7(ob); return; }
+    ob.broken = true; const c = obsPos(ob, state.simTime); ob.mo = null; ob.mov.clear(); const fl = (ob.kind === "screen" || ob.kind === "gate" ? -ob.y : 0) + 0.05;
+    for (let i = 0; i < 16; i++) { const p = i % 2, m = new THREE.Mesh(p ? new THREE.PlaneGeometry(rrand(0.2, 0.5), rrand(0.2, 0.5)) : boxG(0.04, rrand(0.4, 0.9), 0.05), p ? MATS.paper7() : MATS.woodDk()); m.castShadow = true; m.position.set(c.x - ob.bx + (Math.random() - 0.5) * ob.w, (Math.random() - 0.5) * ob.hh, 0); m.rotation.z = Math.random() * 3; ob.grp.add(m); const vx = m.position.x * 0.5 + (Math.random() - 0.5), vz = -1.5 - Math.random() * 2; act(0.9, (t, dt) => { m.position.x += vx * dt; m.position.z += vz * dt * (1 - t); }); drop(m, 0.6 + Math.random() * 1.6, fl, [Math.random() * 5 - 2.5, Math.random() * 5 - 2.5], 2.6); }
+    puff(V3(c.x, ob.y, ob.z), 0xd8c8a0, 6, 0.8, 0.5);
+  };
+  const rrand = (a, b) => a + Math.random() * (b - a);
+  const _aend7 = arrowEnd;
+  arrowEnd = function (f, ob) { // 나무에 막히면 그대로 박혀 함께 움직인다
+    if (!ob || !ob.wood || ob.kind === "shield" && !ob.solo) { if (ob && ob.kind === "wall") { const r = ob.r; ob.r = 0.3; _aend7(f, ob); ob.r = r; } else _aend7(f, ob); return; }
+    lastTip.copy(toPlane(ob.z + ob.th)); ob.mov.updateWorldMatrix(true, false); stuckIn(ob.mov, lastTip, lastDir, lastSc, 0.12); puff(lastTip, 0x9a7c5c, 4, 0.4, 0.3);
+  };
+  // ============================================================================
+  // [모듈 8] 50관문: 열 곳 × 다섯. 장애물은 활과 표적을 잇는 선 위에 놓는다
+  // ============================================================================
+  {
+    const T = (kind, x, y, z, o) => Object.assign({ kind, x, y, z, needTech: "yuseong" }, o), G = (x, z, o) => T("wuxiaEnemy", x, 0, z, Object.assign({ role: "guard", facing: x < 0 ? -0.75 : -2.35, rotSpd: 0.13, fov: 0.6, range: 3.6 }, o));
+    let W8 = 0; const eye = 1.05, on = (t, f, dx, dy) => { const ty = t.kind === "wuxiaEnemy" ? t.y + eye : t.y, A = Math.pow((8.95 - t.z) / BALLISTIC.V0, 2) * f * (1 - f) / 2; return { x: t.x * f - W8 * BALLISTIC.WK * A + (dx || 0), y: 2.04 + (ty - 2.04) * f + BALLISTIC.G * A + (dy || 0), z: 8.95 + (t.z - 8.95) * f }; };
+    const log = (f, amp, spd, o) => t => Object.assign({ kind: "log", amp, spd, r: 0.44 }, on(t, f), o), wheel = (f, r, spd, o) => t => Object.assign({ kind: "wheel", r, spd }, on(t, f, o && o.dx, o && o.dy !== undefined ? o.dy : -r * 0.55), o), shield = (f, r, o) => t => Object.assign({ kind: "shield", r, baseY: 0, pierceable: true }, on(t, f), o);
+    const pillar = (f, r, dx) => t => { const p = on(t, f, dx), h = p.y + 1.9; return { kind: "stonePillar", x: p.x, y: h / 2, z: p.z, r, h, pierceable: false }; }, screen = (f, w, hh, o) => t => Object.assign({ kind: "screen", w, hh, pierceable: true }, on(t, f), o), gate = (f, w, hh, ax, spd, o) => t => Object.assign({ kind: "gate", w, hh, ax, spd }, on(t, f), o), wall = (f, w, hh, hole, dx) => t => Object.assign({ kind: "wall", w, hh, hole }, on(t, f, dx));
+    const CH = [
+      ["lake", "dusk", 0, "일장 · 달빛 호수"], ["bamboo", "bamboo", 0, "이장 · 대나무 숲"], ["waterfall", "waterfall", 0, "삼장 · 폭포 수련장"], ["cliff", "wind", -4.6, "사장 · 바람 절벽"], ["ruin", "longmoon", 0, "오장 · 석탑 유적"],
+      ["snow", "snow", 0, "육장 · 설산 사찰"], ["market", "market", 0, "칠장 · 밤 저잣거리"], ["ferry", "drizzle", 0, "팔장 · 안개 나루"], ["fortress", "wind", 0, "구장 · 흑도 산채"], ["heukru", "heukru", 0, "십장 · 흑루"]
+    ];
+    const lan = (x, y, z) => T("lantern", x, y, z), gd = (x, y, z) => T("gourd", x, y, z), orb = (x, y, z) => T("orb", x, y, z), wb = (x, y, z) => T("windbell", x, y, z), ice = (x, y, z, s) => T("iceBell", x, y, z, { swayX: s === undefined ? 0.16 : s, swaySpd: 0.65, phase: 0.4 }), kt = (x, y, z, p) => T("kite", x, y, z, { swayX: 0.08, swayY: 0.06, swaySpd: 0.56, phase: p || 0 }), dm = (x, y, z) => T("woodenDummy", x, y, z);
+    // [이름, 스승의 말, [표적, 그 앞의 장애물들…]…, 옵션]
+    const S = [
+      ["첫 등불", "마음의 흔들림을 끄고, 세 등불을 밝히거라.", { lesson: 1 }, [lan(0, 2.1, -16)], [lan(-2.2, 1.95, -19)], [lan(2.4, 2.35, -23)]],
+      ["흔들리는 통나무", "통나무가 비켜서는 순간을 기다려라.", {}, [lan(0, 2.3, -22), log(0.52, 0.62, 1.25)], [lan(-2.7, 2.6, -27)]],
+      ["먼 등불", "멀수록 가라앉으니 살선이 끊긴 뒤는 네가 헤아려라.", { lesson: 2 }, [lan(-1.9, 2.3, -27), log(0.5, 0.6, 1.4)], [lan(2.3, 3, -40)]],
+      ["물레 사이로", "도는 날개 사이에도 길은 있다.", {}, [lan(0.2, 2.5, -26), wheel(0.5, 1.35, 0.75)], [lan(-3, 2.9, -33)]],
+      ["엇갈린 박자", "두 통나무의 박자가 겹치는 때를 읽어라.", {}, [lan(-2.1, 2.3, -25), log(0.5, 0.6, 1.5)], [lan(2.2, 2.6, -31), log(0.42, 0.55, 1.2), log(0.66, 0.55, 1.75, { ph: 1.4, r: 0.5 })]],
+
+      ["휘는 화살", "감은 쪽으로 휜다. 살선을 보며 돌아 치거라.", { lesson: 5 }, [gd(-0.6, 2.7, -32), pillar(0.5, 0.86, -0.12)], [gd(2.6, 2.8, -28)]],
+      ["좌우의 기둥", "막은 것이 왼쪽에 치우쳤으면 오른쪽으로 돌아라.", {}, [gd(-2.4, 2.6, -31), pillar(0.52, 0.9, -0.25)], [gd(2.6, 3, -39), pillar(0.5, 0.95, 0.3)]],
+      ["얕게, 깊게", "얇은 것은 조금, 두꺼운 것은 많이 감아라.", {}, [gd(-1.9, 2.6, -29), pillar(0.55, 0.62, 0)], [gd(1.9, 3, -43), pillar(0.42, 1.35, 0)]],
+      ["숲의 문지기", "휘는 길목에 통나무가 드나든다.", {}, [gd(0, 2.8, -36), pillar(0.5, 0.9, 0), log(0.68, 0.7, 1.2, { dx: 0 })], [wb(3.3, 3.6, -45)]],
+      ["대숲의 끝", "세 가지 길을 모두 써 보거라.", {}, [gd(-2.8, 2.5, -30), pillar(0.5, 0.95, 0.1)], [gd(0.2, 3.2, -42), wheel(0.45, 1.3, 0.9)], [wb(3.3, 3.8, -49), pillar(0.45, 1.05, -0.1)]],
+
+      ["금빛 살선", "두 바퀴 감아 금빛이 되면 나무를 뚫는다.", { lesson: 3 }, [dm(-2.25, 1.55, -29), screen(0.62, 2.5, 2.3)], [dm(2.7, 2.05, -45), screen(0.45, 2.7, 2.5), shield(0.82, 0.96)]],
+      ["오가는 방패", "기다리면 비키고, 감으면 뚫린다. 네가 정하여라.", {}, [dm(-2.25, 1.55, -29), shield(0.7, 0.8, { ax: 0.95, spd: 0.9 })], [lan(2.2, 2.7, -33), shield(0.55, 0.75, { ax: 0.9, spd: 1.15, ph: 1 })]],
+      ["물레방아", "뚫는 화살도 물레는 뚫지 못한다. 사이를 노려라.", {}, [dm(-2.25, 1.55, -29), wheel(0.48, 1.3, 0.7), shield(0.8, 0.72)], [dm(2.7, 2.05, -45), wheel(0.5, 1.45, -0.8)]],
+      ["겹방패", "한 살로 둘, 셋도 꿰뚫어라.", {}, [dm(-2.25, 1.55, -29), screen(0.42, 2.4, 2.3), shield(0.64, 0.75), shield(0.82, 0.72)], [dm(2.7, 2.05, -45), log(0.45, 0.6, 1.3), shield(0.8, 0.96)]],
+      ["폭포의 시험", "휘고, 뚫고, 기다려라.", {}, [dm(-2.25, 1.55, -29), log(0.45, 0.6, 1.5), shield(0.78, 0.75)], [lan(0.1, 3, -38), wheel(0.45, 1.35, 0.85)], [dm(2.7, 2.05, -45), pillar(0.5, 0.95, 0.1)]],
+
+      ["바람의 결", "깃발을 보아라. 살선도 바람을 탄다.", { lesson: 4 }, [kt(0.2, 3.55, -29)], [kt(-2.4, 3.15, -39, 1.5)], [kt(3.1, 4.85, -53, 2.9)]],
+      ["풍차 고개", "풍차의 날개가 비는 박자를 세어라.", {}, [kt(0.2, 3.4, -31), wheel(0.5, 1.5, 0.8)], [kt(-2.6, 3.6, -42, 1.5)]],
+      ["바람과 기둥", "바람을 거슬러 감으면 길이 곧아진다.", {}, [kt(-1.8, 3.2, -33), pillar(0.5, 0.95, 0)], [kt(2.4, 3.9, -44, 1), pillar(0.5, 1, 0.1)]],
+      ["거꾸로 부는 바람", "바람이 돌아섰다. 몸으로 다시 익혀라.", { wind: 4.6 }, [kt(1.9, 3.2, -31), log(0.5, 0.62, 1.4)], [kt(-2.2, 3.9, -45, 1), pillar(0.48, 1.05, 0)]],
+      ["절벽 끝 세 연", "바람, 날개, 기둥을 한 숨에 읽어라.", {}, [kt(0.1, 3.5, -34), wheel(0.42, 1.3, 1.0), log(0.7, 0.55, 1.2)], [kt(-2.7, 3.4, -41, 1.5), pillar(0.5, 1.0, 0)], [kt(3.1, 4.6, -52, 2.9), wheel(0.5, 1.7, -0.7, { n: 5, bw: 0.5 })]],
+
+      ["무너진 담", "담에도 숨구멍은 있다.", { lesson: 6 }, [orb(0, 2.1, -31), wall(0.5, 3.4, 2.3, [0, 0, 0.62, 0.62])], [orb(2.8, 2.4, -38), pillar(0.5, 0.95, 0)]],
+      ["비껴난 구멍", "구멍이 비껴 있으면 화살을 휘어 넣어라.", {}, [orb(-1.4, 2.1, -34), wall(0.5, 3.6, 2.4, [1.0, 0.05, 0.75, 0.8])], [orb(2.7, 2.5, -44), pillar(0.48, 1.1, 0)]],
+      ["담과 물레", "구멍 너머에서 날개가 돈다.", {}, [orb(0.2, 2.2, -38), wall(0.36, 3, 2.2, [0, 0, 0.72, 0.72]), wheel(0.68, 1.4, 0.8)], [orb(-3, 2.4, -44), wall(0.5, 2.4, 2.4, [-0.75, 0, 0.7, 0.8])]],
+      ["두 겹의 담", "두 구멍을 잇는 한 줄기 길을 찾아라.", {}, [orb(0, 2.3, -42), wall(0.32, 3.2, 2.3, [0.62, 0, 0.75, 0.8]), wall(0.7, 3.6, 2.4, [0.72, 0, 0.85, 0.85])], [orb(3, 2.2, -33), gate(0.5, 1.3, 1.8, 0.95, 1.0)]],
+      ["석탑의 눈", "보이는 길을 믿지 말고, 열린 길을 믿어라.", {}, [orb(-2.6, 2.2, -34), wall(0.5, 2.6, 2.3, [0.95, 0, 0.75, 0.8])], [orb(0.1, 2.5, -45), log(0.4, 0.6, 1.3), wall(0.62, 3, 2.4, [0, 0, 0.8, 0.8])], [orb(2.9, 2.6, -51), pillar(0.45, 1.25, 0)]],
+
+      ["눈 덮인 종", "흔들리는 종은 돌아오는 자리에서 맞는다.", {}, [ice(-0.2, 3.9, -46, 0.3), log(0.5, 0.6, 1.2)], [orb(2.5, 2.2, -34), pillar(0.5, 0.95, 0)]],
+      ["종이 병풍", "병풍 하나는 뚫리지만, 그 뒤가 문제다.", {}, [dm(-3.0, 1.85, -42), screen(0.42, 2.6, 2.4), log(0.7, 0.6, 1.2)], [ice(1.8, 4.2, -50), wheel(0.5, 1.5, 0.85)]],
+      ["얼어붙은 담", "낮은 구멍, 높은 종.", {}, [orb(0, 2.1, -35), wall(0.45, 3.2, 2.3, [-0.95, 0, 0.75, 0.8])], [ice(2.9, 4.6, -56, 0.35)], [dm(-3.3, 1.85, -47), shield(0.8, 0.94)]],
+      ["여닫는 산문", "문이 열리는 숨에 맞추어라.", {}, [orb(0, 2.2, -36), gate(0.5, 1.6, 2.1, 1.05, 0.95)], [orb(-3, 2.4, -44), gate(0.45, 1.3, 1.9, 0.95, 1.2), pillar(0.7, 0.9, 0)]],
+      ["눈보라 결가", "세 표적, 세 가지 손.", {}, [orb(2.6, 2.2, -36), pillar(0.5, 1.2, 0), log(0.72, 0.6, 1.4)], [ice(-0.2, 4.5, -58, 0.3), wheel(0.42, 1.35, -0.9)], [dm(-3.2, 1.85, -47), screen(0.4, 1.6, 1.9), shield(0.8, 0.94)]],
+
+      ["손등불의 시선", "빛 밖에 선 순라병부터 끊거라.", { lesson: 7 }, [G(-2.75, -35)], [G(2.85, -45), gate(0.45, 1.3, 2.0, 0.95, 0.9)]],
+      ["장지문 그림자", "종이문은 뚫린다. 기다릴지 뚫을지 정하여라.", {}, [G(0, -36), gate(0.55, 1.6, 2.2, 1.0, 0.9, { pierceable: true })], [G(2.9, -46), pillar(0.5, 0.95, 0)]],
+      ["좁은 골목", "담 구멍 하나가 골목의 전부다.", {}, [G(-1.2, -38), wall(0.5, 3.4, 2.2, [0.95, 0, 0.75, 0.9])], [G(2.7, -50), log(0.5, 0.6, 1.4)]],
+      ["저자의 물레", "문과 물레, 두 박자를 겹쳐 보거라.", {}, [G(0, -40), wheel(0.42, 1.35, 0.8), gate(0.66, 1.5, 2.2, 1.0, 0.7, { pierceable: true })], [G(-2.9, -48), pillar(0.5, 1.1, 0)]],
+      ["불 꺼진 저자", "세 그림자를 소리 없이 지워라.", {}, [G(-2.6, -34), screen(0.55, 2.5, 2.3)], [G(0.1, -44), wall(0.45, 3.2, 2.2, [-0.95, 0, 0.75, 0.9])], [G(2.8, -52), gate(0.5, 1.4, 2.1, 0.95, 1.05)]],
+
+      ["움직이는 배", "배가 갈 앞길을 겨누어라.", { lesson: 8 }, [T("wuxiaEnemy", 3.1, 0.36, -53, { role: "guard", onBoat: true, patrolAmp: 2.1, patrolSpd: 0.42, facing: 3.1, fov: 0.6, range: 3.6 })], [lan(-2.6, 2.6, -30), log(0.5, 0.6, 1.3)]],
+      ["나루의 짐짝", "매듭을 끊으면 짐이 떨어진다.", { rope: 1 }, [T("ropeTarget", -2.75, 4.65, -35, { swayX: 0.58, swaySpd: 0.56, dropTargetIdx: 1 })], [T("wuxiaEnemy", -2.75, 0.76, -35, { role: "guard", facing: 0.15, rotSpd: 0.11, fov: 0.6, range: 3.6 }), shield(0.6, 0.8)], [lan(2.3, 2.8, -38), wheel(0.5, 1.4, 0.8)]],
+      ["안개 속 물레", "안개가 짙을수록 살선을 믿어라.", {}, [T("wuxiaEnemy", -2.75, 0.76, -35, { role: "guard", facing: 0.15, rotSpd: 0.11, fov: 0.6, range: 3.6 }), wheel(0.5, 1.35, 0.75)], [lan(0.6, 2.9, -42), pillar(0.5, 1.0, 0)], [lan(3.2, 2.6, -34)]],
+      ["배와 통나무", "움직이는 둘이 어긋나는 때를 찾아라.", {}, [T("wuxiaEnemy", 3.1, 0.36, -53, { role: "guard", onBoat: true, patrolAmp: 1.8, patrolSpd: 0.42, facing: 3.1, fov: 0.6, range: 3.6 }), log(0.4, 0.55, 1.1)], [lan(-2.4, 2.8, -36), pillar(0.5, 1.1, 0), log(0.75, 0.5, 1.5)]],
+      ["마지막 나룻배", "숨을 고르고 셋을 이어라.", {}, [lan(0, 2.9, -36), gate(0.5, 1.5, 2.0, 1.0, 1.0)], [T("wuxiaEnemy", -2.75, 0.76, -35, { role: "guard", facing: 0.15, rotSpd: 0.11, fov: 0.6, range: 3.6 }), pillar(0.5, 1.0, 0)], [T("wuxiaEnemy", 3.1, 0.36, -53, { role: "guard", onBoat: true, patrolAmp: 2.1, patrolSpd: 0.45, facing: 3.1, fov: 0.6, range: 3.6 }), shield(0.42, 0.7, { ax: 0.8, spd: 0.9 })]],
+
+      ["산채의 문", "종을 쳐 시선을 돌리고 문틈을 노려라.", { bell: 1 }, [G(-3.2, -44), gate(0.55, 1.5, 2.2, 1.0, 0.85)], [G(1.4, -36), pillar(0.5, 0.95, 0)]],
+      ["망루의 눈", "망루 위 순찰의 박자를 읽어라.", { bell: 1 }, [T("wuxiaEnemy", 3.75, 2.65, -67, { role: "guard", onTower: true, patrolAmp: 1.5, patrolSpd: 0.5, facing: 2.95, rotSpd: 0.09, fov: 0.6, range: 4 }), wheel(0.35, 1.3, 0.7)], [G(-3.2, -45, { role: "shield" }), shield(0.8, 0.95)]],
+      ["목책 너머", "목책의 구멍은 엇갈려 있다.", { bell: 1 }, [G(-1.6, -42), wall(0.45, 3.4, 2.2, [0.95, 0, 0.75, 0.9]), log(0.72, 0.6, 1.2)], [G(2.6, -38), gate(0.5, 1.3, 2.1, 0.95, 1.1)]],
+      ["방패의 숲", "방패는 뚫되, 물레는 피하여라.", { bell: 1 }, [G(-2.9, -43, { role: "shield" }), shield(0.45, 0.75, { ax: 0.8, spd: 1.0 }), shield(0.78, 0.9)], [G(1.2, -40), shield(0.4, 0.8), wheel(0.62, 1.35, 0.8)]],
+      ["산채 함락", "배운 것을 아낌없이 쓰거라.", { bell: 1 }, [G(-3.1, -44), pillar(0.4, 1.1, 0), log(0.65, 0.6, 1.4)], [G(1.6, -38), screen(0.4, 1.6, 2.1), gate(0.62, 1.4, 2.1, 1.0, 0.9)], [T("wuxiaEnemy", 3.75, 2.65, -67, { role: "guard", onTower: true, patrolAmp: 1.3, patrolSpd: 0.5, facing: 2.95, rotSpd: 0.09, fov: 0.6, range: 4 }), pillar(0.4, 0.9, 0)]],
+
+      ["흑루의 계단", "붉은 달 아래서도 손은 고요해야 한다.", {}, [G(-4.1, -52, { y: 1.5 }), pillar(0.62, 0.95, 0.1)], [G(4.1, -58, { y: 1.5, role: "shield" }), shield(0.74, 1.05, { baseY: 1.5 })]],
+      ["붉은 회전문", "문이 돌고, 그림자가 돈다.", {}, [G(0, -52, { y: 1.5 }), wheel(0.45, 1.5, 0.95, { n: 5, bw: 0.46 })], [G(-4, -56, { y: 1.5 }), gate(0.5, 1.6, 2.2, 1.05, 1.05), pillar(0.36, 0.7, 0)]],
+      ["겹겹의 병풍", "셋을 꿰뚫어도 박자를 잃지 마라.", {}, [G(-3.4, -50, { y: 1.5 }), screen(0.35, 2.6, 2.4), shield(0.55, 0.85, { ax: 0.8, spd: 1 }), screen(0.76, 1.8, 2.1, { baseY: 1.5 })], [G(3.6, -55, { y: 1.5 }), wall(0.42, 3, 2.3, [-0.98, 0, 0.75, 0.85])]],
+      ["대주의 호위", "호위가 쓰러지면 대주가 보인다.", {}, [G(-3.8, -52, { y: 1.5 }), pillar(0.4, 1.1, 0), log(0.6, 0.6, 1.3)], [G(3.8, -56, { y: 1.5 }), wheel(0.4, 1.4, -0.9), shield(0.74, 1.0, { baseY: 1.5 })], [G(0, -60, { y: 1.5 }), gate(0.45, 1.6, 2.2, 1.05, 1.0)]],
+      ["흑루를 끄다", "아흔 보 너머 대주까지, 한 숨에 이어라!", {}, [G(-4.1, -52, { y: 1.5 }), wall(0.45, 3, 2.4, [1.0, 0, 0.78, 0.85])], [G(4.1, -58, { y: 1.5, role: "shield" }), log(0.4, 0.6, 1.2), shield(0.74, 1.05, { baseY: 1.5 })], [T("wuxiaEnemy", 0, 3.35, -79, { role: "boss", isBoss: true, facing: 1.57, rotSpd: 0.07, fov: 0.5, range: 5 }), wheel(0.3, 1.25, 0.8), gate(0.5, 1.7, 2.4, 1.1, 0.8)]]
+    ];
+    S.forEach((s, i) => {
+      const c = CH[Math.floor(i / 5)], o = s[2]; W8 = o.wind !== undefined ? o.wind : c[2]; const ts = s.slice(3), targets = ts.map(q => q[0]), obstacles = []; ts.forEach(q => q.slice(1).forEach(f => obstacles.push(f(q[0]))));
+      if (o.bell) targets.push(T("alarmBell", 0, 4.45, -40, { optional: true, lureSec: 5.5 })); if (c[0] === "market") targets.push(T("lantern", 0, 4.3, -27, { optional: true, isLightSrc: true }));
+      STAGES.push({ id: i + 1, env: c[0], sky: c[1], wind: o.wind !== undefined ? o.wind : c[2], chapter: c[3], label: s[0], master: "스승: " + s[1], lesson: o.lesson, targets, obstacles });
+    });
+  }
+  // 가려진 표적은 희미한 숨결로 알려준다
+  const halo = []; const _ov8 = drawOverlayUI;
+  drawOverlayUI = function () {
+    _ov8(); if (state.phase === "cinematic" || state.phase === "roundOver") return; const c = uiCtx; c.save(); c.scale(state.dpr, state.dpr);
+    state.targets.forEach((t, i) => { let b = 0; if (!t.done && !t.optional) { const w = getTargetWorldPos(t), a = camera.position; for (const ob of state.obstacles) if (!ob.broken && ob.kind !== "wheel" && ob.kind !== "log" && obsHit(ob, a, w, state.simTime)) { b = 1; break; } halo[i] = (halo[i] || 0) + (b - (halo[i] || 0)) * 0.1; if (halo[i] > 0.03) { const p = projectToScreen(w), A = halo[i] * (0.3 + 0.1 * Math.sin(state.simTime * 2.4 + i)), g = c.createRadialGradient(p.x, p.y, 2, p.x, p.y, 20); g.addColorStop(0, `rgba(255,226,160,${A})`); g.addColorStop(1, "rgba(255,226,160,0)"); c.fillStyle = g; c.beginPath(); c.arc(p.x, p.y, 20, 0, 7); c.fill(); } } }); c.restore();
+  };
+  // ============================================================================
+  // [모듈 9] 손과 팔: 뼈대 → 살(부드러운 합) → 껍질. 이음새 없는 한 덩어리로 빚는다
+  // ============================================================================
+  const smin9 = (a, b, k) => { const h = Math.max(0, Math.min(1, 0.5 + 0.5 * (b - a) / k)); return b + (a - b) * h - k * h * (1 - h); };
+  function capD(p, c) { const bx = c.b[0] - c.a[0], by = c.b[1] - c.a[1], bz = c.b[2] - c.a[2], x = p[0] - c.a[0], y = p[1] - c.a[1], z = p[2] - c.a[2], h = Math.max(0, Math.min(1, (x * bx + y * by + z * bz) / (bx * bx + by * by + bz * bz + 1e-12))); return Math.hypot(x - bx * h, y - by * h, z - bz * h) - (c.r0 + (c.r1 - c.r0) * h); }
+  function handField(H) { // H = { palm:[cap], fingers:[[cap]] }
+    return p => { let d = 9; for (const c of H.palm) d = smin9(d, capD(p, c), 0.011); let f = 9; H.fingers.forEach((F, i) => { let g = 9; for (const c of F) g = smin9(g, capD(p, c), 0.0035); f = smin9(f, g, 0.0014); }); return smin9(d, f, 0.0065); };
+  }
+  function meshField(F, lo, hi, st, paint) { // 작은 표면 그물(surface nets)
+    const N = [0, 1, 2].map(i => Math.ceil((hi[i] - lo[i]) / st) + 1), [X, Y, Z] = N, V = new Float32Array(X * Y * Z), id = (i, j, k) => i + X * (j + Y * k), P = [], C = [], NR = [], I = [], at = new Int32Array(X * Y * Z).fill(-1);
+    for (let k = 0; k < Z; k += 4) for (let j = 0; j < Y; j += 4) for (let i = 0; i < X; i += 4) { // 껍질에서 먼 덩어리는 한 번만 잰다
+      const c = F([lo[0] + (i + 1.5) * st, lo[1] + (j + 1.5) * st, lo[2] + (k + 1.5) * st]), far = Math.abs(c) > st * 4.6; for (let r = k; r < Math.min(Z, k + 4); r++) for (let q = j; q < Math.min(Y, j + 4); q++) for (let p = i; p < Math.min(X, i + 4); p++) V[id(p, q, r)] = far ? c : F([lo[0] + p * st, lo[1] + q * st, lo[2] + r * st]); }
+    const E = []; for (let a = 0; a < 8; a++) for (let b = 0; b < 3; b++) if (!(a >> b & 1)) E.push([a, a | 1 << b]);
+    for (let k = 0; k < Z - 1; k++) for (let j = 0; j < Y - 1; j++) for (let i = 0; i < X - 1; i++) {
+      let n = 0, sx = 0, sy = 0, sz = 0; for (const [a, b] of E) { const va = V[id(i + (a & 1), j + (a >> 1 & 1), k + (a >> 2))], vb = V[id(i + (b & 1), j + (b >> 1 & 1), k + (b >> 2))]; if (va < 0 === vb < 0) continue; const t = va / (va - vb); sx += (a & 1) + t * ((b & 1) - (a & 1)); sy += (a >> 1 & 1) + t * ((b >> 1 & 1) - (a >> 1 & 1)); sz += (a >> 2) + t * ((b >> 2) - (a >> 2)); n++; } if (!n) continue;
+      const p = [lo[0] + (i + sx / n) * st, lo[1] + (j + sy / n) * st, lo[2] + (k + sz / n) * st], e = 0.0011, g = [F([p[0] + e, p[1], p[2]]) - F([p[0] - e, p[1], p[2]]), F([p[0], p[1] + e, p[2]]) - F([p[0], p[1] - e, p[2]]), F([p[0], p[1], p[2] + e]) - F([p[0], p[1], p[2] - e])], l = Math.hypot(...g) || 1; g.forEach((v, q) => g[q] = v / l);
+      const d = F(p); p.forEach((v, q) => p[q] = v - g[q] * d); const ao = Math.max(0.36, Math.min(1, F([p[0] + g[0] * 0.007, p[1] + g[1] * 0.007, p[2] + g[2] * 0.007]) / 0.007)), c = paint(p, g); at[id(i, j, k)] = P.length / 3; P.push(...p); NR.push(...g); C.push(c.r * ao, c.g * ao * ao, c.b * ao * ao);
+    }
+    const quad = (a, b, c, d, f) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; f ? I.push(a, b, c, a, c, d) : I.push(a, c, b, a, d, c); };
+    for (let k = 1; k < Z - 1; k++) for (let j = 1; j < Y - 1; j++) for (let i = 1; i < X - 1; i++) { const v = V[id(i, j, k)] < 0; if (v !== V[id(i + 1, j, k)] < 0) quad(at[id(i, j - 1, k - 1)], at[id(i, j, k - 1)], at[id(i, j, k)], at[id(i, j - 1, k)], v); if (v !== V[id(i, j + 1, k)] < 0) quad(at[id(i - 1, j, k - 1)], at[id(i - 1, j, k)], at[id(i, j, k)], at[id(i, j, k - 1)], v); if (v !== V[id(i, j, k + 1)] < 0) quad(at[id(i - 1, j - 1, k)], at[id(i, j - 1, k)], at[id(i, j, k)], at[id(i - 1, j, k)], v); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(NR, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); return g;
+  }
+  const chain = (pts, rs) => pts.slice(1).map((b, i) => ({ a: pts[i], b, r0: rs[i], r1: rs[i + 1] }));
+  const cSkin = new THREE.Color(0xe2a07c), cBlush = new THREE.Color(0xd07a5c), cHide = new THREE.Color(0x5a3420), cHideHi = new THREE.Color(0x8a5a36);
+  const handMat = rimLit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, emissive: 0x24120a, emissiveIntensity: 1 }), 0xb8ccf0, 3.2, 0.3), wearMat = rimLit(new THREE.MeshStandardMaterial({ vertexColors: true, map: TEX.cloth().map, normalMap: TEX.cloth().nrm, roughness: 0.88, side: THREE.DoubleSide }), 0xa8bcd8, 3, 0.26);
+  function buildHand(mesh, H, wrist, dir, box, glove) {
+    const K = H.fingers.map(F => F[0].a), J = H.fingers.map(F => F[1].a), d = dir.clone().normalize(), w = V3(...wrist), c = new THREE.Color();
+    const near = (p, q, r) => Math.max(0, 1 - Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) / r);
+    mesh.geometry = meshField(handField(H), box[0], box[1], 0.0029, (p, n) => {
+      c.copy(cSkin); let b = 0; K.concat(J).forEach(q => b = Math.max(b, near(p, q, 0.019))); c.lerp(cBlush, Math.min(0.55, b * 0.9));
+      if (glove) { let m = 9, fi = 0; H.fingers.forEach((F, i) => F.forEach((s, j) => { const e = capD(p, s); if (e < m) { m = e; fi = i; } })); const F = H.fingers[fi], a = F[0], t = ((p[0] - a.a[0]) * (a.b[0] - a.a[0]) + (p[1] - a.a[1]) * (a.b[1] - a.a[1]) + (p[2] - a.a[2]) * (a.b[2] - a.a[2])) / (Math.pow(a.b[0] - a.a[0], 2) + Math.pow(a.b[1] - a.a[1], 2) + Math.pow(a.b[2] - a.a[2], 2)); if (fi < 3 && m < 0.004 && t > 0.34) c.copy(t < 0.5 ? cHideHi : cHide); }
+      return c;
+    });
+    mesh.material = handMat; mesh.clear();
+    // 가죽 팔찌(토시) + 끈 + 주름 잡힌 소매
+    const up = V3(0, 1, 0), sd = d.clone().cross(up).normalize(), u2 = sd.clone().cross(d).normalize(), L = [], S = (v, th, r) => w.clone().addScaledVector(d, v).addScaledVector(sd, Math.cos(th) * r).addScaledVector(u2, Math.sin(th) * r * 0.84);
+    const tube = (a, b, fr, col, nu, nv, us) => { const g = gridG(nu, nv, (x, v) => { const q = S(mixN(a, b, v), x * 6.28318, fr(v, x * 6.28318)); return [q.x, q.y, q.z]; }, us || 3, us || 3), n = g.attributes.position.count, C = new Float32Array(n * 3), k = new THREE.Color(); for (let j = 0, i = 0; j <= nv; j++) for (let m = 0; m <= nu; m++, i++) { const f = col(j / nv, m / nu * 6.28318); k.setHex(f[0]).multiplyScalar(f[1]); C.set([k.r, k.g, k.b], i * 3); } g.setAttribute("color", new THREE.BufferAttribute(C, 3)); const M = new THREE.Mesh(g, wearMat); M.frustumCulled = false; mesh.add(M); };
+    const brR = v => mixN(0.0295, 0.0425, v) + 0.0016 * (Math.exp(-Math.pow(v / 0.05, 2)) + Math.exp(-Math.pow((1 - v) / 0.05, 2)));
+    tube(0.04, 0.2, (v, t) => brR(v) + 0.0007 * Math.sin(t * 3 + v * 11), (v, t) => [v < 0.055 || v > 0.945 ? 0x9a6c3e : 0x5c3a26, 0.86 + 0.14 * Math.sin(t * 2 + v * 5)], 28, 22, 2);
+    for (let i = 0; i < 5; i++) { const v0 = 0.12 + i * 0.16, a = 1.12, b = 2.02; [[a, b], [b, a]].forEach(([s, e]) => { const pts = []; for (let q = 0; q <= 6; q++) { const v = v0 + q / 6 * 0.13; pts.push(S(0.04 + v * 0.16, mixN(s, e, q / 6), brR(v) + 0.0016)); } L.push({ c: 0xd8b98a, g: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 8, 0.0015, 5, false) }); }); }
+    const lace = new THREE.Mesh(mergeGeos(L), handMat); lace.frustumCulled = false; mesh.add(lace);
+    const ridge = x => 1 - Math.abs(Math.sin(x)), fold = (v, t) => { const g = Math.exp(-v * 5.5); return 0.55 * g * ridge(v * 34 + 1.1 * Math.sin(t + 0.6) + 0.5 * Math.sin(t * 3 + 2)) + 0.62 * (0.35 + v) * ridge(t * 2 + v * 5.5 + 0.7 * Math.sin(t * 2 + v * 9)) + 0.3 * ridge(t * 3.5 - v * 7 + 1.3 * Math.sin(v * 6)) * v; };
+    tube(0.182, 0.98, (v, t) => mixN(0.047, 0.066, sstep(0, 0.07, v)) + v * 0.05 + (fold(v, t) - 0.35) * 0.0155 * sstep(0, 0.05, v) + (Math.sin(t) < 0 ? 0.02 * v * -Math.sin(t) : 0), (v, t) => [v < 0.012 ? 0xcfc0a0 : 0x7a6656, 0.3 + 0.86 * Math.min(1, fold(v, t) * 1.15) * sstep(0, 0.04, v) + (v < 0.012 ? 0.4 : 0)], 72, 90, 5);
+  }
+  { // 오른손: 가죽 골무를 낀 세 손가락이 시위를 걸어 당긴다
+    const kx = [-0.025, -0.003, 0.0185, 0.0375], px = [-0.0205, 0.0125, 0.0305, 0.0455], H = { palm: [], fingers: [] };
+    for (let i = 0; i < 4; i++) { const kn = [kx[i], 0.0135 - 0.0035 * Math.abs(i - 1.2), -0.052 + (i === 3 ? 0.008 : i === 0 ? 0.002 : 0)], L = i === 3; H.palm.push({ a: [-0.013 + i * 0.0095, 0.001, 0.002], b: kn, r0: 0.0135, r1: L ? 0.0098 : 0.0112 }); const pp = [px[i], L ? 0.008 : 0.0195, L ? -0.069 : -0.0815 + Math.abs(i - 1) * 0.003]; H.fingers.push(chain([kn, pp, [px[i] - 0.001, L ? -0.012 : -0.0015, L ? -0.0725 : -0.095], [px[i] - 0.001, L ? -0.0185 : -0.0135, L ? -0.056 : -0.0835]], L ? [0.0094, 0.0084, 0.0077, 0.007] : [0.0108, 0.0096, 0.0088, 0.0078])); }
+    H.palm.push({ a: [0, -0.001, 0.004], b: [0.024, -0.046, 0.088].map((v, i) => [0.3, -0.5, 1][i] * 0.075), r0: 0.0205, r1: 0.025 }, { a: [-0.012, -0.006, -0.012], b: [-0.031, -0.008, -0.03], r0: 0.0135, r1: 0.0128 });
+    H.fingers.push(chain([[-0.031, -0.008, -0.03], [-0.0375, -0.012, -0.055], [-0.0285, -0.0165, -0.075]], [0.0122, 0.0102, 0.0082]));
+    buildHand(drawHand, H, [0, 0, 0], V3(0.3, -0.5, 1), [[-0.062, -0.075, -0.115], [0.068, 0.045, 0.105]], true);
+  }
+  { // 왼손: 화살 왼편에서 줌통을 감아쥔다
+    const H = { palm: [], fingers: [] }, G = (t, R) => [0.018 + Math.sin(t * 0.01745) * R, -0.086 + Math.cos(t * 0.01745) * R], ox = -0.042;
+    for (let i = 0; i < 4; i++) { const x = -0.0215 - i * 0.0196, s = i === 3 ? 0.88 : i === 1 ? 1.03 : 1, P = (t, R, dx) => { const g = G(t, R * s); return [x + (dx || 0), g[0], g[1]]; }, kn = P(28, 0.041); H.palm.push({ a: [ox + 0.0135 - i * 0.009, 0.001, 0.002], b: kn, r0: 0.0138, r1: 0.0108 }); H.fingers.push(chain([kn, P(92, 0.0335), P(165, 0.0325, 0.001), P(225, 0.031, 0.002)], [0.0108 * s, 0.0098 * s, 0.009 * s, 0.008 * s])); }
+    H.palm.push({ a: [ox, -0.001, 0.004], b: [ox - 0.42 * 0.075, -0.62 * 0.075, 0.075], r0: 0.0205, r1: 0.025 }, { a: [ox + 0.012, -0.003, -0.014], b: [-0.016, 0.004, -0.034], r0: 0.0145, r1: 0.013 });
+    H.fingers.push(chain([[-0.016, 0.004, -0.034], [0.002, 0.002, -0.0555], [0.018, 0.003, -0.066]], [0.0125, 0.0104, 0.0084]));
+    buildHand(holdHand, H, [ox, 0, 0], V3(-0.42, -0.62, 1), [[-0.115, -0.085, -0.14], [0.04, 0.075, 0.11]], false);
+  }
+  // 화살길에 걸리던 옥구슬은 빼고, 시위는 가는 명주실로
+  jade.visible = false; strMatA.color.setHex(0xe0c79a); strMatA.opacity = 0.95; strMatB.opacity = 0.85;
+  // 흑도의 주먹: 세운 자루를 감아쥔 손(가죽 장갑)
+  let _fist = null;
+  function fistGeo(mir) {
+    if (_fist) { const g = _fist.clone(); if (mir) { const p = g.attributes.position, n = g.attributes.normal, I = g.index.array; for (let i = 0; i < p.count; i++) { p.setX(i, -p.getX(i)); n.setX(i, -n.getX(i)); } for (let i = 0; i < I.length; i += 3) { const t = I[i]; I[i] = I[i + 1]; I[i + 1] = t; } } return g; } const H = { palm: [{ a: [0.006, -0.026, -0.03], b: [0.012, 0.024, -0.006], r0: 0.02, r1: 0.02 }, { a: [0.004, 0, -0.062], b: [0.01, 0, -0.02], r0: 0.026, r1: 0.024 }], fingers: [] };
+    for (let i = 0; i < 4; i++) { const y = 0.031 - i * 0.0205, s = i === 3 ? 0.88 : 1; H.fingers.push(chain([[0.03 * s, y, -0.002], [0.03 * s, y, 0.03], [-0.004, y - 0.001, 0.04 * s], [-0.026, y - 0.002, 0.016]], [0.0128 * s, 0.0118 * s, 0.011 * s, 0.0098 * s])); }
+    H.fingers.push(chain([[-0.004, 0.026, -0.03], [-0.026, 0.04, -0.002], [-0.012, 0.043, 0.026]], [0.014, 0.012, 0.0095]));
+    _fist = meshField(handField(H), [-0.052, -0.058, -0.1], [0.06, 0.07, 0.062], 0.0052, () => new THREE.Color(0x4a3226)); return fistGeo(mir);
+  }
   // ============================================================================
   // 메인 루프 + 자동 성능 낮춤 + window.__sg 검수 API
   // ============================================================================
@@ -5579,7 +5767,7 @@
       };
     },
     targets() { return getProjectedTargets(); },
-    goto(n) { state.peekCam = null; buildStage(Math.max(1, Math.min(10, Number(n) || 1))); renderFrame(); },
+    goto(n) { state.peekCam = null; buildStage(Math.max(1, Math.min(STAGES.length, Number(n) || 1))); renderFrame(); },
     peek(px, py, pz, lx, ly, lz, fov) {
       state.peekCam = (px === null || px === undefined) ? null : { px, py, pz, lx, ly, lz, fov: fov || 40 };
       updateCameraAndBow(0.016); renderFrame();
@@ -5610,18 +5798,7 @@
       return { nock: { x: Number(spN.x.toFixed(1)), y: Number(spN.y.toFixed(1)) }, tip: { x: Number(spT.x.toFixed(1)), y: Number(spT.y.toFixed(1)) }, reticle: { x: Number(state.aimX.toFixed(1)), y: Number(state.aimY.toFixed(1)) }, errPx: Number(errPx.toFixed(2)), tipErrPx: Number(tipErrPx.toFixed(2)), perpDeg: Number(perpDeg.toFixed(2)), arrowLenPx: Number(arrowLenPx.toFixed(1)), bowWidthPx: Number(bowWidthPx.toFixed(1)) };
     },
     solution(n) {
-      const id = Number(n) || state.stageId;
-      if (id === 1) return [{ target: 0, tech: "yuseong" }, { target: 1, tech: "yuseong" }, { target: 2, tech: "yuseong" }];
-      if (id === 2) return [{ target: 0, tech: "yuseong" }, { target: 1, tech: "yuseong" }, { target: 2, tech: "yuseong" }];
-      if (id === 3) return [{ target: 0, tech: "gwanilsi" }, { target: 1, tech: "gwanilsi" }];
-      if (id === 4) return [{ target: 0, tech: "yuseong", aimComp: true }, { target: 1, tech: "yuseong", aimComp: true }, { target: 2, tech: "yuseong", aimComp: true }];
-      if (id === 5) return [{ target: 0, tech: "uhoepung1" }, { target: 1, tech: "uhoepung1" }];
-      if (id === 6) return [{ target: 0, tech: "jwahoewol1" }, { target: 1, tech: "yuseong" }, { target: 2, tech: "gwanilsi" }];
-      if (id === 7) return [{ target: 0, tech: "yuseong" }, { target: 1, tech: "yuseong" }, { target: 2, tech: "yuseong" }];
-      if (id === 8) return [{ target: 0, tech: "yuseong" }, { target: 1, tech: "yuseong" }];
-      if (id === 9) return [{ target: 0, tech: "yuseong" }, { target: 2, tech: "gwanilsi" }, { target: 1, tech: "jwahoewol1" }];
-      if (id === 10) return [{ target: 0, tech: "uhoepung1" }, { target: 1, tech: "gwanilsi" }, { target: 2, tech: "yuseong" }];
-      return [];
+      return planStage(typeof arguments[0]==="number"?arguments[0]:0);
     },
     cineLog() { return state.cine.log.slice(); },
     // 보조 제어 메서드
