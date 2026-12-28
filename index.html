@@ -58,26 +58,6 @@
   }
   .alarm-banner.show { display: block; }
 
-  /* 명경지수 원형 기력 고리 버튼 */
-  .slow-btn {
-    position: absolute; left: 14px; bottom: 16px; z-index: 6;
-    width: 68px; height: 68px; border-radius: 50%; border: none; padding: 0;
-    background: rgba(11, 18, 30, 0.80); color: #f4ead6;
-    display: flex; align-items: center; justify-content: center;
-    cursor: pointer; backdrop-filter: blur(4px); touch-action: none;
-    transition: transform 0.1s ease, background 0.15s ease;
-  }
-  .slow-btn.right { left: auto; right: 14px; }
-  .slow-btn.active { transform: scale(0.95); background: rgba(32, 52, 78, 0.92); }
-  .slow-btn.locked { opacity: 0.52; }
-  .slow-btn.hidden { opacity: 0; pointer-events: none; }
-  .slow-btn svg { position: absolute; inset: 0; width: 68px; height: 68px; transform: rotate(-90deg); pointer-events: none; }
-  .slow-btn circle { fill: none; stroke-width: 3.6; }
-  .slow-btn .ring-bg { stroke: rgba(255, 255, 255, 0.16); }
-  .slow-btn .ring-fg { stroke: #ffd882; stroke-linecap: round; transition: stroke 0.15s ease; }
-  .slow-btn.locked .ring-fg { stroke: #e06c6c; }
-  .slow-btn.active .ring-fg { stroke: #8ce4ff; }
-  .slow-title { font-size: 14px; font-weight: 700; position: relative; z-index: 1; }
 
   .tut-card { display: none; }
 
@@ -135,11 +115,10 @@
   .skip-hint.show { display: block; }
 
   .hint-line {
-    position: absolute; left: 96px; right: 16px; bottom: 20px; z-index: 5;
+    position: absolute; left: 16px; right: 16px; bottom: 18px; text-align: center; z-index: 5;
     font-size: 11px; color: rgba(236, 226, 206, 0.78); line-height: 1.4;
     pointer-events: none; transition: opacity 0.4s ease;
   }
-  .hint-line.right-mode { left: 16px; right: 96px; }
   .hint-line.fade, .hint-line.cine-hide { opacity: 0; }
 
   .panel-overlay {
@@ -154,8 +133,6 @@
     box-shadow: 0 20px 50px rgba(0,0,0,0.75);
   }
   .panel-title { font-size: 20px; font-weight: 700; margin: 0 0 8px; color: #f8ecd4; }
-  .stars { font-size: 28px; letter-spacing: 6px; margin-bottom: 10px; color: #ffd870; }
-  .stars .off { color: #3d485c; }
   .panel-sub { font-size: 13px; color: #cfc3ad; margin: 0 0 16px; line-height: 1.5; }
   .btn-row { display: flex; gap: 8px; }
   .action-btn {
@@ -181,7 +158,7 @@
     background: radial-gradient(circle at 50% 18%, rgba(62, 88, 136, 0.25), transparent 58%),
                 linear-gradient(180deg, #0b162a 0%, #10203a 42%, #081426 100%);
     border: 1px solid rgba(176, 200, 236, 0.16);
-    display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px;
   }
   .lake-lantern {
     position: relative; display: flex; align-items: center; gap: 9px; padding: 8px 10px;
@@ -211,8 +188,8 @@
   }
   .ll-meta { min-width: 0; flex: 1; }
   .ll-name { font-size: 11.5px; font-weight: 700; color: #f4ead6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ll-stars { font-size: 11px; color: #ffd670; letter-spacing: 1px; margin-top: 2px; }
-  .ll-stars.dim { color: #7a889d; }
+  .ll-state { font-size: 11px; color: #ffd670; letter-spacing: 1px; margin-top: 2px; }
+  .ll-state.dim { color: #7a889d; }
 
   .fallback {
     display: none; position: absolute; inset: 0; z-index: 30;
@@ -220,6 +197,9 @@
     background: #0a111d; color: #dfd4c0; font-size: 14px; line-height: 1.6;
   }
   .fallback.show { display: flex; }
+  .lake-lantern, .ll-meta { min-width: 0; }
+  .ll-name { white-space: normal !important; word-break: keep-all; line-height: 1.25; }
+  .hint-line { text-shadow: 0 1px 3px #000, 0 0 6px rgba(0,0,0,.8); }
 </style>
 </head>
 <body>
@@ -235,7 +215,6 @@
       </div>
       <div class="hud-right">
         <button class="pill" id="stageSelectBtn" type="button">관문</button>
-        <button class="pill" id="sideBtn" type="button">명경 좌</button>
         <button class="pill" id="muteBtn" type="button">소리</button>
       </div>
     </div>
@@ -244,17 +223,12 @@
     <div class="alarm-banner" id="alarmBanner">경종 발동까지 2.0초</div>
     <div class="tut-card hidden" id="tutCard"></div>
 
-    <button class="slow-btn" id="slowBtn" type="button">
-      <svg viewBox="0 0 68 68"><circle class="ring-bg" cx="34" cy="34" r="30"/><circle class="ring-fg" id="slowRing" cx="34" cy="34" r="30" stroke-dasharray="188.5" stroke-dashoffset="0"/></svg>
-      <span class="slow-title">명경</span>
-    </button>
-    <div class="hint-line" id="hintLine">시위를 잡고 원을 그려 감은 뒤, 아래로 당긴 뒤 겨눌 쪽으로 움직이세요</div>
+    <div class="hint-line" id="hintLine">아래로 당기고, 겨눌 쪽으로 움직여 놓으세요 · 당기기 전에 원을 그리면 감깁니다</div>
     <div class="skip-hint" id="skipHint">눌러서 건너뛰기</div>
 
     <div class="panel-overlay" id="endPanel">
       <div class="panel-card">
         <h2 class="panel-title" id="endTitle">관문 돌파</h2>
-        <div class="stars" id="endStars">★★★</div>
         <p class="panel-sub" id="endSub"></p>
         <div class="btn-row">
           <button class="action-btn secondary" id="retryBtn" type="button">다시 하기</button>
@@ -336,10 +310,6 @@
     aimXRange: 220,
     readyAimY: 445,
 
-    breathMaxSec: 3.0,          // 명경지수 3초 사용
-    breathChargeSec: 5.0,       // 바닥에서 가득까지 5초
-    breathMinRestartRatio: 0.30,// 0이면 30% 이상 차야 재사용
-    slowTimeScale: 0.25,        // 세상 전체 25% 속도
     baseFov: 46.0,
 
     flightBaseSec: 0.42,
@@ -383,8 +353,7 @@
     5: { tag: "다섯째 가르침 · 오른쪽 감기", text: "당기기 전 오른쪽으로 한 바퀴 감아\n돌기둥 오른쪽을 돌아 치거라.", demo: "windR" },
     6: { tag: "여섯째 가르침 · 왼쪽 감기", text: "당기기 전 왼쪽으로 한 바퀴 감아\n돌기둥 왼쪽으로 꺾어 맞히거라.", demo: "windL" },
     7: { tag: "일곱째 가르침 · 흑도의 등불", text: "등불 빛 줄기 밖 어둠에 선 순라병을\n먼저 끊어야 들키지 않는다.", demo: "lanternLight" },
-    8: { tag: "여덟째 가르침 · 움직이는 표적", text: "배 위 파수꾼과 흔들리는 매듭은\n가는 앞길을 기다려 쏘거라.", demo: "moving" },
-    9: { tag: "아홉째 가르침 · 명경지수", text: "급박한 박자에는 명경을 눌러\n세상을 늦추고 차분히 조준하거라.", demo: "slowmo" }
+    8: { tag: "여덟째 가르침 · 움직이는 표적", text: "배 위 파수꾼과 흔들리는 매듭은\n가는 앞길을 기다려 쏘거라.", demo: "moving" }
   };
 
   // ============================================================================
@@ -479,8 +448,8 @@
       obstacles: []
     },
     {
-      id: 9, env: "fortress", sky: "wind", label: "흑도 산채 · 명경지수", wind: 0,
-      master: "스승: 까다로운 박자는 명경지수로 고요히 늦추고 산채를 열어라.",
+      id: 9, env: "fortress", sky: "wind", label: "흑도 산채 · 경종", wind: 0,
+      master: "스승: 종을 쳐 시선을 돌리고, 순찰의 박자를 읽어 산채를 열어라.",
       targets: [
         { kind: "alarmBell",  x:  0.00, y: 4.45, z: -40.0, optional: true, lureSec: 5.5, needTech: "yuseong" },
         { kind: "wuxiaEnemy", x:  3.75, y: 2.65, z: -67.0, role: "guard", onTower: true, patrolAmp: 1.5, patrolSpd: 0.56, facing: 2.95, rotSpd: 0.09, fov: 0.72, range: 5.2, needTech: "jwahoewol1" },
@@ -523,13 +492,10 @@
   const uiCtx = uiCanvas.getContext("2d");
   const hudStatus = document.getElementById("hudStatus");
   const stageSelectBtn = document.getElementById("stageSelectBtn");
-  const sideBtn = document.getElementById("sideBtn");
   const muteBtn = document.getElementById("muteBtn");
   const stageNote = document.getElementById("stageNote");
   const alarmBanner = document.getElementById("alarmBanner");
   const tutCard = document.getElementById("tutCard");
-  const slowBtn = document.getElementById("slowBtn");
-  const slowRing = document.getElementById("slowRing");
   const hintLine = document.getElementById("hintLine");
   const skipHint = document.getElementById("skipHint");
   const lessonOpenBtn = document.getElementById("lessonOpenBtn");
@@ -542,7 +508,6 @@
   const lessonAckBtn = document.getElementById("lessonAckBtn");
   const endPanel = document.getElementById("endPanel");
   const endTitle = document.getElementById("endTitle");
-  const endStars = document.getElementById("endStars");
   const endSub = document.getElementById("endSub");
   const retryBtn = document.getElementById("retryBtn");
   const nextBtn = document.getElementById("nextBtn");
@@ -2061,11 +2026,6 @@
     lastBowRight: new THREE.Vector3(1, 0, 0),
     turns: 0, tech: "yuseong",
 
-    // 명경지수
-    slowActive: false, slowLocked: false, slowPtr: null, slowDownTime: 0, slowKey: false,
-    slowStamina: 1.0, // 0..1 (3s 사용 / 5s 충전 / 0이면 0.30 이상 필요)
-    slowGrayAlpha: 0,
-    breathSide: "left",
 
     // 환경/표적/장애물
     targets: [], obstacles: [], flags: [],
@@ -2081,7 +2041,7 @@
     // 성능/저장
     dpr: Math.min(window.devicePixelRatio || 1, 2),
     qualityLevel: 0, fps: 60, avgMs: 16.67, frameCount: 0,
-    unlockedStage: 1, bestStars: {}, seenCineOnce: false, seenTips: {}, seenLessons: {}
+    unlockedStage: 1, cleared: {}, seenCineOnce: false, seenTips: {}, seenLessons: {}
   };
 
   function loadProgress() {
@@ -2091,24 +2051,20 @@
       const d = JSON.parse(raw);
       if (d && typeof d === "object") {
         state.unlockedStage = Math.max(1, Math.min(10, Number(d.unlockedStage) || 1));
-        state.bestStars = (d.bestStars && typeof d.bestStars === "object") ? d.bestStars : {};
+        { const old = d.cleared || d.bestStars || {}; state.cleared = {}; for (const k in old) if (old[k]) state.cleared[k] = 1; }
         state.seenCineOnce = !!d.seenCineOnce;
         state.seenTips = (d.seenTips && typeof d.seenTips === "object") ? d.seenTips : {};
         state.seenLessons = (d.seenLessons && typeof d.seenLessons === "object") ? d.seenLessons : {}; if (!d.aimSameWay) delete state.seenLessons[1];
         if (typeof d.muted === "boolean") { audio.setMuted(d.muted); muteBtn.textContent = d.muted ? "음소거" : "소리"; }
-        if (d.breathSide === "right") {
-          state.breathSide = "right";
-          slowBtn.classList.add("right"); hintLine.classList.add("right-mode"); sideBtn.textContent = "명경 우";
-        }
       }
     } catch (_) {}
   }
   function saveProgress() {
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify({
-        unlockedStage: state.unlockedStage, bestStars: state.bestStars,
+        unlockedStage: state.unlockedStage, cleared: state.cleared,
         seenCineOnce: state.seenCineOnce, seenTips: state.seenTips, seenLessons: state.seenLessons, aimSameWay: 1,
-        muted: audio.muted, breathSide: state.breathSide
+        muted: audio.muted
       }));
     } catch (_) {}
   }
@@ -2856,8 +2812,6 @@
     state.simTime = 0;
     state.lightFactor = 1.0;
     state.alarmTimer = 0; state.alarmActive = false; state.failedReason = "";
-    state.slowActive = false; state.slowLocked = false; state.slowStamina = 1.0; state.slowGrayAlpha = 0;
-    glCanvas.style.filter = "grayscale(0)";
     alarmBanner.classList.remove("show");
 
     state.phase = "ready";
@@ -2889,23 +2843,8 @@
     updateHudDom();
   }
 
-  // ============================================================================
-  // 명경지수 시간 배율 (한 곳에서만 곱해 전 시스템 동기화)
-  // ============================================================================
-  function isSlowActive() {
-    return !state.slowLocked && (state.slowActive || state.slowKey) && state.slowStamina > 0 && state.phase !== "cinematic" && state.phase !== "roundOver";
-  }
-  function getTimeScale() {
-    return isSlowActive() ? CONFIG.slowTimeScale : 1.0;
-  }
-
   function updateHudDom() {
     hudStatus.textContent = `${state.stageId}관문 · 표적 ${state.doneCount}/${state.reqTotal}`;
-    const circ = 188.5;
-    slowRing.setAttribute("stroke-dashoffset", String((circ * (1 - state.slowStamina)).toFixed(1)));
-    slowBtn.classList.toggle("active", isSlowActive());
-    slowBtn.classList.toggle("locked", state.slowLocked);
-    slowBtn.classList.toggle("hidden", state.phase === "cinematic" || state.phase === "roundOver");
     hintLine.classList.toggle("cine-hide", state.phase === "cinematic" || state.phase === "roundOver");
     skipHint.classList.toggle("show", state.phase === "cinematic" && state.seenCineOnce);
     if (state.alarmActive && state.alarmTimer > 0) {
@@ -3289,8 +3228,6 @@
   // ============================================================================
   function startBreakthroughCine(targetObj, pathPts, techId, startNock, startTip, camOverride) {
     state.phase = "cinematic";
-    state.slowActive = false; state.slowKey = false;
-    glCanvas.style.filter = "grayscale(0)";
     moonTrailLine.visible = false;
     const c = state.cine;
     c.active = true; c.t = 0; c.p = 0;
@@ -3645,19 +3582,16 @@
     if (state.failedReason) {
       state.phase = "roundOver";
       endTitle.textContent = "발각되었습니다";
-      endStars.innerHTML = `<span class="off">☆☆☆</span>`;
       endSub.textContent = state.failedReason;
       nextBtn.textContent = "다시 하기";
       endPanel.classList.add("show");
     } else if (state.doneCount >= state.reqTotal) {
       state.phase = "roundOver";
       const shots = state.shotsFired;
-      const stars = shots <= state.reqTotal ? 3 : (shots <= state.reqTotal + 1 ? 2 : 1);
-      state.bestStars[state.stageId] = Math.max(stars, state.bestStars[state.stageId] || 0);
+      state.cleared[state.stageId] = 1;
       if (state.stageId >= state.unlockedStage && state.stageId < 10) state.unlockedStage = state.stageId + 1;
       saveProgress();
       endTitle.textContent = state.stageId === 10 ? "신궁 백련 · 핵심 시험 완수" : `${state.stageId}관문 돌파`;
-      endStars.innerHTML = `${"★".repeat(stars)}<span class="off">${"☆".repeat(3 - stars)}</span>`;
       endSub.textContent = `${getStageCfg(state.stageId).label} · 쏜 화살 ${shots}발 (표적 ${state.reqTotal}개)`;
       nextBtn.textContent = state.stageId < 10 ? "다음" : "처음부터";
       endPanel.classList.add("show");
@@ -3671,21 +3605,9 @@
   }
 
   // ============================================================================
-  // 시뮬레이션 스텝 (명경지수 시간 배율 + 시네마틱 5막)
+  // 시뮬레이션 스텝 (시네마틱 5막)
   // ============================================================================
   function stepSim(realDt) {
-    // 1. 명경지수 기력(실시간) & 0.2초 흑백 전환
-    const slowNow = isSlowActive();
-    if (slowNow) {
-      state.slowStamina = Math.max(0, state.slowStamina - realDt / CONFIG.breathMaxSec);
-      if (state.slowStamina <= 0.001) { state.slowStamina = 0; state.slowActive = false; state.slowLocked = true; }
-    } else {
-      state.slowStamina = Math.min(1, state.slowStamina + realDt / CONFIG.breathChargeSec);
-      if (state.slowLocked && state.slowStamina >= CONFIG.breathMinRestartRatio) state.slowLocked = false;
-    }
-    state.slowGrayAlpha += ((slowNow ? 1 : 0) - state.slowGrayAlpha) * Math.min(1, realDt / 0.20);
-    glCanvas.style.filter = state.slowGrayAlpha > 0.01 ? `grayscale(${state.slowGrayAlpha.toFixed(2)})` : "grayscale(0)";
-
     if (state.hitStopTimer > 0) {
       state.hitStopTimer = Math.max(0, state.hitStopTimer - realDt);
       if (state.hitStopTimer === 0 && state.phase === "impact") checkRoundEnd();
@@ -3693,8 +3615,7 @@
     }
 
     const st = getStageCfg(state.stageId);
-    const tScale = getTimeScale();
-    const worldDt = realDt * tScale;
+    const worldDt = realDt;
     state.simTime += worldDt;
     waterfallUniforms.uTime.value = state.simTime;
     waterUniforms.uTime.value = state.simTime;
@@ -3732,7 +3653,7 @@
       }
     }
 
-    // 비 / 눈 갱신 (명경지수 시간 배율 함께 적용!)
+    // 비 / 눈 갱신
     if (rainLines.visible) {
       const a = rainGeo.attributes.position;
       for (let i = 0; i < rainCount; i++) {
@@ -4651,18 +4572,10 @@
         const u = (t - 0.45) / 0.55;
         drawArrowFlight([[160, 138], [160 + u * 68, 138 - u * 34]], 0.5);
       }
-    } else {
-      ctx.fillStyle = "rgba(180,210,240,0.18)"; ctx.fillRect(0, 0, W, H);
-      ctx.strokeStyle = "#8ce0ff"; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.arc(70, 92, 24, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * (1 - t * 0.6)); ctx.stroke();
-      ctx.fillStyle = "#dceaff"; ctx.font = "bold 13px serif"; ctx.fillText("명경 · 느림", 38, 136);
-      const sx = 185 + Math.sin(t * 1.4) * 28;
-      ctx.fillStyle = "#7ae6d4"; ctx.beginPath(); ctx.arc(sx, 78, 13, 0, Math.PI * 2); ctx.fill();
-      drawGameBow(185, 142, 0, 0.7, 0);
     }
   }
   function openLesson(stageId) {
-    const ls = LESSONS[stageId] || LESSONS[9];
+    const ls = LESSONS[Math.min(8, stageId)];
     if (!ls) return;
     activeLessonDemo = ls.demo;
     lessonTag.textContent = ls.tag;
@@ -4673,7 +4586,7 @@
   }
   lessonOpenBtn.addEventListener("click", () => {
     audio.ensure();
-    openLesson(LESSONS[state.stageId] ? state.stageId : 9);
+    openLesson(state.stageId);
   });
   lessonAckBtn.addEventListener("click", () => {
     audio.ensure();
@@ -4683,47 +4596,12 @@
   });
 
   // ============================================================================
-  // 포인터 & 명경지수 입력
+  // 포인터 입력
   // ============================================================================
   function toLogicalPt(e) {
     const r = uiCanvas.getBoundingClientRect();
     return { x: (e.clientX - r.left) * (VW / Math.max(1, r.width)), y: (e.clientY - r.top) * (VH / Math.max(1, r.height)) };
   }
-
-  function toggleSlow() {
-    if (state.slowActive) { state.slowActive = false; }
-    else if (!state.slowLocked && state.slowStamina > 0.05) { state.slowActive = true; }
-    updateHudDom();
-  }
-
-  slowBtn.addEventListener("pointerdown", (e) => {
-    e.stopPropagation(); e.preventDefault(); audio.ensure();
-    state.slowPtr = e.pointerId;
-    state.slowDownTime = performance.now();
-    state.slowWasActiveOnDown = state.slowActive;
-    if (!state.slowLocked && state.slowStamina > 0.05) state.slowActive = true;
-    if (slowBtn.setPointerCapture) try { slowBtn.setPointerCapture(e.pointerId); } catch (_) {}
-    updateHudDom();
-  });
-  const endSlow = (e) => {
-    if (state.slowPtr === null || e.pointerId !== state.slowPtr) return;
-    state.slowPtr = null;
-    const heldMs = performance.now() - state.slowDownTime;
-    if (heldMs < 240) {
-      // 짧게 탭하면 켜고 끔
-      if (state.slowWasActiveOnDown) state.slowActive = false;
-      else if (!state.slowLocked && state.slowStamina > 0.05) state.slowActive = true;
-    } else {
-      // 길게 누르면 누르는 동안만
-      state.slowActive = false;
-    }
-    updateHudDom();
-  };
-  slowBtn.addEventListener("pointerup", endSlow);
-  slowBtn.addEventListener("pointercancel", endSlow);
-
-  window.addEventListener("keydown", (e) => { if (e.code === "Space" && !e.repeat) { e.preventDefault(); audio.ensure(); state.slowKeyDownAt = performance.now(); if (!state.slowLocked && state.slowStamina > 0.05) { state.slowKeyWasOn = state.slowActive; state.slowActive = true; } updateHudDom(); } });
-  window.addEventListener("keyup", (e) => { if (e.code === "Space") { const ms = performance.now() - (state.slowKeyDownAt || 0); if (ms < 240 && state.slowKeyWasOn) state.slowActive = false; else if (ms >= 240) state.slowActive = false; updateHudDom(); } });
 
   uiCanvas.addEventListener("pointerdown", (e) => {
     audio.ensure();
@@ -4783,7 +4661,7 @@
         state.rawDragSide = 0; state.settled = false; state.overPull = 0; state.moveT = now;
         state.lastCreakPull = 0;
         updateAimFromRaw();
-        audio.playCreak(state.pull); buzz(6);
+        audio.playCreak(state.pull);
       }
       return;
     }
@@ -4801,7 +4679,7 @@
     state.rawDragSide = Math.max(-CONFIG.maxDragSidePx, Math.min(CONFIG.maxDragSidePx, state.rawDragSide + dx));
     updateAimFromRaw();
     if (state.pull - state.lastCreakPull >= CONFIG.creakStepPull) {
-      state.lastCreakPull = state.pull; audio.playCreak(state.pull); buzz(6);
+      state.lastCreakPull = state.pull; audio.playCreak(state.pull);
     } else if (state.pull < state.lastCreakPull - CONFIG.creakStepPull) {
       state.lastCreakPull = state.pull;
     }
@@ -4819,25 +4697,17 @@
   });
 
   muteBtn.addEventListener("click", () => { audio.setMuted(!audio.muted); muteBtn.textContent = audio.muted ? "음소거" : "소리"; saveProgress(); });
-  sideBtn.addEventListener("click", () => {
-    state.breathSide = state.breathSide === "left" ? "right" : "left";
-    slowBtn.classList.toggle("right", state.breathSide === "right");
-    hintLine.classList.toggle("right-mode", state.breathSide === "right");
-    sideBtn.textContent = state.breathSide === "left" ? "명경 좌" : "명경 우";
-    saveProgress();
-  });
 
   function renderStageSelect() {
     lakeMap.innerHTML = "";
     for (const st of STAGES) {
-      const stars = state.bestStars[st.id] || 0;
-      const isLit = stars > 0;
+      const isLit = !!state.cleared[st.id];
       const isUnlocked = st.id <= state.unlockedStage || isLit;
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "lake-lantern" + (isLit ? " lit" : "") + (st.id === state.stageId ? " current" : "") + (!isUnlocked ? " locked" : "");
-      const starHtml = stars > 0 ? "★".repeat(stars) + "☆".repeat(3 - stars) : (isUnlocked ? "도전 가능" : "잠김");
-      btn.innerHTML = `<div class="mini-orb">${st.id}</div><div class="ll-meta"><div class="ll-name">${st.label}</div><div class="ll-stars ${stars === 0 ? "dim" : ""}">${starHtml}</div></div>`;
+      const stateText = isLit ? "완료" : (isUnlocked ? "도전 가능" : "잠김");
+      btn.innerHTML = `<div class="mini-orb">${st.id}</div><div class="ll-meta"><div class="ll-name">${st.label}</div><div class="ll-state ${isLit ? "" : "dim"}">${stateText}</div></div>`;
       btn.addEventListener("click", () => { if (!isUnlocked) return; audio.ensure(); selectPanel.classList.remove("show"); buildStage(st.id); });
       lakeMap.appendChild(btn);
     }
@@ -5197,7 +5067,7 @@
   const fallen = [];
   const _stepSim0 = stepSim;
   stepSim = function (dt) {
-    _stepSim0(dt); const wd = dt * (state.phase === "cinematic" ? 1 : getTimeScale()); for (let i = fallen.length - 1; i >= 0; i--) { const co = fallen[i], a = co.art; co.age += wd;
+    _stepSim0(dt); const wd = dt; for (let i = fallen.length - 1; i >= 0; i--) { const co = fallen[i], a = co.art; co.age += wd;
     const t = co.age, k = sstep(0, 0.34, t), f = sstep(0.4, 0.95, t);
     co.fig.position.y = 0; a.body.morphTargetInfluences[0] = k; a.tip.rotation.set(-0.12 * Math.sin(Math.min(1, t / 0.18) * 3.14), 0, a.side * f * f * 1.38); a.tip.position.set(-a.side * f * 0.1 * a.s, f * 0.17 * a.s, 0);
     if (a.arrow) { a.arrow.position.y = a.arrowY - k * 0.5; a.arrow.visible = a.m.opacity > 0.4; }
@@ -5463,9 +5333,9 @@
     tipCapL.position.copy(leftTip); tipCapR.position.copy(rightTip); tipGlowL.position.copy(leftTip); tipGlowR.position.copy(rightTip);
     updateBowString(leftTip, _nock, rightTip, state.windDegTotal / 360);
     nockedArrowMesh.position.set(0, 0.082, z); const tw = nockedArrowMesh.visible; drawHand.visible = tw && dr; drawHand.position.set(0.004, 0.066, z + 0.082); holdHand.position.set(0, 0.052, 0.036);
-    const sh = dr && p > 0.9 ? 0.0011 : 0; { // 활을 세우되 화살의 연장선은 화면에서 반드시 겨눈 곳을 지난다
+    { // 활을 세우되 화살의 연장선은 화면에서 반드시 겨눈 곳을 지난다
       bowGroup.updateMatrixWorld(true); const P0 = bowGroup.localToWorld(V3(0, 0.082, 0)), f = V3(0, 0, -1).applyQuaternion(bowGroup.quaternion), n = P0.clone().sub(camera.position).normalize(), ax = n.cross(f).normalize(), q = new THREE.Quaternion().setFromAxisAngle(ax, 0.30);
-      bowGroup.position.sub(P0).applyQuaternion(q).add(P0); bowGroup.quaternion.premultiply(q); } bowGroup.position.x += Math.sin(state.simTime * 41) * sh; bowGroup.updateMatrixWorld(true);
+      bowGroup.position.sub(P0).applyQuaternion(q).add(P0); bowGroup.quaternion.premultiply(q); } bowGroup.updateMatrixWorld(true);
   };
   [tipCapL, tipCapR].forEach(c => c.scale.setScalar(0.62));
   // 시네마틱 끝: 쓰러진 흑도가 화면 가운데에 남도록 시선을 천천히 돌린다
@@ -5545,8 +5415,8 @@
   const arrowQ = o => { const q = new THREE.Quaternion(); o.getWorldQuaternion(q); return q; };
   const _release0 = releaseShot;
   releaseShot = function () {
-    const e0 = Math.pow(Math.max(0, Math.min(1, state.pull)), 0.85), deg = state.windDegTotal, sh = state.shotsFired; _release0(); if (state.shotsFired === sh) return;
-    rel = { t: 0, e0, deg, pos: bowGroup.position.clone(), quat: bowGroup.quaternion.clone(), tip: null, q: null, trail: [] };
+    const e0 = Math.pow(Math.max(0, Math.min(1, state.pull)), 0.85), deg = state.windDegTotal, sh = state.shotsFired, aim = screenRayDir(state.aimX, state.aimY); _release0(); if (state.shotsFired === sh) return;
+    rel = { t: 0, e0, deg, pos: bowGroup.position.clone(), quat: bowGroup.quaternion.clone(), tip: null, q: null, trail: [], aim };
     nockedArrowMesh.visible = true; if (state.flight) state.flight.acc = -SNAP; flyingArrowMesh.visible = false; poseReleased();
     { const pp = state.cine.pathPts; rel.v0 = state.flight ? state.flight.vel.clone().normalize() : pp[1].clone().sub(pp[0]).normalize(); }
     if (state.phase === "cinematic") { state.cine.defer = state.cineDefer || []; state.cineDefer = []; state.cine.pt = null; }
@@ -5560,7 +5430,7 @@
     const o = sstep(SNAP * 0.3, 0.42, t); drawHand.visible = t < 0.42; drawHand.position.set(0.004 + o * 0.12, 0.066 - o * 0.05, 0.56 * rel.e0 + 0.082 + o * 0.34); holdHand.position.set(0, 0.052, 0.036);
     if (!fly && !rel.tip) { nockedArrowMesh.position.set(0, 0.082, leftTip.z); rel.tip = nockTip(); rel.q = arrowQ(nockedArrowMesh); }
   }
-  const offAt = s => { if (!rel || !rel.tip) return V3(0, 0, 0); const o = rel.tip.clone().sub(BOW_LAUNCH_POS).multiplyScalar(1 - sstep(0, 18, s)); if (rel.v0 && s > 0 && s < 14) { if (!rel.w) { rel.w = ZF.clone().applyQuaternion(rel.q).sub(rel.v0); rel.w.y = Math.min(0, rel.w.y); } o.addScaledVector(rel.w, s * Math.pow(1 - s / 14, 2)); } return o; }; // 활이 향한 쪽으로 떠난 뒤 제 궤적에 오른다
+  const offAt = s => { if (!rel || !rel.tip) return V3(0, 0, 0); const o = rel.tip.clone().sub(BOW_LAUNCH_POS).multiplyScalar(1 - sstep(0, 18, s)); if (rel.v0 && s > 0 && s < 14) { if (!rel.w) rel.w = (rel.aim || rel.v0).clone().sub(rel.v0); o.addScaledVector(rel.w, s * Math.pow(1 - s / 14, 2)); } return o; }; // 겨눈 쪽으로 곧게 떠난다. 감은 화살만 그 뒤에 휜다
   function placeFly(tip, dir, s, big, spin) { // 촉 끝을 기준으로 놓는다. 활에 걸린 크기·각도에서 이어진다
     const d0 = rel && rel.q ? ZF.clone().applyQuaternion(rel.q) : dir.clone(), d = d0.clone().lerp(dir, sstep(0, 1.6, s)).normalize(), q = new THREE.Quaternion().setFromUnitVectors(d0, d); if (rel && rel.q) q.multiply(rel.q); else q.setFromUnitVectors(ZF, d); const sc = mixN(CONFIG.bowScale * NOCK_L / FLY_L, big * 1.25, sstep(0, 7, s));
     flyingArrowMesh.quaternion.copy(q); flyingArrowMesh.rotateZ(spin); { const fat = state.phase === "flying" ? 1 + 1.7 * sstep(1, 9, s) + 1.4 * sstep(10, 34, s) : 1; flyingArrowMesh.scale.set(sc * fat, sc * fat, sc); } flyingArrowMesh.position.copy(tip).addScaledVector(d, -FLY_L * sc); lastTip.copy(tip); lastDir.copy(d); lastSc = sc;
@@ -5582,7 +5452,7 @@
   };
   const _step1 = stepSim;
   stepSim = function (dt) {
-    const wd = dt * (state.phase === "cinematic" ? 1 : getTimeScale()); if (rel) { rel.t += wd; if (rel.t > 2 && state.phase !== "cinematic" && state.phase !== "flying") rel = null; }
+    const wd = dt; if (rel) { rel.t += wd; if (rel.t > 2 && state.phase !== "cinematic" && state.phase !== "flying") rel = null; }
     const c = state.cine; if (state.phase === "cinematic" && c.active && c.defer && c.defer.length) { const u = cineU(c.t + dt), ln = cineLen(c); c.defer = c.defer.filter(d => { if (u < d.u && c.t < 1.25) return true; lastTip.copy(cineTip(c, d.u)); if (d.h.obs) { breakShield(d.h.obs); audio.playMaterialImpact("wood", true); } else completeTargetHit(d.h.target); return false; }); }
     _step1(dt);
     const f = state.flight; if (state.phase === "flying" && f) {
@@ -5606,7 +5476,7 @@
     pull: { bow: [186, 134], tgt: () => [238, 62] }, drop: { side: 1, bow: [104, 98], g: 0.00234, tgt: () => [276, 84], shots: 2 },
     pierce: { side: 1, bow: [104, 104], g: 0.0005, turns: 2, tgt: () => [284, 104], shield: 214 }, wind: { bow: [186, 136], c: [250, 82], tgt: () => [176, 50] },
     windR: { bow: [190, 138], c: [272, 86], turns: 1, tgt: () => [190, 40] }, windL: { bow: [190, 138], c: [108, 86], turns: -1, tgt: () => [190, 40] },
-    lanternLight: { bow: [186, 138], tgt: () => [128, 74] }, moving: { bow: [186, 140], tgt: t => [112 + t * 38, 74] }, slowmo: { bow: [186, 138], press: 1, tgt: t => { const a = 0.62 * Math.sin((t < 0.9 ? t * 6 : 5.4 + (t - 0.9) * 1.3)); return [196 + Math.sin(a) * 62, 6 + Math.cos(a) * 62]; } }
+    lanternLight: { bow: [186, 138], tgt: () => [128, 74] }, moving: { bow: [186, 140], tgt: t => [112 + t * 38, 74] }
   };
   const nrm = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l]; }, REACH = 28, DRAW = 14, ALEN = 40;
   function lessonPath(L, shot, E) {
@@ -5620,24 +5490,23 @@
     return { d, at, len: acc[acc.length - 1] };
   }
   function lessonAt(kind, sec) {
-    const L = LS[kind] || LS.pull, seg = [["press", L.press ? 0.9 : 0], ["wind", L.turns ? 0.35 + 0.75 * Math.abs(L.turns) : 0], ["pull", 0.75], ["aim", 0.7], ["fly", L.side ? 0.85 : 0.7], ["end", 1.7]], one = seg.reduce((a, s) => a + s[1], 0), T = one * (L.shots || 1), tt = ((sec % T) + T) % T, shot = Math.min((L.shots || 1) - 1, Math.floor(tt / one)); let t = tt - shot * one, ph = "end", k = 1, a = 0;
-    const tq = t, tHit = one - 1.7; for (const s of seg) { if (t < s[1]) { ph = s[0]; k = t / s[1]; break; } t -= s[1]; a++; } const E = L.tgt(tHit), path = lessonPath(L, shot, E), ord = ["press", "wind", "pull", "aim", "fly", "end"].indexOf(ph), final = shot === (L.shots || 1) - 1;
-    const pull = ord < 2 ? 0 : ph === "pull" ? sstep(0, 1, k) : ord === 3 ? 1 : 0, rest = L.side ? [1, 0] : [0, -1], w = ord < 3 ? 0 : ph === "aim" ? sstep(0, 0.8, k) : 1, dir = nrm(mixN(rest[0], path.d[0], w), mixN(rest[1], path.d[1], w)), s = ph === "fly" ? -DRAW + (path.len + DRAW) * (L.side ? k : 1 - Math.pow(1 - k, 1.5)) : ph === "end" ? path.len : -DRAW * pull;
-    const now = L.tgt(tq), A = ord < 4 ? { p: [L.bow[0] + dir[0] * (REACH + s), L.bow[1] + dir[1] * (REACH + s)], d: dir } : path.at(s), sc = L.side ? 1 : mixN(1, 0.5, sstep(0, path.len, s)); if (ph === "end" && final) A.p = [A.p[0] + now[0] - E[0], A.p[1] + now[1] - E[1]];
+    const L = LS[kind] || LS.pull, seg = [["wind", L.turns ? 0.35 + 0.75 * Math.abs(L.turns) : 0], ["pull", 0.75], ["aim", 0.7], ["fly", L.side ? 0.85 : 0.7], ["end", 1.7]], one = seg.reduce((a, s) => a + s[1], 0), T = one * (L.shots || 1), tt = ((sec % T) + T) % T, shot = Math.min((L.shots || 1) - 1, Math.floor(tt / one)); let t = tt - shot * one, ph = "end", k = 1, a = 0;
+    const tq = t, tHit = one - 1.7; for (const s of seg) { if (t < s[1]) { ph = s[0]; k = t / s[1]; break; } t -= s[1]; a++; } const E = L.tgt(tHit), path = lessonPath(L, shot, E), ord = ["wind", "pull", "aim", "fly", "end"].indexOf(ph), final = shot === (L.shots || 1) - 1;
+    const pull = ord < 1 ? 0 : ph === "pull" ? sstep(0, 1, k) : ord === 2 ? 1 : 0, rest = L.side ? [1, 0] : [0, -1], w = ord < 2 ? 0 : ph === "aim" ? sstep(0, 0.8, k) : 1, dir = nrm(mixN(rest[0], path.d[0], w), mixN(rest[1], path.d[1], w)), s = ph === "fly" ? -DRAW + (path.len + DRAW) * (L.side ? k : 1 - Math.pow(1 - k, 1.5)) : ph === "end" ? path.len : -DRAW * pull;
+    const now = L.tgt(tq), A = ord < 3 ? { p: [L.bow[0] + dir[0] * (REACH + s), L.bow[1] + dir[1] * (REACH + s)], d: dir } : path.at(s), sc = L.side ? 1 : mixN(1, 0.5, sstep(0, path.len, s)); if (ph === "end" && final) A.p = [A.p[0] + now[0] - E[0], A.p[1] + now[1] - E[1]];
     return { L, ph, k, shot, final, pull, dir, s, tip: A.p, ad: A.d, sc, tgt: now, E, hit: ph === "end" && final ? k * 1.7 : -1, miss: ph === "end" && !final, tq, w, path };
   }
   let _lk = "", _lt0 = 0, _ll = 0;
   drawLessonDemo = function (kind, sec) {
     if (kind !== _lk || Math.abs(sec - _ll) > 0.5) { _lk = kind; _lt0 = sec; } _ll = sec; const o = lessonAt(kind, sec - _lt0), { L, ph, k, tgt, hit } = o, c = lessonDemoCtx; c.setTransform(2, 0, 0, 2, 0, 0); c.lineCap = c.lineJoin = "round";
     const line = (p, col, w) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); p.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.stroke(); }, disc = (x, y, r, col) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }, glow = (x, y, r, col, a) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(1, `rgba(${col},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }, poly = (p, col) => { c.fillStyle = col; c.beginPath(); p.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.fill(); }, at = (x, y, r, f) => { c.save(); c.translate(x, y); c.rotate(r); f(); c.restore(); };
-    const slow = kind === "slowmo" && o.tq > 0.55, bg = c.createLinearGradient(0, 0, 0, 176); bg.addColorStop(0, slow ? "#123048" : "#0c1a30"); bg.addColorStop(0.62, slow ? "#2f5c78" : "#274060"); bg.addColorStop(0.63, "#16263a"); bg.addColorStop(1, "#0d1724"); c.fillStyle = bg; c.fillRect(0, 0, 320, 176); glow(292, 26, 34, "200,220,255", 0.4); disc(292, 26, 8, "#e6eefc");
+    const bg = c.createLinearGradient(0, 0, 0, 176); bg.addColorStop(0, "#0c1a30"); bg.addColorStop(0.62, "#274060"); bg.addColorStop(0.63, "#16263a"); bg.addColorStop(1, "#0d1724"); c.fillStyle = bg; c.fillRect(0, 0, 320, 176); glow(292, 26, 34, "200,220,255", 0.4); disc(292, 26, 8, "#e6eefc");
     poly([[64, 110], [104, 84], [140, 102], [186, 78], [232, 100], [280, 82], [320, 98], [320, 112], [64, 112]], "#1b2f49"); if (L.side) { c.fillStyle = "#1c2a35"; c.fillRect(64, 150, 256, 26); line([[64, 150], [320, 150]], "#4a6076", 1); }
     // 표적: 맞은 뒤에만 달라진다
     const [x, y] = tgt, h = Math.max(0, hit), sw = hit >= 0 ? Math.sin(h * 9) * Math.exp(-h * 2) * 0.35 : 0;
     const guard = (gx, gy, lit, fall) => at(gx, gy + 24, fall * 1.45, () => { poly([[-9, 0], [-7, -26], [7, -26], [9, 0]], lit ? "#5a4636" : "#1a2433"); disc(0, -32, 6, lit ? "#a98768" : "#263448"); poly([[-10, -34], [0, -42], [10, -34]], lit ? "#3b2d22" : "#141c29"); line([[11, 0], [11, -42]], lit ? "#8c7050" : "#4b6484", 1.4); if (!lit) line([[-7, -26], [-9, 0]], "#6f94bd", 1); });
     const lantern = (lit) => { line([[0, -40], [0, -13]], "#8b7a5c", 1.2); if (lit) glow(0, 0, 40, "255,178,84", 0.7); c.fillStyle = lit ? "#ffb95c" : "#69707c"; c.beginPath(); c.ellipse(0, 0, 10, 13, 0, 0, 7); c.fill(); c.fillStyle = "#3a2314"; c.fillRect(-7, -14, 14, 3); c.fillRect(-7, 11, 14, 3); };
     if (kind === "pull") { line([[x - 40, y - 40], [x + 40, y - 40]], "#5a4632", 4); at(x, y - 40, sw, () => { c.translate(0, 40); lantern(hit >= 0); }); }
-    else if (kind === "slowmo") { if (slow) for (let i = 1; i < 4; i++) { const p = L.tgt(o.tq - i * 0.16); disc(p[0], p[1], 9, `rgba(160,220,255,${0.16 / i})`); } line([[196, 6], [x, y - 12]], "#8b7a5c", 1.2); at(x, y, 0, () => { if (hit >= 0) glow(0, 0, 40, "255,178,84", 0.7); c.fillStyle = hit >= 0 ? "#ffb95c" : "#69707c"; c.beginPath(); c.ellipse(0, 0, 10, 13, 0, 0, 7); c.fill(); }); }
     else if (kind === "drop") { line([[x, 40], [x - 26, 40]], "#5a4632", 4); line([[x - 26, 150], [x - 26, 36]], "#5a4632", 5); line([[x, 40], [x, y - 12 - h * 0]], "#a8946e", 1.2); const half = s => at(x + s * h * 16, Math.min(144, y + h * h * 130), s * Math.min(1.4, h * 3), () => { c.fillStyle = "#d8a45c"; c.beginPath(); c.arc(0, 3, 9, s > 0 ? -1.57 : 1.57, s > 0 ? 1.57 : 4.71); c.fill(); c.beginPath(); c.arc(0, -7, 5, s > 0 ? -1.57 : 1.57, s > 0 ? 1.57 : 4.71); c.fill(); }); half(1); half(-1); c.fillStyle = "#c8d8ee"; c.font = "700 10px sans-serif"; c.fillText("오십 보", 206, 166); line([[104, 158], [200, 158]], "#5f7690", 1); line([[246, 158], [276, 158]], "#5f7690", 1);
       if (o.ph === "aim" || o.ph === "fly") { c.setLineDash([3, 5]); line([L.bow, [L.bow[0] + o.dir[0] * 186, L.bow[1] + o.dir[1] * 186]], "rgba(255,226,160,0.55)", 1); c.setLineDash([]); } }
     else if (kind === "pierce") { at(x, 150, hit >= 0 ? 1.45 * Math.min(1, Math.pow(h / 0.8, 2)) : 0, () => { c.fillStyle = "#9a6c40"; c.fillRect(-7, -62, 14, 62); disc(0, -66, 8, "#a87848"); line([[-14, -44], [14, -44]], "#7c5430", 5); }); const bk = o.tip[0] >= L.shield && (ph === "fly" || ph === "end") ? (ph === "fly" ? (o.s - (L.shield - L.bow[0] - REACH)) / o.path.len * 0.85 : 0.3 + h) : 0; for (let i = 0; i < 4; i++) { const f = Math.max(0, bk), py = 72 + i * 17 + 8; at(L.shield + f * (30 + i * 9), Math.min(146, py + (i - 1.5) * f * 16 + f * f * 90), f * (i - 1.4) * 2.6, () => { c.fillStyle = "#84562e"; c.fillRect(-4, -8, 8, 16); }); } if (!bk) line([[L.shield, 140], [L.shield, 150]], "#5a4632", 3); }
@@ -5655,12 +5524,11 @@
     if (o.miss) glow(o.tip[0], 150, 14 + k * 12, "190,180,150", 0.6 * (1 - k)); if (hit >= 0 && hit < 0.25) glow(tgt[0], tgt[1], 26, "255,240,200", 0.9 * (1 - hit * 4));
     // 손가락 화면
     c.fillStyle = "#0a111c"; c.strokeStyle = "#6f86a4"; c.lineWidth = 1.4; c.beginPath(); c.rect(2, 62, 60, 106); c.fill(); c.stroke(); const fx = 32, fy = 104, on = ph !== "fly" && ph !== "end"; let px = fx, py = fy;
-    if (ph === "press") { c.strokeStyle = "#8ce0ff"; c.fillStyle = slow ? "#8ce0ff" : "rgba(140,224,255,0.15)"; c.beginPath(); c.arc(33, 144, 13, 0, 7); c.fill(); c.stroke(); c.fillStyle = slow ? "#0a111c" : "#d6f2ff"; c.font = "700 9px sans-serif"; c.textAlign = "center"; c.fillText("명경", 33, 147); c.textAlign = "left"; px = 40; py = 152 - Math.abs(0.6 - k) * 14; }
-    else if (ph === "wind") { const sg = Math.sign(L.turns), an = sg * Math.PI * 2 * Math.abs(L.turns) * k; px = fx - Math.sin(an) * 14; py = fy - 14 + Math.cos(an) * 14; c.strokeStyle = Math.abs(L.turns) > 1 ? "#ffd66e" : "#8ce8ff"; c.lineWidth = 2; c.beginPath(); c.arc(fx, fy - 14, 14, Math.PI / 2, Math.PI / 2 + Math.max(-6.283, Math.min(6.283, an)), sg < 0); c.stroke(); if (Math.abs(L.turns) > 1) { c.fillStyle = "#ffd66e"; c.font = "700 13px sans-serif"; c.fillText(Math.min(2, Math.floor(k * 2) + 1), 29, 95); } }
+    if (ph === "wind") { const sg = Math.sign(L.turns), an = sg * Math.PI * 2 * Math.abs(L.turns) * k; px = fx - Math.sin(an) * 14; py = fy - 14 + Math.cos(an) * 14; c.strokeStyle = Math.abs(L.turns) > 1 ? "#ffd66e" : "#8ce8ff"; c.lineWidth = 2; c.beginPath(); c.arc(fx, fy - 14, 14, Math.PI / 2, Math.PI / 2 + Math.max(-6.283, Math.min(6.283, an)), sg < 0); c.stroke(); if (Math.abs(L.turns) > 1) { c.fillStyle = "#ffd66e"; c.font = "700 13px sans-serif"; c.fillText(Math.min(2, Math.floor(k * 2) + 1), 29, 95); } }
     else { const q = on ? (ph === "pull" ? o.pull : 1) : 1, w = ph === "pull" ? 0 : 1, by = fy + 34 * q; px = fx + (L.side ? 0 : Math.max(-12, Math.min(12, o.dir[0] * 22))) * w; py = by + (L.side ? o.dir[1] * 40 : 0) * w; line([[fx, fy], [fx, by], [px, py]], "rgba(255,220,168,0.55)", 1.6); if (w && Math.hypot(px - fx, py - by) > 5) { const n = nrm(px - fx, py - by); poly([[px + n[0] * 17, py + n[1] * 17], [px + n[0] * 11 - n[1] * 4, py + n[1] * 11 + n[0] * 4], [px + n[0] * 11 + n[1] * 4, py + n[1] * 11 - n[0] * 4]], "#ffdca8"); } }
     if (on) { disc(px, py, 6, "#ffdca8"); c.strokeStyle = "rgba(255,220,168,0.5)"; c.lineWidth = 1.2; c.beginPath(); c.arc(px, py, 9.5, 0, 7); c.stroke(); } else if (ph === "fly" && k < 0.4) { c.strokeStyle = `rgba(255,220,168,${1 - k * 2.5})`; c.beginPath(); c.arc(px, py, 7 + k * 26, 0, 7); c.stroke(); }
     // 지금 하는 동작
-    const steps = [L.press && ["press", "명경"], L.turns && ["wind", L.turns > 1 ? "두 바퀴 감기" : L.turns > 0 ? "오른쪽 감기" : "왼쪽 감기"], ["pull", "당기기"], ["aim", kind === "drop" ? (o.shot ? "위를 겨누기" : "똑바로 겨누기") : kind === "wind" ? "바람 쪽 겨누기" : kind === "moving" ? "앞길 겨누기" : "겨누기"], ["fly", "놓기"]].filter(Boolean); c.font = "700 10.5px sans-serif"; let sx = 8; steps.forEach(s => { const cur = s[0] === ph || (s[0] === "fly" && ph === "end"), w = c.measureText(s[1]).width + 10; c.fillStyle = cur ? "#ffe0a0" : "rgba(10,17,28,0.6)"; c.fillRect(sx, 6, w, 16); c.fillStyle = cur ? "#1b1408" : "#9fb2c8"; c.fillText(s[1], sx + 5, 17.6); sx += w + 4; });
+    const steps = [L.turns && ["wind", L.turns > 1 ? "두 바퀴 감기" : L.turns > 0 ? "오른쪽 감기" : "왼쪽 감기"], ["pull", "당기기"], ["aim", kind === "drop" ? (o.shot ? "위를 겨누기" : "똑바로 겨누기") : kind === "wind" ? "바람 쪽 겨누기" : kind === "moving" ? "앞길 겨누기" : "겨누기"], ["fly", "놓기"]].filter(Boolean); c.font = "700 10.5px sans-serif"; let sx = 8; steps.forEach(s => { const cur = s[0] === ph || (s[0] === "fly" && ph === "end"), w = c.measureText(s[1]).width + 10; c.fillStyle = cur ? "#ffe0a0" : "rgba(10,17,28,0.6)"; c.fillRect(sx, 6, w, 16); c.fillStyle = cur ? "#1b1408" : "#9fb2c8"; c.fillText(s[1], sx + 5, 17.6); sx += w + 4; });
     if (o.miss) { c.fillStyle = "#ffd2b0"; c.font = "700 12px sans-serif"; c.fillText("가라앉아 못 미친다", 150, 138); }
   };
   // 검수용: 시범 화살이 활에서 이어지는지, 진행 방향을 보는지, 표적에서 끝나는지
@@ -5703,7 +5571,7 @@
           x: Number(camera.position.x.toFixed(4)), y: Number(camera.position.y.toFixed(4)),
           z: Number(camera.position.z.toFixed(4)), fov: Number(camera.fov.toFixed(3))
         },
-        slow: isSlowActive(), stamina: Number(state.slowStamina.toFixed(3)),
+
         alarm: state.alarmActive ? Number(state.alarmTimer.toFixed(2)) : 0,
         aim: { x: Number(state.aimX.toFixed(1)), y: Number(state.aimY.toFixed(1)) },
         doneCount: state.doneCount, reqTotal: state.reqTotal,
@@ -5755,7 +5623,6 @@
       if (id === 10) return [{ target: 0, tech: "uhoepung1" }, { target: 1, tech: "gwanilsi" }, { target: 2, tech: "yuseong" }];
       return [];
     },
-    timeScale() { return getTimeScale(); },
     cineLog() { return state.cine.log.slice(); },
     // 보조 제어 메서드
     aimAt(x, y, techId) {
@@ -5783,15 +5650,6 @@
       let rem = tot;
       while (rem > 0) { const d = Math.min(dt, rem); stepSim(d); rem -= d; }
       renderFrame();
-      return this.state();
-    },
-    toggleSlow(on) {
-      if (on === undefined) toggleSlow();
-      else {
-        if (on && !state.slowLocked && state.slowStamina > 0.05) state.slowActive = true;
-        else if (!on) state.slowActive = false;
-        updateHudDom();
-      }
       return this.state();
     },
     seekCine(tSec, camTypeOverride) {
