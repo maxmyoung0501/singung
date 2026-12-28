@@ -2125,7 +2125,7 @@
 
   function buildTargetVisual(def, idx, st) {
     const D = getTargetDist(def);
-    const minVisR = 18.0 * D / 1131.0; // 화면 반지름 >= 16px 보장
+    const minVisR = 12.5 * D / 1131.0; // 화면 반지름 >= 16px 보장
     const grp = new THREE.Group();
     grp.position.set(def.x, def.y, def.z);
     let body = null, paperMat = null, core = null, glow = null, headGrp = null, visionMesh = null, cordMesh = null, crateMesh = null, crackGrp = null;
@@ -2734,7 +2734,7 @@
   }
 
   function updateHudDom() {
-    hudStatus.textContent = `${state.stageId}관문 · 표적 ${state.doneCount}/${state.reqTotal}`;
+    { const q = getStageCfg(state.stageId); hudStatus.textContent = `${q.chapter.split(" · ")[1]} · ${q.label}`; }
     hintLine.classList.toggle("cine-hide", state.phase === "cinematic" || state.phase === "roundOver");
     skipHint.classList.toggle("show", state.phase === "cinematic" && state.seenCineOnce);
     if (state.alarmActive && state.alarmTimer > 0) {
@@ -3041,7 +3041,7 @@
         if (t.done || hitSet.has(t.idx)) continue;
         const wp = getTargetPosAtTime(t, t0Sim + flightReal(elapsed));
         const D = Math.max(24, camera.position.z - wp.z);
-        const hitR = Math.max(t.r * 1.12, 17.0 * D / 1131.0);
+        const hitR = Math.max(t.r * 1.12, 14.0 * D / 1131.0);
         const c = segClosestDist(prev, pos, wp);
         if (c.dist <= hitR) {
           hitSet.add(t.idx);
@@ -3682,7 +3682,7 @@
           if (t.done || f.appliedTgt.has(t.idx)) continue;
           const wp = getTargetPosAtTime(t, f.t0 + flightReal(f.elapsed));
           const D = Math.max(24, camera.position.z - wp.z);
-          const hitR = Math.max(t.r * 1.12, 17.0 * D / 1131.0);
+          const hitR = Math.max(t.r * 1.12, 14.0 * D / 1131.0);
           if (segClosestDist(prev, f.pos, wp).dist <= hitR) {
             f.appliedTgt.add(t.idx);
             completeTargetHit(t);
@@ -4207,7 +4207,7 @@
     // 시네마틱 속도선/번쩍임만 렌더 (조준 UI/점선/원 일절 없음)
     if (state.phase === "cinematic" && state.cine.active) {
       const c = state.cine;
-      if (c.t >= 0.35 && c.t < 1.33) {
+      if (c.camType === 1 && c.t >= 0.35 && c.t < 1.33) {
         const k = Math.min(1, (c.t - 0.35) / 0.90);
         uiCtx.strokeStyle = `rgba(220, 240, 255, ${(0.22 + 0.45 * k).toFixed(2)})`;
         uiCtx.lineWidth = 1.6;
@@ -4246,7 +4246,7 @@
       renderer.render(scene, mirrorCamera);
       renderer.setRenderTarget(null);
       waterMesh.visible = true;
-      bowGroup.visible = (state.phase !== "cinematic" || state.cine.t < 0.35 || (state.cine.camType === 3 && state.cine.t >= 2.00));
+      bowGroup.visible = (state.phase !== "cinematic" || state.cine.t < (state.cine.camType === 1 ? 0.35 : 0.2));
     }
     renderer.setRenderTarget(sceneRT);
     renderer.render(scene, camera);
@@ -4977,28 +4977,7 @@
   }
   nockedArrowMesh.clear(); { const a = fineArrow(0.96, 1.25); nockedArrowMesh.add(...a.children.slice()); nockedArrowMesh.userData.headMat = a.userData.headMat; } bowGroup.add(nockedArrowMesh);
   { const keep = flyingArrowMesh.children.filter(o => o === tipShockArc || cineHelices.includes(o) || o === arrowTrailA || o === arrowTrailB); flyingArrowMesh.clear(); flyingArrowMesh.add(...fineArrow(0.74, 1).children.slice(), ...keep); }
-  // 팔과 손: 왼손은 줌통을 밀고, 오른손은 시위를 당긴다
-  const armMat = rimLit(new THREE.MeshStandardMaterial({ vertexColors: true, map: TEX.cloth().map, normalMap: TEX.cloth().nrm, roughness: 0.8, side: THREE.DoubleSide }), 0xa8c8ff, 2.5, 0.45);
-  const SK = 0xc99478;
-  function armGeo(dir, fist) { // 손목이 원점, dir 쪽으로 소매가 이어짐
-    const L = [], d = dir.clone().normalize(), up = V3(0, 1, 0), sd = d.clone().cross(up).normalize(), u2 = sd.clone().cross(d).normalize();
-    const tube = (a, b, r0, r1, c, fold) => L.push({ c, g: gridG(20, 10, (x, v) => { const th = x * 6.28318, r = mixN(r0, r1, v) * (1 + (fold || 0) * Math.sin(th * 5 + v * 9) + (fold || 0) * 0.8 * Math.sin(v * 22 + th)), p = d.clone().multiplyScalar(mixN(a, b, v)).addScaledVector(sd, Math.cos(th) * r).addScaledVector(u2, Math.sin(th) * r * 0.86); return [p.x, p.y, p.z]; }, 2, 2) });
-    tube(-0.01, 0.07, 0.026, 0.031, SK); tube(0.045, 0.21, 0.035, 0.046, 0x4a2c1e, 0.012); for (let i = 0; i < 4; i++) tube(0.065 + i * 0.036, 0.073 + i * 0.036, 0.0385 + i * 0.0025, 0.039 + i * 0.0025, 0xd9b26a); tube(0.19, 0.95, 0.056, 0.125, 0x26344e, 0.05); tube(0.188, 0.205, 0.058, 0.06, 0xe4d6b6, 0.05);
-    fist(L); return mergeGeos(L);
-  }
-  const fingers = (L, fn) => { for (let i = 0; i < 4; i++) L.push(...fn(i)); };
-  const cap = (a, b, r) => { const d = b.clone().sub(a), l = d.length(); return { c: SK, g: new THREE.CapsuleGeometry(r, l, 4, 9), m: new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(V3(0, 1, 0), d.normalize()), V3(1, 1, 1)) }; };
-  const drawHand = new THREE.Mesh(armGeo(V3(0.3, -0.5, 1), L => { // 시위를 건 세 손가락
-    L.push({ c: SK, g: new THREE.SphereGeometry(0.036, 14, 10), m: mat4(0, 0.004, -0.026, 0.3, 0, 0, 1.12, 0.66, 1.15) });
-    fingers(L, i => { const x = -0.03 + i * 0.02, y = 0.01 - Math.abs(i - 1.3) * 0.003; return [cap(V3(x, y, -0.05), V3(x * 0.92, y + 0.012, -0.086), 0.0108), cap(V3(x * 0.92, y + 0.012, -0.086), V3(x * 0.88, y - 0.018, -0.093), 0.0102), cap(V3(x * 0.88, y - 0.018, -0.093), V3(x * 0.88, y - 0.022, -0.068), 0.0095)]; });
-    L.push(cap(V3(-0.036, -0.004, -0.03), V3(-0.03, -0.022, -0.072), 0.0115));
-  }), armMat);
-  const holdHand = new THREE.Mesh(armGeo(V3(-0.42, -0.62, 1), L => {
-    L.push({ c: SK, g: new THREE.SphereGeometry(0.038, 14, 10), m: mat4(0, 0.006, -0.03, 0.2, 0, 0, 1.2, 0.72, 1.1) });
-    fingers(L, i => { const x = -0.036 + i * 0.024; return [cap(V3(x, 0.0, -0.055), V3(x, -0.014, -0.092), 0.0118), cap(V3(x, -0.014, -0.092), V3(x, 0.022, -0.108), 0.011)]; });
-    L.push(cap(V3(0.03, 0.016, -0.03), V3(0.036, 0.034, -0.078), 0.0125));
-  }), armMat);
-  [drawHand, holdHand].forEach(h => { h.frustumCulled = false; bowGroup.add(h); });
+  const drawHand = new THREE.Object3D(), holdHand = new THREE.Object3D(); // 손은 그리지 않는다(사용자 결정)
   strMatA.color.setHex(0xfff2d4); strMatB.color.setHex(0x9fe8ff);
 
   // ---------------------------------------------------------------------------
@@ -5116,7 +5095,19 @@
   }
 
   const TONE = { lake: [0x5b6fa8, 0x1d2036, 0x36466e], bamboo: [0x6f9a94, 0x1a221c, 0x2c4a4c], waterfall: [0x7c9ccc, 0x1c2430, 0x35506e], cliff: [0x7f97c8, 0x221f26, 0x3a4a6e], ruin: [0x7c96cc, 0x24242c, 0x32456c], snow: [0x9ab4e4, 0x4a5468, 0x566c92], market: [0x7086c0, 0x2c2224, 0x2c3558], ferry: [0x7890b4, 0x1c2026, 0x3a4a60], fortress: [0x7a8cba, 0x2a201c, 0x30395a], heukru: [0x9a7ca4, 0x301a1c, 0x4a2438] };
-  buildStageEnv = function (st) {
+  // 부채꼴 터: 서 있는 자리는 아늑하게, 표적이 있는 먼 곳은 양옆으로 활짝 연다
+  const openAt = z => Math.max(0, Math.min(9.5, (-2 - z) * 0.19)), fanX = (x, z) => Math.abs(x) < 1 ? x : x + Math.sign(x) * openAt(z);
+  let fanE = "";
+  { const sl = stoneLantern, br = brazier, hl = hangLantern, ha = hall, pi = pines, ro = rocks, sc = scatter, gr = grass, on = () => fanE && fanE !== "off";
+    stoneLantern = (k, x, z, ...a) => sl(k, on() ? fanX(x, z) : x, z, ...a); brazier = (k, x, z, ...a) => br(k, on() && fanE !== "waterfall" ? fanX(x, z) : x, z, ...a);
+    hangLantern = (k, x, y, z, ...a) => hl(k, fanE === "market" || fanE === "lake" ? fanX(x, z) : x, y, z, ...a);
+    hall = (k, o) => { const E = fanE, x = on() && E !== "heukru" ? fanX(o.x, o.z) : o.x; fanE = "off"; ha(k, Object.assign({}, o, { x })); fanE = E; };
+    pines = (p, l, s) => { const E = fanE, L = on() ? l.map(q => [fanX(q[0], q[1]), ...q.slice(1)]) : l; fanE = "off"; pi(p, L, s); fanE = E; };
+    rocks = (p, l, key) => ro(p, on() ? l.map(q => q[2] < -52 && fanE === "waterfall" ? q : [fanX(q[0], q[2]), ...q.slice(1)]) : l, key);
+    scatter = (p, g, m, l, c) => sc(p, g, m, fanE === "bamboo" ? l.map(q => [mixN(q[0], fanX(q[0], q[2]), 0.42), ...q.slice(1)]) : l, c);
+    grass = (p, n, col, gap, ...a) => { const E = fanE; fanE = "off"; gr(p, Math.round(n * 1.25), col, z => gap(z) + (E ? openAt(z) * 0.55 : 0), ...a); fanE = E; }; }
+  buildStageEnv = function (st) { fanE = st.env; buildEnv9(st); fanE = ""; };
+  function buildEnv9(st) {
     clearGroup(envRoot); acts.length = 0; fallen.length = 0; state.cineDefer = []; rel = null; lampSpots = []; fires = []; _seed = st.id * 7919 + 13; state.flags = []; state.boatObj = null;
     const E = st.env, wet = E === "lake" || E === "waterfall" || E === "ferry", k = new Kit(), Z = BOW_LAUNCH_POS.z;
     waterMesh.visible = wet; groundMesh.visible = false; pineInst.visible = false; reedInst.visible = false; mistBands.forEach(m => { m.visible = false; });
@@ -5145,21 +5136,21 @@
     } else if (E === "waterfall") {
       banks(); const R = []; for (let i = 0; i < 26; i++) { const s = i % 2 ? 1 : -1, y = Math.floor(i / 2) % 5; R.push([s * (8.3 + rnd() * 2.6 + y * 0.5), y * 5.2 + 1, -57 - Math.floor(i / 10) * 3 + rnd() * 3, rr(4, 6), rr(3.4, 4.8), rr(3.5, 5), i + 2]); } for (let i = 0; i < 10; i++) R.push([rr(-4, 4), -0.1, -55 + rnd() * 2.4, rr(0.5, 1.4), rr(0.4, 1), rr(0.5, 1), i + 3]); for (let i = 0; i < 9; i++) R.push([-8 + i * 2, 23.6 + Math.abs(i - 4) * 0.6 + rnd(), -62.5, 3, 4.2, 2.6, i + 4]); rocks(envRoot, R);
       const wf = new THREE.Mesh(new THREE.PlaneGeometry(9.4, 27, 8, 12), waterfallMat); wf.position.set(0, 13, -58.4); envRoot.add(wf); haze(envRoot, 0xcfe4ff, 0.42, [[0, 1.4, -55, 18, 7], [-3, 0.7, -53.5, 12, 4], [3.4, 0.8, -54, 12, 4]]);
-      [[-2.2, -27], [2.65, -42.8]].forEach(([x, z]) => pierDeck(x, 0.04 + 0.12, z, 3.0, 7.2)); brazier(k, -4.3, -28, 1.25, 0); brazier(k, 5.2, -44, 1.6, 0); rocks(envRoot, [[-4.3, -0.2, -28, 0.8, 0.35, 0.8, 4], [5.2, -0.2, -44, 1, 0.4, 1, 5]]); stoneLantern(k, 2.3, 0.2, 1.1, -0.05); pines(envRoot, [[-8.6, -31, 1.2], [9.6, -36, 1.3], [-11.5, -46, 1.5], [12, -49, 1.4]]); shore(36, 1.6);
+      [[-4.2, -36], [5, -48.8]].forEach(([x, z]) => pierDeck(x, 0.04 + 0.12, z, 3.0, 7.2)); brazier(k, -6.6, -37, 1.4, 0); brazier(k, 7.6, -50, 1.6, 0); rocks(envRoot, [[-6.6 + openAt(-37), -0.2, -37, 0.8, 0.35, 0.8, 4], [7.6 - openAt(-50), -0.2, -50, 1, 0.4, 1, 5]]); stoneLantern(k, 2.3, 0.2, 1.1, -0.05); pines(envRoot, [[-8.6, -31, 1.2], [9.6, -36, 1.3], [-11.5, -46, 1.5], [12, -49, 1.4]]); shore(36, 1.6);
     } else if (E === "cliff") {
       ground(envRoot, "earth", 0x7a8478, 5); grass(envRoot, 620, 0xb0ae7c, z => 0.9, 6, -46, 0.3); rocks(envRoot, [[-9.5, 3, -44, 3.6, 8, 3.6, 4], [-12, 1, -38, 4, 5, 3.4, 7], [10.4, 4, -48, 3.8, 9, 4, 9], [13, 1, -40, 4, 5, 4, 11], [-2.5, 0, 0.5, 0.55, 0.4, 0.5, 3], [2.8, 0, -5, 0.8, 0.5, 0.6, 5], [-4.8, 0, -14, 1.2, 0.8, 1, 6]]);
       pines(envRoot, [[-7.2, -27, 0.95], [8.2, -30, 1.05], [-12, -52, 1.4]]); hall(k, { x: 9.5, z: -66, w: 8, d: 5, h: 3 }); brazier(k, 4.4, -18, 1.1); stoneLantern(k, -2.1, -1.6, 1.05);
-      [[-3.6, -15.5, 1], [3.9, -23, 1.35], [-5.2, -38, 1.7]].forEach(([x, z, s]) => { mast(x, z, 5.4 * s, s); const g = new THREE.PlaneGeometry(1.7 * s, 0.86 * s, 12, 4); g.translate(0.85 * s, 0, 0); const m = new THREE.Mesh(g, MATS.red()); m.position.set(x, 4.7 * s, z); m.castShadow = true; envRoot.add(m); state.flags.push({ mesh: m, geo: g, len: 1.7 * s }); });
+      [[-3.6, -15.5, 1], [3.9, -23, 1.35], [-5.2, -38, 1.7]].forEach(([x0, z, s]) => { const x = fanX(x0, z); mast(x, z, 5.4 * s, s); const g = new THREE.PlaneGeometry(1.7 * s, 0.86 * s, 12, 4); g.translate(0.85 * s, 0, 0); const m = new THREE.Mesh(g, MATS.red()); m.position.set(x, 4.7 * s, z); m.castShadow = true; envRoot.add(m); state.flags.push({ mesh: m, geo: g, len: 1.7 * s }); });
     } else if (E === "ruin") {
       ground(envRoot, "slab", 0x77839a, 3.6, 1); grass(envRoot, 230, 0x86986c, z => 1.8 + rnd() * 2, 6, -44); k.add("stone", boxG(9, 0.7, 9, 2), 0, 0.35, -70).add("stone", boxG(7.4, 0.6, 7.4, 2), 0, 1, -70);
       for (let i = 0; i < 5; i++) { const w = 5 - i * 0.68, y = 1.3 + i * 2.85; k.add("plaster", boxG(w, 2, w, 2), 0, y + 1, -70); [-1, 1].forEach(a => k.add("woodRed", cylG(0.13, 0.13, 2, 8), a * w / 2, y + 1, -70 + w / 2)); k.add("glow", new THREE.PlaneGeometry(w * 0.26, 1.45), 0, y + 0.95, -70 + w / 2 + 0.04); k.at(mat4(0, 0, -70)); roofParts(k, "tile", w + 2.6, w + 2.6, 0.85, y + 2.05); k.at(null); } k.add("brass", new THREE.ConeGeometry(0.2, 2.6, 8), 0, 17, -70);
-      stoneLantern(k, -1.95, 0.8, 1.1); stoneLantern(k, 1.95, 0.8, 1.1); stoneLantern(k, -4.4, -14, 1.5); stoneLantern(k, 4.6, -20, 1.6); [[-5.6, -30, 3.1], [6.5, -34, 2.2], [-8, -44, 4.4], [9, -47, 4.4]].forEach(([x, z, h], i) => { k.add("stone", boxG(1.3, 0.3, 1.3), x, 0.15, z).add("stone", cylG(0.42, 0.46, h, 14), x, h / 2 + 0.3, z, 0, i, 0); }); k.add("stone", cylG(0.42, 0.45, 2.8, 14), 4.3, 0.4, -27, 0, 0.5, Math.PI / 2); pines(envRoot, [[-10, -40, 1.3], [11, -42, 1.4], [-13, -58, 1.6], [14, -60, 1.6]]);
+      stoneLantern(k, -1.95, 0.8, 1.1); stoneLantern(k, 1.95, 0.8, 1.1); stoneLantern(k, -4.4, -14, 1.5); stoneLantern(k, 4.6, -20, 1.6); [[-5.6, -30, 3.1], [6.5, -34, 2.2], [-8, -44, 4.4], [9, -47, 4.4]].forEach(([x0, z, h], i) => { const x = fanX(x0, z); k.add("stone", boxG(1.3, 0.3, 1.3), x, 0.15, z).add("stone", cylG(0.42, 0.46, h, 14), x, h / 2 + 0.3, z, 0, i, 0); }); k.add("stone", cylG(0.42, 0.45, 2.8, 14), 4.3, 0.4, -27, 0, 0.5, Math.PI / 2); pines(envRoot, [[-10, -40, 1.3], [11, -42, 1.4], [-13, -58, 1.6], [14, -60, 1.6]]);
     } else if (E === "snow") {
       ground(envRoot, "snow", 0x8fa6cc, 9); path(envRoot, "slab", 0x8c98ac, 4, 2.4, 9, -55); hall(k, { x: 0, z: -66, w: 13, d: 7, h: 4.4, base: 1, rh: 2.8, snow: true }); [-4.2, 4.2].forEach(x => { k.add("wood", cylG(0.16, 0.2, 6.6, 12), x, 3.3, -59.4); }); k.add("wood", boxG(9.6, 0.3, 0.3), 0, 6.3, -59.4); k.at(mat4(0, 0, -59.4)); roofParts(k, "tile", 11, 2.2, 0.75, 6.5, true); k.at(null);
-      stoneLantern(k, -1.8, 0.6, 1.1); stoneLantern(k, 1.8, 0.6, 1.1); stoneLantern(k, -5, -20, 1.6); stoneLantern(k, 5.4, -28, 1.7); [[-1.8, .6, 1.1], [1.8, .6, 1.1], [-5, -20, 1.6], [5.4, -28, 1.7]].forEach(([x, z, s]) => k.add("snow", rockG(6, 0.35), x, 1.5 * s, z, 0, 0, 0, 0.3 * s, 0.3 * s, 0.3 * s)); pines(envRoot, [[-7.6, -20, 1.05], [8.2, -24, 1.15], [-10, -34, 1.35], [11, -40, 1.45], [-14, -52, 1.6], [15, -56, 1.7]], true); const D = []; for (let i = 0; i < 16; i++) { const z = 4 - i * 3; D.push([(i % 2 ? 1 : -1) * (edgeX(z) * 0.8 + 1.6), -0.25, z, rr(1, 2), rr(0.4, 0.6), rr(0.8, 1.6), i + 2]); } rocks(envRoot, D, "snow");
+      stoneLantern(k, -1.8, 0.6, 1.1); stoneLantern(k, 1.8, 0.6, 1.1); stoneLantern(k, -5, -20, 1.6); stoneLantern(k, 5.4, -28, 1.7); [[-1.8, .6, 1.1], [1.8, .6, 1.1], [-5, -20, 1.6], [5.4, -28, 1.7]].forEach(([x, z, s]) => k.add("snow", rockG(6, 0.35), fanX(x, z), 1.5 * s, z, 0, 0, 0, 0.3 * s, 0.3 * s, 0.3 * s)); pines(envRoot, [[-7.6, -20, 1.05], [8.2, -24, 1.15], [-10, -34, 1.35], [11, -40, 1.45], [-14, -52, 1.6], [15, -56, 1.7]], true); const D = []; for (let i = 0; i < 16; i++) { const z = 4 - i * 3; D.push([(i % 2 ? 1 : -1) * (edgeX(z) * 0.8 + 1.6), -0.25, z, rr(1, 2), rr(0.4, 0.6), rr(0.8, 1.6), i + 2]); } rocks(envRoot, D, "snow");
     } else if (E === "market") {
       ground(envRoot, "slab", 0x858a9c, 3.2, 1); [-1, 1].forEach(a => { for (let i = 0; i < 6; i++) { const z = -9 - i * 11.2, w = 9.6; hall(k, { x: a * (6.6 + (i % 2) * 0.35), z, w, d: 3.6, h: 3.1 + (i % 3) * 0.35, base: 0.35, bays: 4, ry: -a * Math.PI / 2, lit: a > 0 ? [1, 0, 1, 1] : [1, 1, 0, 1], sideLit: false }); for (let j = 0; j < 2; j++) hangLantern(k, a * 3.95, 2.75 + (i % 3) * 0.3, z - 2.4 + j * 4.8, 0.27, 0.55); } });
-      for (let i = 0; i < 4; i++) { const z = -14 - i * 13; const p = []; for (let j = 0; j <= 8; j++) { const u = j / 8 * 2 - 1; p.push(V3(u * 4.6, 4.6 + u * u * 0.7, z)); } k.add("rope", tubeG(p, 0.03, 16, 5), 0, 0, 0); if (i !== 1) [-0.55, 0.55].forEach(u => hangLantern(k, u * 4.6, 4.2 + u * u * 0.7, z, 0.24, 0.3)); }
+      for (let i = 0; i < 4; i++) { const z = -14 - i * 13; const p = []; for (let j = 0; j <= 8; j++) { const u = j / 8 * 2 - 1; p.push(V3(u * (4.6 + openAt(z)), 4.6 + u * u * 0.7, z)); } k.add("rope", tubeG(p, 0.03, 16, 5), 0, 0, 0); if (i !== 1) [-0.55, 0.55].forEach(u => hangLantern(k, u * (4.6 + openAt(z)) - Math.sign(u) * openAt(z), 4.2 + u * u * 0.7, z, 0.24, 0.3)); }
       hall(k, { x: 0, z: -80, w: 12, d: 6, h: 4.4, base: 1, rh: 2.6 }); [[-1.95, -1.2], [2.05, -3.4]].forEach(([x, z], i) => { k.add("wood", cylG(0.27, 0.23, 0.6, 16, 0.6), x, 0.3, z).add("iron", new THREE.TorusGeometry(0.262, 0.014, 5, 24), x, 0.42, z, Math.PI / 2).add("iron", new THREE.TorusGeometry(0.245, 0.014, 5, 24), x, 0.15, z, Math.PI / 2); }); k.add("wood", boxG(0.7, 0.55, 0.6, 0.6), -2.75, 0.28, -2.3, 0, 0.3, 0).add("wood", boxG(0.5, 0.42, 0.5, 0.6), -2.7, 0.76, -2.3, 0, 0.7, 0);
     } else if (E === "ferry") {
       banks(); shore(64, 1.5); pierDeck(0, 0.4, 5.6, 1.7, 3.2); pierDeck(-2.75, 0.76, -35, 4.6, 7.4, 0.12); k.add("wood", boxG(0.24, 5.9, 0.24), -4.5, 2.95, -35).add("wood", boxG(3.2, 0.2, 0.2), -3.2, 5.45, -35).add("wood", new THREE.TubeGeometry(new THREE.LineCurve3(V3(-4.5, 4.3, -35), V3(-3.4, 5.4, -35)), 1, 0.08, 6), 0, 0, 0); k.add("rope", new THREE.TorusGeometry(0.17, 0.05, 7, 20), -2.75, 5.45, -35, 0, Math.PI / 2); [[-1.1, -33], [-4.4, -37.6]].forEach(([x, z]) => k.add("wood", cylG(0.3, 0.26, 0.8, 14, 0.6), x, 1.16, z)); hangLantern(k, -1.9, 4.6, -35, 0.3, 0.6);
@@ -5176,7 +5167,7 @@
     }
     k.done(envRoot); finishLights(envRoot, wet ? null : 0);
     renderer.shadowMap.needsUpdate = true;
-  };
+  }
   MATS.bamboo2 = () => MT("bamboo2", null, 0xffffff, 0.45);
   MATS.wood().side = THREE.DoubleSide; MATS.rock().normalScale.setScalar(1.4);
   createRadialGlowTexture; branchGroup.visible = false;
@@ -5245,7 +5236,7 @@
   };
   function swing(p, amp, w, decay, dur) { act(dur, t => { p.rotation.x = -amp * Math.sin(w * t) * Math.exp(-decay * t); }); }
   function react(t, tip, dir, sc, cine) {
-    const G = t.grp, k = t.kind, p = t.pivotGrp, fl = -t.baseY; if (k === "wuxiaEnemy") { const co = fallen[fallen.length - 1]; if (co && !cine && Math.abs(dir.z) > 0) { co.art.arrow = plantArrow(co.art.tip, co.worldOrigin.clone().add(V3(0.06 * co.art.s, 1.12 * co.art.s, 0.12 * co.art.s)), V3(dir.x - 0.3, dir.y - 0.12, dir.z), Math.min(sc, 1.1 * co.art.s), 0.2); co.art.arrowY = co.art.arrow.position.y; } return; }
+    const G = t.grp, k = t.kind, p = t.pivotGrp, fl = -t.baseY; if (k === "wuxiaEnemy") { const co = fallen[fallen.length - 1]; if (co && !cine && Math.abs(dir.z) > 0) { co.art.arrow = plantArrow(co.art.tip, co.worldOrigin.clone().add(V3(0.06 * co.art.s, 1.12 * co.art.s, 0.12 * co.art.s)), V3(dir.x - 0.3, dir.y - 0.12, dir.z), Math.min(sc, 1.9 * co.art.s), 0.2); co.art.arrow.scale.x *= 1.5; co.art.arrow.scale.y *= 1.5; co.art.arrowY = co.art.arrow.position.y; } return; }
     G.visible = true; G.scale.setScalar(1); G.updateMatrixWorld(true);
     if (k === "lantern") { if (!cine) stuckIn(t.body, tip, dir, sc, 0.3); if (p) { swing(p, 0.5, 4.6, 0.75, 5); } if (t.glow && !t.isLightSrc) t.glow.material.opacity = 0.75; }
     else if (k === "gourd") {
@@ -5313,7 +5304,7 @@
     if (t < 1.25) { const u = cineU(t), tip = cineTip(c, u), d = cineTip(c, u + 0.004).sub(tip).normalize(); flyingArrowMesh.visible = t >= SNAP; if (t >= SNAP) placeFly(tip, d, u * cineLen(c), big, (c.spinAng || 0) * sstep(0.1, 0.6, t)); const s = u * cineLen(c), f = sstep(2, 8, s); trailMat1.opacity *= f; tipShockArc.material.opacity *= f; cineHelices.forEach(h => { h.material.opacity *= f; }); }
     else if (t < 1.33) { placeFly(c.targetPos.clone().addScaledVector(c.exitDir, 0.06 * big), c.exitDir, 99, big, 0); c.pt = null; }
     else { if (!c.pt) { c.pt = c.targetPos.clone(); c.pv = c.exitDir.clone().multiplyScalar(26); c.stuck = false; } if (!c.stuck) { c.pv.multiplyScalar(Math.pow(0.35, dt)); c.pv.y -= 7 * dt; c.pt.addScaledVector(c.pv, dt); if (c.pt.y < 0.04) { c.pt.y = 0.04; c.stuck = true; if (waterMesh.visible) splash(c.pt, big); else puff(c.pt, 0xa59a80, 5, 0.4 * big, 0.6); } } flyingArrowMesh.visible = !(c.stuck && waterMesh.visible); placeFly(c.pt, c.stuck ? lastDir.clone() : c.pv.clone().normalize(), 99, big, 0); }
-    if (t < 0.75 && (c.camType !== 3 || t < 0.35)) { const w = t < 0.35 ? 0 : sstep(0.35, 0.75, t), fv = camera.fov; _cp.copy(camera.position); _cq.copy(camera.quaternion); camera.position.copy(FP_POS); camera.lookAt(0, 1.45, -8); camera.position.lerp(_cp, w); camera.quaternion.slerp(_cq, w); camera.fov = mixN(CONFIG.baseFov, fv, w); }
+    if (c.camType === 1 && t < 0.75) { const w = t < 0.35 ? 0 : sstep(0.35, 0.75, t), fv = camera.fov; _cp.copy(camera.position); _cq.copy(camera.quaternion); camera.position.copy(FP_POS); camera.lookAt(0, 1.45, -8); camera.position.lerp(_cp, w); camera.quaternion.slerp(_cq, w); camera.fov = mixN(CONFIG.baseFov, fv, w); }
     camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
   };
   const _step1 = stepSim;
@@ -5412,8 +5403,11 @@
   function bendOf(deg) { const a = Math.abs(deg), s = Math.sign(deg); return a < 30 ? 0 : a <= 330 ? s * BEND_MAX * (a - 30) / 300 : a <= 400 ? s * BEND_MAX : s * BEND_MAX * (1 - sstep(400, PIERCE_DEG, a)); }
   techToTurnsInt = t => typeof t === "number" ? t : t === "gwanilsi" ? 2 : t === "uhoepung1" ? 1 : t === "jwahoewol1" ? -1 : 0;
   const bendN = q => Math.abs(q) >= 2 ? 0 : q;
-  stepBallistic = function (pos, vel, dt, wind, q) { vel.y -= BALLISTIC.G * dt; vel.x += (wind * BALLISTIC.WK - bendN(q) * BALLISTIC.CURVE_PULL) * dt; pos.addScaledVector(vel, dt); };
-  createLaunchVel = function (ax, ay, q) { const d = screenRayDir(ax, ay), v = d.clone().multiplyScalar(BALLISTIC.V0), b = bendN(q); if (b) v.addScaledVector(d.clone().cross(V3(0, 1, 0)).normalize(), b * BALLISTIC.CURVE_KICK); return v; };
+  stepBallistic = function (pos, vel, dt, wind, q) { vel.y -= BALLISTIC.G * dt; vel.x += wind * BALLISTIC.WK * dt; if (vel.arc) vel.addScaledVector(vel.arc, dt); pos.addScaledVector(vel, dt); };
+  // 감은 화살: 활에서 옆으로 떠나 한 번의 둥근 호를 그리고, 겨눈 표적의 거리에서 정확히 제자리로 돌아온다
+  const ARC_H = 1.3, ARC_UP = -0.45;
+  function arcDepth(ax, ay) { let s = 0.0004, w = s / 45; for (const t of state.targets) { if (t.done) continue; const p = projectToScreen(getTargetWorldPos(t)), dx = p.x - ax, dy = (p.y - ay) * 0.35, k = Math.exp(-(dx * dx + dy * dy) / 1800); s += k; w += k / (BOW_LAUNCH_POS.z - t.baseZ); } return s / w; }
+  createLaunchVel = function (ax, ay, q) { const d = screenRayDir(ax, ay), v = d.clone().multiplyScalar(BALLISTIC.V0), b = bendN(q); v.arc = null; if (b) { const D = arcDepth(ax, ay), T = D / -v.z, h = Math.abs(b) * ARC_H * Math.min(1, D / 36), a = 8 * h / (T * T), n = d.clone().cross(V3(0, 1, 0)).normalize().multiplyScalar(Math.sign(b)); n.y += ARC_UP; v.addScaledVector(n, a * (T + BALLISTIC.DT) / 2); v.arc = n.multiplyScalar(-a); } return v; };
 
   // --- 손가락: 원의 크기나 중심과 상관없이 '방향이 돌아간 만큼' 감긴다 ---
   let wp = null;
@@ -5440,18 +5434,18 @@
   }
   const _rel6 = releaseShot;
   releaseShot = function () {
-    if (state.aimT && state.phase === "drawing" && state.pullStarted) state.pull = Math.max(state.pull, state.aimT.pull); if (Math.abs(state.turns) === 2) state.shape = state.turns; const t0 = state.simTime, n = state.shotsFired; _rel6(); state.aimT = null;
+    if (state.aimT && state.phase === "drawing" && state.pullStarted) state.pull = Math.max(state.pull, state.aimT.pull); if (Math.abs(state.turns) === 2) state.shape = state.turns; const t0 = state.simTime, n = state.shotsFired; _rel6(); state.aimT = null; if (rel) rel.aim = rel.w = null;
     if (state.shotsFired !== n && state.phase === "cinematic") { state.cine.t0 = t0; state.cine.tau = (state.cine.pathPts.length - 1) * BALLISTIC.DT; }
   };
 
   // --- 살선 ---
   const TR = { P: new Float32Array(3 * 360), n: 0, end: "", idx: -1, ob: null }, _tp = V3(0, 0, 0), _tq = V3(0, 0, 0), _tv = V3(0, 0, 0);
   function trace(ax, ay, q, t0, out, wind) { // 비행과 똑같이 한 걸음씩 가 본다
-    const o = out || TR, pi = Math.abs(q) >= 2; _tp.copy(BOW_LAUNCH_POS); _tv.copy(createLaunchVel(ax, ay, q)); o.speed = _tv.length(); o.v0 = _tv.clone().normalize(); o.n = 1; o.end = "far"; o.idx = -1; o.ob = null; o.hits = []; o.P[0] = _tp.x; o.P[1] = _tp.y; o.P[2] = _tp.z; const seen = new Set(), W = wind === undefined ? getStageCfg(state.stageId).wind || 0 : wind;
+    const o = out || TR, pi = Math.abs(q) >= 2; _tp.copy(BOW_LAUNCH_POS); { const v = createLaunchVel(ax, ay, q); _tv.copy(v); _tv.arc = v.arc; } o.speed = _tv.length(); o.v0 = _tv.clone().normalize(); o.n = 1; o.end = "far"; o.idx = -1; o.ob = null; o.hits = []; o.P[0] = _tp.x; o.P[1] = _tp.y; o.P[2] = _tp.z; const seen = new Set(), W = wind === undefined ? getStageCfg(state.stageId).wind || 0 : wind;
     for (let i = 1; i < 348; i++) {
       _tq.copy(_tp); stepBallistic(_tp, _tv, BALLISTIC.DT, W, q); const k = o.n * 3; o.P[k] = _tp.x; o.P[k + 1] = _tp.y; o.P[k + 2] = _tp.z; o.n++; const tm = t0 + flightReal(i * BALLISTIC.DT); let stop = false;
       for (const ob of state.obstacles) { if (ob.broken || seen.has(ob)) continue; if (obsHit(ob, _tq, _tp, tm)) { if (pi && ob.pierceable) seen.add(ob); else { o.end = "block"; o.ob = ob; stop = true; break; } } } if (stop) break;
-      for (const t of state.targets) { if (t.done || seen.has(t) || _tp.z > t.baseZ + 1.5 || _tq.z < t.baseZ - 1.5) continue; const w = getTargetPosAtTime(t, tm), D = Math.max(24, camera.position.z - w.z), R = Math.max(t.r * 1.12, 17 * D / 1131); if (segClosestDist(_tq, _tp, w).dist <= R) { seen.add(t); o.hits.push(t.idx); if (!pi) { o.end = "hit"; o.idx = t.idx; stop = true; break; } } } if (stop) break;
+      for (const t of state.targets) { if (t.done || seen.has(t) || _tp.z > t.baseZ + 1.5 || _tq.z < t.baseZ - 1.5) continue; const w = getTargetPosAtTime(t, tm), D = Math.max(24, camera.position.z - w.z), R = Math.max(t.r * 1.12, 14 * D / 1131); if (segClosestDist(_tq, _tp, w).dist <= R) { seen.add(t); o.hits.push(t.idx); if (!pi) { o.end = "hit"; o.idx = t.idx; stop = true; break; } } } if (stop) break;
       if (_tp.y <= 0.08) { o.end = "ground"; break; }
     }
     if (pi && o.hits.length) { o.end = "hit"; o.idx = o.hits[o.hits.length - 1]; } return o;
@@ -5459,9 +5453,9 @@
   const GD = { a: 0, len: 0, pts: [], gold: 0, end: "", ea: 0, phase: 0 };
   function updateGuide(dt) {
     const on = state.phase === "drawing" && (state.pullStarted || state.isPreWinding), wound = Math.min(1, Math.abs(state.bendV) / 0.35), pi = Math.abs(state.shape) >= 2, strong = pi ? 1 : wound, k = r => 1 - Math.exp(-dt / r);
-    GD.a += ((on ? (state.pullStarted ? 0.5 + 0.42 * strong : 0.62 * Math.max(strong, 0.15)) : 0) - GD.a) * k(on ? 0.12 : 0.09); GD.len += ((strong > 0.3 ? 1 : 0.42 + 0.58 * strong) - GD.len) * k(0.14); GD.gold += ((pi ? 1 : 0) - GD.gold) * k(0.1); GD.phase += dt * 34; if (!on) { if (GD.a < 0.01) GD.pts.length = 0; return; }
-    const T = trace(state.aimX, state.aimY, state.shape, state.simTime), P = T.P, tip0 = nockTip(), nz = nockedArrowMesh.position.z; nockedArrowMesh.position.z = 0.03; nockedArrowMesh.updateMatrixWorld(true); const tip = nockTip(); nockedArrowMesh.position.z = nz; nockedArrowMesh.updateMatrixWorld(true); const ox = tip.x - P[0], oy = tip.y - P[1], oz = tip.z - P[2], aim = screenRayDir(state.aimX, state.aimY).sub(T.v0), pts = []; let last = null; { const c = projectToScreen(tip0); pts.push([c.x, c.y, 0]); }
-    for (let i = 0; i < T.n; i += i < 24 ? 2 : 4) { const j = Math.min(i, T.n - 1), s = T.speed * j * BALLISTIC.DT, f = 1 - sstep(0, 18, s), g = s < 14 ? s * Math.pow(1 - s / 14, 2) : 0; _tq.set(P[j * 3] + ox * f + aim.x * g, P[j * 3 + 1] + oy * f + aim.y * g, P[j * 3 + 2] + oz * f + aim.z * g); const c = projectToScreen(_tq); last = [c.x, c.y, s]; pts.push(last); }
+    GD.a += ((on ? (state.pullStarted ? 0.5 + 0.42 * strong : 0.62 * Math.max(strong, 0.15)) : 0) - GD.a) * k(on ? 0.12 : 0.09); GD.len += ((strong > 0.3 ? 1 : 0.36 + 0.64 * strong) - GD.len) * k(0.14); GD.gold += ((pi ? 1 : 0) - GD.gold) * k(0.1); GD.phase += dt * 34; if (!on) { if (GD.a < 0.01) GD.pts.length = 0; return; }
+    const T = trace(state.aimX, state.aimY, state.shape, state.simTime), P = T.P, tip0 = nockTip(), nz = nockedArrowMesh.position.z; nockedArrowMesh.position.z = 0.03; nockedArrowMesh.updateMatrixWorld(true); const tip = nockTip(); nockedArrowMesh.position.z = nz; nockedArrowMesh.updateMatrixWorld(true); const ox = tip.x - P[0], oy = tip.y - P[1], oz = tip.z - P[2], pts = []; let last = null; { const c = projectToScreen(tip0); pts.push([c.x, c.y, 0]); }
+    for (let i = 0; i < T.n; i += i < 24 ? 2 : 4) { const j = Math.min(i, T.n - 1), s = T.speed * j * BALLISTIC.DT, f = 1 - sstep(0, 18, s); _tq.set(P[j * 3] + ox * f, P[j * 3 + 1] + oy * f, P[j * 3 + 2] + oz * f); const c = projectToScreen(_tq); last = [c.x, c.y, s]; pts.push(last); }
     { const j = T.n - 1, s = T.speed * j * BALLISTIC.DT, f = 1 - sstep(0, 18, s); _tq.set(P[j * 3] + ox * f, P[j * 3 + 1] + oy * f, P[j * 3 + 2] + oz * f); const c = projectToScreen(_tq); pts.push([c.x, c.y, s]); }
     GD.pts = pts; GD.end = T.end; GD.idx = T.idx; const see = GD.len > 0.93; GD.ea += ((see && (T.end === "hit" || T.end === "block") ? 1 : 0) - GD.ea) * k(0.08);
   }
@@ -5479,7 +5473,7 @@
 
   // --- 감은 정도에 따라 활도 함께 기운다 ---
   const _cam6 = updateCameraAndBow;
-  updateCameraAndBow = function (dt) { const t = state.turns, dr = state.phase === "drawing"; if (dr) state.turns = Math.abs(t) === 2 ? t : 0; _cam6(dt); state.turns = t; if (dr && bowGroup.visible) { bowGroup.updateMatrixWorld(true); const b = state.bendV, P0 = bowGroup.localToWorld(V3(0, 0.082, 0)), ax = V3(0, 0, -1).applyQuaternion(bowGroup.quaternion), q = new THREE.Quaternion().setFromAxisAngle(ax, b * 0.2); bowGroup.position.sub(P0).applyQuaternion(q).add(P0); bowGroup.quaternion.premultiply(q); bowGroup.updateMatrixWorld(true); const g = Math.min(1, Math.abs(b) / 1.2); if (Math.abs(t) !== 2) { tipGlowR.material.opacity = b > 0 ? g * 0.6 : 0; tipGlowL.material.opacity = b < 0 ? g * 0.6 : 0; tipMatR.emissiveIntensity = b > 0 ? g : 0; tipMatL.emissiveIntensity = b < 0 ? g : 0; } } };
+  updateCameraAndBow = function (dt) { const t = state.turns, dr = state.phase === "drawing"; const ax0 = state.aimX, ay0 = state.aimY; if (dr) { state.turns = Math.abs(t) === 2 ? t : 0; if (Math.abs(bendN(state.shape)) > 0.004) { const p = projectToScreen(createLaunchVel(ax0, ay0, state.shape).normalize().multiplyScalar(200).add(camera.position)); state.aimX = p.x; state.aimY = p.y; } } _cam6(dt); state.turns = t; state.aimX = ax0; state.aimY = ay0; /* 활은 화살이 떠날 방향을 본다 */ if (dr && bowGroup.visible) { bowGroup.updateMatrixWorld(true); const b = state.bendV, P0 = bowGroup.localToWorld(V3(0, 0.082, 0)), ax = V3(0, 0, -1).applyQuaternion(bowGroup.quaternion), q = new THREE.Quaternion().setFromAxisAngle(ax, b * 0.2); bowGroup.position.sub(P0).applyQuaternion(q).add(P0); bowGroup.quaternion.premultiply(q); bowGroup.updateMatrixWorld(true); const g = Math.min(1, Math.abs(b) / 1.2); if (Math.abs(t) !== 2) { tipGlowR.material.opacity = b > 0 ? g * 0.6 : 0; tipGlowL.material.opacity = b < 0 ? g * 0.6 : 0; tipMatR.emissiveIntensity = b > 0 ? g : 0; tipMatL.emissiveIntensity = b < 0 ? g : 0; } } };
 
   const _step6 = stepSim;
   stepSim = function (dt) {
@@ -5494,7 +5488,7 @@
     const t = state.targets[ti], w = getStageCfg(state.stageId).wind || 0; let tf = flightReal((BOW_LAUNCH_POS.z - t.baseZ) / BALLISTIC.V0), aim = getTargetPosAtTime(t, t0 + tf), ax = 0, ay = 0;
     for (let n = 0; n < 7; n++) {
       const sp = projectToScreen(aim); ax = Math.max(VW * 0.5 - CONFIG.aimXRange, Math.min(VW * 0.5 + CONFIG.aimXRange, sp.x)); ay = Math.max(CONFIG.aimYTop, Math.min(CONFIG.aimYBottom, sp.y));
-      _tp.copy(BOW_LAUNCH_POS); _tv.copy(createLaunchVel(ax, ay, q)); let i = 0; while (_tp.z > t.baseZ && i++ < 347) { _tq.copy(_tp); stepBallistic(_tp, _tv, BALLISTIC.DT, w, q); } const f = (_tq.z - t.baseZ) / Math.max(1e-6, _tq.z - _tp.z); tf = flightReal((i - 1 + f) * BALLISTIC.DT); aim.add(getTargetPosAtTime(t, t0 + tf).sub(_tq.lerp(_tp, f)));
+      _tp.copy(BOW_LAUNCH_POS); { const v = createLaunchVel(ax, ay, q); _tv.copy(v); _tv.arc = v.arc; } let i = 0; while (_tp.z > t.baseZ && i++ < 347) { _tq.copy(_tp); stepBallistic(_tp, _tv, BALLISTIC.DT, w, q); } const f = (_tq.z - t.baseZ) / Math.max(1e-6, _tq.z - _tp.z); tf = flightReal((i - 1 + f) * BALLISTIC.DT); aim.add(getTargetPosAtTime(t, t0 + tf).sub(_tq.lerp(_tp, f)));
     }
     const r = trace(ax, ay, q, t0, TS); return { x: ax, y: ay, ok: r.hits.includes(ti) && (r.end === "hit"), q };
   }
@@ -5571,6 +5565,7 @@
   // [모듈 8] 50관문: 열 곳 × 다섯. 장애물은 활과 표적을 잇는 선 위에 놓는다
   // ============================================================================
   {
+    let E8 = "", N8 = 0;
     const T = (kind, x, y, z, o) => Object.assign({ kind, x, y, z, needTech: "yuseong" }, o), G = (x, z, o) => T("wuxiaEnemy", x, 0, z, Object.assign({ role: "guard", facing: x < 0 ? -0.75 : -2.35, rotSpd: 0.13, fov: 0.6, range: 3.6 }, o));
     let W8 = 0; const eye = 1.05, on = (t, f, dx, dy) => { const ty = t.kind === "wuxiaEnemy" ? t.y + eye : t.y, A = Math.pow((8.95 - t.z) / BALLISTIC.V0, 2) * f * (1 - f) / 2; return { x: t.x * f - W8 * BALLISTIC.WK * A + (dx || 0), y: 2.04 + (ty - 2.04) * f + BALLISTIC.G * A + (dy || 0), z: 8.95 + (t.z - 8.95) * f }; };
     const log = (f, amp, spd, o) => t => Object.assign({ kind: "log", amp, spd, r: 0.44 }, on(t, f), o), wheel = (f, r, spd, o) => t => Object.assign({ kind: "wheel", r, spd }, on(t, f, o && o.dx, o && o.dy !== undefined ? o.dy : -r * 0.55), o), shield = (f, r, o) => t => Object.assign({ kind: "shield", r, baseY: 0, pierceable: true }, on(t, f), o);
@@ -5642,20 +5637,30 @@
       ["대주의 호위", "호위가 쓰러지면 대주가 보인다.", {}, [G(-3.8, -52, { y: 1.5 }), pillar(0.4, 1.1, 0), log(0.6, 0.6, 1.3)], [G(3.8, -56, { y: 1.5 }), wheel(0.4, 1.4, -0.9), shield(0.74, 1.0, { baseY: 1.5 })], [G(0, -60, { y: 1.5 }), gate(0.45, 1.6, 2.2, 1.05, 1.0)]],
       ["흑루를 끄다", "아흔 보 너머 대주까지, 한 숨에 이어라!", {}, [G(-4.1, -52, { y: 1.5 }), wall(0.45, 3, 2.4, [1.0, 0, 0.78, 0.85])], [G(4.1, -58, { y: 1.5, role: "shield" }), log(0.4, 0.6, 1.2), shield(0.74, 1.05, { baseY: 1.5 })], [T("wuxiaEnemy", 0, 3.35, -79, { role: "boss", isBoss: true, facing: 1.57, rotSpd: 0.07, fov: 0.5, range: 5 }), wheel(0.3, 1.25, 0.8), gate(0.5, 1.7, 2.4, 1.1, 0.8)]]
     ];
+    const LIM = { lake: -72, bamboo: -58, waterfall: -52, cliff: -78, ruin: -62, snow: -56, market: -70, ferry: -68, fortress: -46.5, heukru: -61 };
+    const place = (t, free, E, i) => { // 넓고 멀게: 앞이 트인 표적일수록 더 멀리 둔다
+      if (t.onBoat || t.onTower || t.isBoss || t.optional || t.kind === "ropeTarget" || (E === "ferry" && t.kind === "wuxiaEnemy")) return;
+      if (t.kind === "woodenDummy" && E === "waterfall") { if (t.x < 0) { t.x = -4.25; t.z = -38; } else { t.x = 5.05; t.z = -51; } return; }
+      const z0 = t.z, z = Math.max(LIM[E], free ? z0 * (i ? 1.5 : 1.12) - (i ? 5 : 0) : z0 * 1.2 - 2), g = (8.95 - z) / (8.95 - z0); t.z = z;
+      const side = Math.sign(t.x) || 1, far = 8.95 - z; let x = Math.abs(t.x) < 0.8 ? t.x * g : t.x * g * 1.95; x = side * Math.min(Math.abs(x), far * 0.165, E === "heukru" ? 5.6 : 99); t.x = x;
+      if (t.kind !== "wuxiaEnemy" && t.kind !== "woodenDummy" && t.kind !== "orb") t.y = Math.min(t.y + (g - 1) * 1.1, 6.4);
+    };
     S.forEach((s, i) => {
-      const c = CH[Math.floor(i / 5)], o = s[2]; W8 = o.wind !== undefined ? o.wind : c[2]; const ts = s.slice(3), targets = ts.map(q => q[0]), obstacles = []; ts.forEach(q => q.slice(1).forEach(f => obstacles.push(f(q[0]))));
+      const c = CH[Math.floor(i / 5)], o = s[2]; W8 = o.wind !== undefined ? o.wind : c[2]; const ts = s.slice(3), targets = ts.map(q => { place(q[0], q.length === 1, c[0], i); return q[0]; }), obstacles = []; ts.forEach(q => q.slice(1).forEach(f => obstacles.push(f(q[0]))));
       if (o.bell) targets.push(T("alarmBell", 0, 4.45, -40, { optional: true, lureSec: 5.5 })); if (c[0] === "market") targets.push(T("lantern", 0, 4.3, -27, { optional: true, isLightSrc: true }));
       STAGES.push({ id: i + 1, env: c[0], sky: c[1], wind: o.wind !== undefined ? o.wind : c[2], chapter: c[3], label: s[0], master: "스승: " + s[1], lesson: o.lesson, targets, obstacles });
     });
   }
-  // 가려진 표적은 희미한 숨결로 알려준다
+  // 가려진 표적은 장애물 너머로 달빛 윤곽이 비친다(가려진 부분에만 그려짐)
+  const ghostOf = t => { if (t.ghost) return t.ghost; const m = new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: 0, depthWrite: false, depthFunc: THREE.GreaterDepth, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -60, fog: false }), L = []; const src = t.kind === "wuxiaEnemy" ? t.grp : t.body || t.grp; src.traverse(o => { if (o.isMesh && !o.material.transparent && !L.length && (t.kind !== "wuxiaEnemy" || o.geometry === figureGeo(t.role || "guard").body)) L.push(o); }); L.forEach(o => { const g = new THREE.Mesh(o.geometry, m); g.renderOrder = 9; g.castShadow = false; o.add(g); }); return (t.ghost = m); };
   const halo = []; const _ov8 = drawOverlayUI;
   drawOverlayUI = function () {
     _ov8(); if (state.phase === "cinematic" || state.phase === "roundOver") return; const c = uiCtx; c.save(); c.scale(state.dpr, state.dpr);
-    state.targets.forEach((t, i) => { let b = 0; if (!t.done && !t.optional) { const w = getTargetWorldPos(t), a = camera.position; for (const ob of state.obstacles) if (!ob.broken && ob.kind !== "wheel" && ob.kind !== "log" && obsHit(ob, a, w, state.simTime)) { b = 1; break; } halo[i] = (halo[i] || 0) + (b - (halo[i] || 0)) * 0.1; if (halo[i] > 0.03) { const p = projectToScreen(w), A = halo[i] * (0.3 + 0.1 * Math.sin(state.simTime * 2.4 + i)), g = c.createRadialGradient(p.x, p.y, 2, p.x, p.y, 20); g.addColorStop(0, `rgba(255,226,160,${A})`); g.addColorStop(1, "rgba(255,226,160,0)"); c.fillStyle = g; c.beginPath(); c.arc(p.x, p.y, 20, 0, 7); c.fill(); } } }); c.restore();
+    state.targets.forEach((t, i) => { let b = 0; if (!t.done && !t.optional) { const w = getTargetWorldPos(t), a = camera.position; for (const ob of state.obstacles) if (!ob.broken && ob.kind !== "wheel" && ob.kind !== "log" && obsHit(ob, a, w, state.simTime)) { b = 1; break; } halo[i] = (halo[i] || 0) + (b - (halo[i] || 0)) * 0.1; { const m = ghostOf(t), v = Math.max(0, halo[i]) * (0.5 + 0.1 * Math.sin(state.simTime * 2.2 + i)); m.opacity = v; m.visible = v > 0.02; }
+      if (halo[i] > 0.03) { const p = projectToScreen(w), A = halo[i] * (0.3 + 0.1 * Math.sin(state.simTime * 2.4 + i)), g = c.createRadialGradient(p.x, p.y, 2, p.x, p.y, 20); g.addColorStop(0, `rgba(255,226,160,${A})`); g.addColorStop(1, "rgba(255,226,160,0)"); c.fillStyle = g; c.beginPath(); c.arc(p.x, p.y, 20, 0, 7); c.fill(); } } }); c.restore();
   };
   // ============================================================================
-  // [모듈 9] 손과 팔: 뼈대 → 살(부드러운 합) → 껍질. 이음새 없는 한 덩어리로 빚는다
+  // [모듈 9] 주먹과 시네마틱. 주먹: 뼈대 → 살(부드러운 합) → 껍질. 이음새 없는 한 덩어리로 빚는다
   // ============================================================================
   const smin9 = (a, b, k) => { const h = Math.max(0, Math.min(1, 0.5 + 0.5 * (b - a) / k)); return b + (a - b) * h - k * h * (1 - h); };
   function capD(p, c) { const bx = c.b[0] - c.a[0], by = c.b[1] - c.a[1], bz = c.b[2] - c.a[2], x = p[0] - c.a[0], y = p[1] - c.a[1], z = p[2] - c.a[2], h = Math.max(0, Math.min(1, (x * bx + y * by + z * bz) / (bx * bx + by * by + bz * bz + 1e-12))); return Math.hypot(x - bx * h, y - by * h, z - bz * h) - (c.r0 + (c.r1 - c.r0) * h); }
@@ -5677,41 +5682,6 @@
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(NR, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); return g;
   }
   const chain = (pts, rs) => pts.slice(1).map((b, i) => ({ a: pts[i], b, r0: rs[i], r1: rs[i + 1] }));
-  const cSkin = new THREE.Color(0xe2a07c), cBlush = new THREE.Color(0xd07a5c), cHide = new THREE.Color(0x5a3420), cHideHi = new THREE.Color(0x8a5a36);
-  const handMat = rimLit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, emissive: 0x24120a, emissiveIntensity: 1 }), 0xb8ccf0, 3.2, 0.3), wearMat = rimLit(new THREE.MeshStandardMaterial({ vertexColors: true, map: TEX.cloth().map, normalMap: TEX.cloth().nrm, roughness: 0.88, side: THREE.DoubleSide }), 0xa8bcd8, 3, 0.26);
-  function buildHand(mesh, H, wrist, dir, box, glove) {
-    const K = H.fingers.map(F => F[0].a), J = H.fingers.map(F => F[1].a), d = dir.clone().normalize(), w = V3(...wrist), c = new THREE.Color();
-    const near = (p, q, r) => Math.max(0, 1 - Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) / r);
-    mesh.geometry = meshField(handField(H), box[0], box[1], 0.0029, (p, n) => {
-      c.copy(cSkin); let b = 0; K.concat(J).forEach(q => b = Math.max(b, near(p, q, 0.019))); c.lerp(cBlush, Math.min(0.55, b * 0.9));
-      if (glove) { let m = 9, fi = 0; H.fingers.forEach((F, i) => F.forEach((s, j) => { const e = capD(p, s); if (e < m) { m = e; fi = i; } })); const F = H.fingers[fi], a = F[0], t = ((p[0] - a.a[0]) * (a.b[0] - a.a[0]) + (p[1] - a.a[1]) * (a.b[1] - a.a[1]) + (p[2] - a.a[2]) * (a.b[2] - a.a[2])) / (Math.pow(a.b[0] - a.a[0], 2) + Math.pow(a.b[1] - a.a[1], 2) + Math.pow(a.b[2] - a.a[2], 2)); if (fi < 3 && m < 0.004 && t > 0.34) c.copy(t < 0.5 ? cHideHi : cHide); }
-      return c;
-    });
-    mesh.material = handMat; mesh.clear();
-    // 가죽 팔찌(토시) + 끈 + 주름 잡힌 소매
-    const up = V3(0, 1, 0), sd = d.clone().cross(up).normalize(), u2 = sd.clone().cross(d).normalize(), L = [], S = (v, th, r) => w.clone().addScaledVector(d, v).addScaledVector(sd, Math.cos(th) * r).addScaledVector(u2, Math.sin(th) * r * 0.84);
-    const tube = (a, b, fr, col, nu, nv, us) => { const g = gridG(nu, nv, (x, v) => { const q = S(mixN(a, b, v), x * 6.28318, fr(v, x * 6.28318)); return [q.x, q.y, q.z]; }, us || 3, us || 3), n = g.attributes.position.count, C = new Float32Array(n * 3), k = new THREE.Color(); for (let j = 0, i = 0; j <= nv; j++) for (let m = 0; m <= nu; m++, i++) { const f = col(j / nv, m / nu * 6.28318); k.setHex(f[0]).multiplyScalar(f[1]); C.set([k.r, k.g, k.b], i * 3); } g.setAttribute("color", new THREE.BufferAttribute(C, 3)); const M = new THREE.Mesh(g, wearMat); M.frustumCulled = false; mesh.add(M); };
-    const brR = v => mixN(0.0295, 0.0425, v) + 0.0016 * (Math.exp(-Math.pow(v / 0.05, 2)) + Math.exp(-Math.pow((1 - v) / 0.05, 2)));
-    tube(0.04, 0.2, (v, t) => brR(v) + 0.0007 * Math.sin(t * 3 + v * 11), (v, t) => [v < 0.055 || v > 0.945 ? 0x9a6c3e : 0x5c3a26, 0.86 + 0.14 * Math.sin(t * 2 + v * 5)], 28, 22, 2);
-    for (let i = 0; i < 5; i++) { const v0 = 0.12 + i * 0.16, a = 1.12, b = 2.02; [[a, b], [b, a]].forEach(([s, e]) => { const pts = []; for (let q = 0; q <= 6; q++) { const v = v0 + q / 6 * 0.13; pts.push(S(0.04 + v * 0.16, mixN(s, e, q / 6), brR(v) + 0.0016)); } L.push({ c: 0xd8b98a, g: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 8, 0.0015, 5, false) }); }); }
-    const lace = new THREE.Mesh(mergeGeos(L), handMat); lace.frustumCulled = false; mesh.add(lace);
-    const ridge = x => 1 - Math.abs(Math.sin(x)), fold = (v, t) => { const g = Math.exp(-v * 5.5); return 0.55 * g * ridge(v * 34 + 1.1 * Math.sin(t + 0.6) + 0.5 * Math.sin(t * 3 + 2)) + 0.62 * (0.35 + v) * ridge(t * 2 + v * 5.5 + 0.7 * Math.sin(t * 2 + v * 9)) + 0.3 * ridge(t * 3.5 - v * 7 + 1.3 * Math.sin(v * 6)) * v; };
-    tube(0.182, 0.98, (v, t) => mixN(0.047, 0.066, sstep(0, 0.07, v)) + v * 0.05 + (fold(v, t) - 0.35) * 0.0155 * sstep(0, 0.05, v) + (Math.sin(t) < 0 ? 0.02 * v * -Math.sin(t) : 0), (v, t) => [v < 0.012 ? 0xcfc0a0 : 0x7a6656, 0.3 + 0.86 * Math.min(1, fold(v, t) * 1.15) * sstep(0, 0.04, v) + (v < 0.012 ? 0.4 : 0)], 72, 90, 5);
-  }
-  { // 오른손: 가죽 골무를 낀 세 손가락이 시위를 걸어 당긴다
-    const kx = [-0.025, -0.003, 0.0185, 0.0375], px = [-0.0205, 0.0125, 0.0305, 0.0455], H = { palm: [], fingers: [] };
-    for (let i = 0; i < 4; i++) { const kn = [kx[i], 0.0135 - 0.0035 * Math.abs(i - 1.2), -0.052 + (i === 3 ? 0.008 : i === 0 ? 0.002 : 0)], L = i === 3; H.palm.push({ a: [-0.013 + i * 0.0095, 0.001, 0.002], b: kn, r0: 0.0135, r1: L ? 0.0098 : 0.0112 }); const pp = [px[i], L ? 0.008 : 0.0195, L ? -0.069 : -0.0815 + Math.abs(i - 1) * 0.003]; H.fingers.push(chain([kn, pp, [px[i] - 0.001, L ? -0.012 : -0.0015, L ? -0.0725 : -0.095], [px[i] - 0.001, L ? -0.0185 : -0.0135, L ? -0.056 : -0.0835]], L ? [0.0094, 0.0084, 0.0077, 0.007] : [0.0108, 0.0096, 0.0088, 0.0078])); }
-    H.palm.push({ a: [0, -0.001, 0.004], b: [0.024, -0.046, 0.088].map((v, i) => [0.3, -0.5, 1][i] * 0.075), r0: 0.0205, r1: 0.025 }, { a: [-0.012, -0.006, -0.012], b: [-0.031, -0.008, -0.03], r0: 0.0135, r1: 0.0128 });
-    H.fingers.push(chain([[-0.031, -0.008, -0.03], [-0.0375, -0.012, -0.055], [-0.0285, -0.0165, -0.075]], [0.0122, 0.0102, 0.0082]));
-    buildHand(drawHand, H, [0, 0, 0], V3(0.3, -0.5, 1), [[-0.062, -0.075, -0.115], [0.068, 0.045, 0.105]], true);
-  }
-  { // 왼손: 화살 왼편에서 줌통을 감아쥔다
-    const H = { palm: [], fingers: [] }, G = (t, R) => [0.018 + Math.sin(t * 0.01745) * R, -0.086 + Math.cos(t * 0.01745) * R], ox = -0.042;
-    for (let i = 0; i < 4; i++) { const x = -0.0215 - i * 0.0196, s = i === 3 ? 0.88 : i === 1 ? 1.03 : 1, P = (t, R, dx) => { const g = G(t, R * s); return [x + (dx || 0), g[0], g[1]]; }, kn = P(28, 0.041); H.palm.push({ a: [ox + 0.0135 - i * 0.009, 0.001, 0.002], b: kn, r0: 0.0138, r1: 0.0108 }); H.fingers.push(chain([kn, P(92, 0.0335), P(165, 0.0325, 0.001), P(225, 0.031, 0.002)], [0.0108 * s, 0.0098 * s, 0.009 * s, 0.008 * s])); }
-    H.palm.push({ a: [ox, -0.001, 0.004], b: [ox - 0.42 * 0.075, -0.62 * 0.075, 0.075], r0: 0.0205, r1: 0.025 }, { a: [ox + 0.012, -0.003, -0.014], b: [-0.016, 0.004, -0.034], r0: 0.0145, r1: 0.013 });
-    H.fingers.push(chain([[-0.016, 0.004, -0.034], [0.002, 0.002, -0.0555], [0.018, 0.003, -0.066]], [0.0125, 0.0104, 0.0084]));
-    buildHand(holdHand, H, [ox, 0, 0], V3(-0.42, -0.62, 1), [[-0.115, -0.085, -0.14], [0.04, 0.075, 0.11]], false);
-  }
   // 화살길에 걸리던 옥구슬은 빼고, 시위는 가는 명주실로
   jade.visible = false; strMatA.color.setHex(0xe0c79a); strMatA.opacity = 0.95; strMatB.opacity = 0.85;
   // 흑도의 주먹: 세운 자루를 감아쥔 손(가죽 장갑)
@@ -5722,6 +5692,79 @@
     H.fingers.push(chain([[-0.004, 0.026, -0.03], [-0.026, 0.04, -0.002], [-0.012, 0.043, 0.026]], [0.014, 0.012, 0.0095]));
     _fist = meshField(handField(H), [-0.052, -0.058, -0.1], [0.06, 0.07, 0.062], 0.0052, () => new THREE.Color(0x4a3226)); return fistGeo(mir);
   }
+  // ============================================================================
+  // 시네마틱 다섯 가지: 1 화살 뒤 추격 · 2 옆에서 나란히 · 3 표적 뒤에서 마주보기 · 4 하늘에서 내려보기 · 5 땅에 세운 고정 카메라
+  // 주머니에서 하나씩 꺼내 다섯 개가 다 나온 뒤에야 다시 섞는다(다시 켜도 직전 것은 피한다)
+  // ============================================================================
+  let camBag = [], camLast = 0; try { camLast = +localStorage.getItem("singung_cam") || 0; } catch (e) { }
+  function drawCam() { if (!camBag.length) { camBag = [1, 2, 3, 4, 5]; for (let i = 4; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [camBag[i], camBag[j]] = [camBag[j], camBag[i]]; } if (camBag[4] === camLast) camBag.unshift(camBag.pop()); } camLast = camBag.pop(); try { localStorage.setItem("singung_cam", camLast); } catch (e) { } return camLast; }
+  const _start9 = startBreakthroughCine;
+  startBreakthroughCine = function (t, p, k, a, b, cam) { _start9(t, p, k, a, b, cam || window.__cam || drawCam()); const c = state.cine; c.dir = null; state.lastCineCamType = c.camType; };
+  function setupDir(c) {
+    const T = c.targetPos, f = V3(T.x - BOW_LAUNCH_POS.x, 0, T.z - BOW_LAUNCH_POS.z).normalize(), lat = V3(-f.z, 0, f.x), tg = state.targets[c.targetIdx], S = Math.max(0.85, Math.min(2.2, tg.r * 2.7)); if (Math.abs(T.x) > 0.5 ? lat.x * T.x > 0 : Math.random() < 0.5) lat.negate();
+    const clear = p => state.obstacles.every(o => o.broken || !obsHit(o, p, T, state.simTime)), pick = L => L.find(clear) || L[0], at = (b, s, y) => T.clone().addScaledVector(f, b * S).addScaledVector(lat, s * S).setY(Math.max(0.35, T.y + y * S));
+    return { T, f, lat, S, big: Math.max(1, Math.abs(BOW_LAUNCH_POS.z - T.z) / 34), low: pick([at(-4.6, 1.5, -0.7), at(-3.4, 1.5, -0.5), at(-2.6, 1.7, -0.3), at(-2.2, -1.7, -0.3), at(-1.4, 2.4, 0)]), sideP: pick([at(-0.3, 3.6, 0.25), at(-0.3, -3.6, 0.25), at(0.8, 3.4, 0.4)]) };
+  }
+  const _cam9 = updateCameraAndBow, _lk9 = V3(0, 0, 0);
+  updateCameraAndBow = function (dt) {
+    _cam9(dt); const c = state.cine; if (state.phase !== "cinematic" || !c.active || c.camType === 1) return; const t = c.t, o = c.dir || (c.dir = setupDir(c)), { T, f, lat, S, big } = o, up = V3(0, 1, 0), P = camera.position; tipShockArc.visible = false; cineRushGroup.visible = false; cineHelices.forEach(h => { h.material.opacity = 0; });
+    if (t < 0.2) { P.copy(FP_POS); camera.lookAt(0, 1.45, -8); camera.fov = CONFIG.baseFov; } // 화살이 활을 떠나는 순간은 언제나 보여주고 끊어 넘긴다
+    else {
+      bowGroup.visible = false; const fly = t < 1.25, tip = fly ? cineTip(c, cineU(t)) : T, e = sstep(1.25, 2.5, t), k = sstep(0.2, 1.25, t);
+      if (c.camType === 2) { const m = tip.clone().addScaledVector(f, -0.45 * big), q = sstep(0.95, 1.25, t); P.copy(m).addScaledVector(lat, 3.1 * big).addScaledVector(up, 0.3 * big).lerp(o.sideP, q); _lk9.copy(m).addScaledVector(f, 0.3 * big).lerp(T, q); camera.fov = 48 + 8 * e; }
+      else if (c.camType === 3) { P.copy(T).addScaledVector(f, (2.3 + 1.5 * e) * S).addScaledVector(lat, (1.0 - 0.4 * k) * S); P.y = T.y + (0.45 + 0.35 * e) * S; _lk9.copy(T).lerp(tip, 0.16 * (1 - k)); _lk9.y = T.y - 0.05; camera.fov = 58 - 12 * k + 8 * e; }
+      else if (c.camType === 4) { P.copy(tip).addScaledVector(up, mixN(8.5, 5.2 * S, k)).addScaledVector(f, -1.4); _lk9.copy(tip).addScaledVector(f, 1.2); if (!fly) { P.copy(T).addScaledVector(up, 5.2 * S).addScaledVector(f, -1.4).lerp(T.clone().addScaledVector(f, -3.6 * S).addScaledVector(lat, 1.6 * S).addScaledVector(up, 2.1 * S), e); _lk9.copy(T).addScaledVector(f, 1.2 * (1 - e)); } camera.fov = 56; }
+      else { P.copy(o.low); _lk9.copy(T); _lk9.y += 0.25 * S; camera.fov = mixN(62, 50, k) - 14 * e; }
+      if (t > 1.25 && t < 1.5) { const a = 0.035 * Math.exp(-(t - 1.25) * 16) * S; P.y += Math.sin(t * 90) * a; }
+      P.y = Math.max(0.3, P.y); camera.up.set(0, 1, 0); camera.lookAt(_lk9);
+    }
+    camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+  };
+  window.__cams = n => { const r = []; for (let i = 0; i < n; i++) r.push(drawCam()); return r; };
+  // ============================================================================
+  // 달로 건너가기: 성적표 없이, 시선이 달로 오르고 달빛 속에서 다음 자리로 바뀐 뒤 같은 달에서 내려온다(한 호흡)
+  // ============================================================================
+  const WORDS = ["숨을 들이쉬고,\n천천히 내쉰다.", "방금 떠난 화살은\n이미 잊어도 좋다.", "마음이 고요하면\n달도 흔들리지 않는다.", "잘 쏘려 하지 말고\n그저 놓아라.", "바람이 지나간 자리에\n아무것도 남지 않았다.", "서두를 것 없다.\n밤은 길다.", "한 번의 숨,\n한 번의 화살.", "생각은 물결 같아서\n두면 가라앉는다.", "어깨를 내려놓거라.\n거기 하루가 얹혀 있다.", "멀리 보고,\n가까이 숨 쉬어라.", "소리가 멎은 뒤의\n고요를 들어라.", "손을 펴면\n놓지 못할 것이 없다."];
+  let words = [], cross = null; const SWAP = 2.0, DOWN = 3.0, DONE = 4.8;
+  document.head.insertAdjacentHTML("beforeend", "<style>#stageNote,#hintLine,#skipHint,.hud-top{transition:opacity .5s} .crossing #stageNote,.crossing #hintLine,.crossing #skipHint,.crossing .hud-top{opacity:0!important;pointer-events:none}</style>");
+  function bowl(f, vol, len) { try { const a = audio.ctx; if (!a || a.state !== "running" || audio.muted) return; [1, 2.71, 5.2].forEach((k, i) => { const o = a.createOscillator(), g = a.createGain(), n = a.currentTime; o.frequency.value = f * k; g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(vol / Math.pow(3, i), n + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, n + len / (1 + i * 0.7)); o.connect(g); g.connect(audio.master || a.destination); o.start(); o.stop(n + len); }); } catch (e) { } } // 싱잉볼 한 번
+  function startCross(next, again) {
+    if (!words.length) words = WORDS.slice().sort(() => Math.random() - 0.5); const N = getStageCfg(next), last = state.stageId === STAGES.length && !again;
+    cross = { t: 0, next, built: false, rate: 1, p: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov, word: again ? "괜찮다.\n다시 숨을 고르거라." : last ? "밤이 고요해졌다.\n언제든 다시 오거라." : words.pop(), sub: !again && (N.chapter !== getStageCfg(state.stageId).chapter) ? N.chapter.split(" · ")[1] : "", lesson: 0 };
+    endPanel.classList.remove("show"); document.body.classList.add("crossing"); bowl(196, 0.09, 5);
+  }
+  const _end9 = checkRoundEnd;
+  checkRoundEnd = function () { const f = state.failedReason; _end9(); if (state.phase === "roundOver" && !cross) startCross(f ? state.stageId : state.stageId < STAGES.length ? state.stageId + 1 : 1, !!f); };
+  const _build9 = buildStage;
+  buildStage = function (id) { if (cross && !cross.building) { cross = null; document.body.classList.remove("crossing"); } _build9(id); };
+  window.addEventListener("pointerdown", e => { if (cross && e.target === uiCanvas) { cross.rate = 3; e.stopImmediatePropagation(); e.preventDefault(); } }, true); // 건너가는 중에 누르면 빨리 지나간다
+  const _step9 = stepSim;
+  stepSim = function (dt) {
+    _step9(dt); const x = cross; if (!x) return; x.t += dt * x.rate;
+    if (!x.built && x.t >= SWAP) { x.built = true; x.t = SWAP; x.building = true; buildStage(x.next); x.building = false; if (lessonPanel.classList.contains("show")) { lessonPanel.classList.remove("show"); x.lesson = getStageCfg(x.next).lesson; } }
+    if (x.t >= DONE) { cross = null; document.body.classList.remove("crossing"); if (x.lesson) openLesson(x.lesson); }
+  };
+  const _mq = new THREE.Quaternion(), _mm = new THREE.Matrix4(), ease9 = u => u < 0 ? 0 : u > 1 ? 1 : u * u * u * (u * (u * 6 - 15) + 10);
+  const _cam10 = updateCameraAndBow;
+  updateCameraAndBow = function (dt) {
+    _cam10(dt); const x = cross; if (!x) return; const moon = moonSprite.position, up = V3(0, 1, 0);
+    if (!x.built) { const e = ease9(x.t / SWAP); bowGroup.visible = false; camera.position.copy(x.p); camera.position.y += 7 * e; _mq.setFromRotationMatrix(_mm.lookAt(camera.position, moon, up)); camera.quaternion.copy(x.q).slerp(_mq, ease9(x.t / SWAP * 1.15)); camera.fov = mixN(x.fov, 11, e); }
+    else { const e = ease9((x.t - DOWN) / (DONE - DOWN)), P = camera.position.clone(), Q = camera.quaternion.clone(), f = camera.fov; _mq.setFromRotationMatrix(_mm.lookAt(P, moon, up)); camera.quaternion.copy(_mq).slerp(Q, e); camera.fov = mixN(11, f, Math.pow(e, 0.7)); }
+    camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+  };
+  const _ov9 = drawOverlayUI;
+  drawOverlayUI = function () {
+    _ov9(); const x = cross; if (!x) return; const c = uiCtx, a = sstep(SWAP - 0.85, SWAP - 0.05, x.t) * (1 - sstep(DOWN, DOWN + 0.9, x.t)), w = sstep(SWAP - 0.35, SWAP + 0.15, x.t) * (1 - sstep(DOWN - 0.15, DOWN + 0.35, x.t)), red = getStageCfg(state.stageId).env === "heukru"; c.save(); c.scale(state.dpr, state.dpr);
+    const g = c.createRadialGradient(270, 480, 60, 270, 480, 620); g.addColorStop(0, red ? "#f6cdbb" : "#f7f0dc"); g.addColorStop(0.55, red ? "#e2a596" : "#e6e2d2"); g.addColorStop(1, red ? "#b06a68" : "#aebacb"); c.globalAlpha = a; c.fillStyle = g; c.fillRect(0, 0, VW, VH);
+    c.globalAlpha = w; c.textAlign = "center"; c.fillStyle = "#33302b"; c.font = "500 27px 'Gowun Batang','Nanum Myeongjo','Noto Serif KR',AppleMyungjo,Batang,serif"; x.word.split("\n").forEach((s, i) => c.fillText(s, 270, 462 + i * 44)); if (x.sub) { c.globalAlpha = w * 0.7; c.font = "500 18px 'Gowun Batang','Nanum Myeongjo','Noto Serif KR',AppleMyungjo,Batang,serif"; c.fillText(x.sub, 270, 590); } c.restore();
+  };
+  window.__cross = () => cross && { t: cross.t, next: cross.next, built: cross.built };
+  // 마지막 화살이 날아가는 동안, 그 거리를 조용히 한 줄로
+  const boName = m => { const n = Math.max(10, Math.round(m / 5) * 5), d = ["", "일", "이", "삼", "사", "오", "육", "칠", "팔", "구"], h = Math.floor(n / 100), t = Math.floor(n % 100 / 10), o = n % 10; return (h ? (h > 1 ? d[h] : "") + "백" : "") + (t ? (t > 1 ? d[t] : "") + "십" : "") + d[o] + " 보"; };
+  const _ov10 = drawOverlayUI;
+  drawOverlayUI = function () {
+    _ov10(); const c = state.cine; if (state.phase !== "cinematic" || !c.active) return; const a = sstep(0.3, 0.6, c.t) * (1 - sstep(1.15, 1.7, c.t)); if (a < 0.01) return; const x = uiCtx, m = BOW_LAUNCH_POS.distanceTo(c.targetPos) * 1.6; x.save(); x.scale(state.dpr, state.dpr); x.globalAlpha = a * 0.9; x.textAlign = "center"; x.fillStyle = "#f4ead2"; x.shadowColor = "rgba(10,16,30,.8)"; x.shadowBlur = 10; x.font = "500 26px 'Gowun Batang','Nanum Myeongjo','Noto Serif KR',AppleMyungjo,Batang,serif"; x.fillText(boName(m), 270, 800); x.restore();
+  };
   // ============================================================================
   // 메인 루프 + 자동 성능 낮춤 + window.__sg 검수 API
   // ============================================================================
