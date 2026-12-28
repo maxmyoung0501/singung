@@ -204,11 +204,11 @@
   .hint-line { text-shadow: 0 1px 3px #000, 0 0 6px rgba(0,0,0,.8); }
   * { scrollbar-width: thin; scrollbar-color: rgba(200,180,130,.45) transparent; }
 </style>
-<title>신궁백련 - 한지 위의 활쏘기</title>
+<title>무제</title>
 <meta name="description" content="먹으로 그린 고요한 풍경에서 활을 당기고, 놓고, 숨을 고르는 활쏘기 게임. 50관문, 설치와 가입 없이 바로.">
-<meta property="og:type" content="website"><meta property="og:title" content="신궁백련"><meta property="og:description" content="한지 위에 먹으로 그린 고요한 활쏘기. 50관문.">
+<meta property="og:type" content="website"><meta property="og:title" content="무제"><meta property="og:description" content="한지 위에 먹으로 그린 고요한 활쏘기. 50관문.">
 <meta property="og:url" content="https://maxmyoung0501.github.io/singung/"><meta property="og:image" content="https://maxmyoung0501.github.io/singung/share.jpg"><meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#c9c1b0"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="신궁백련"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#c9c1b0"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="무제"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
 <style>html,body{background:#d8d1c0}.stage{background:linear-gradient(#c2bbab 0 45%,#e6dfcd 55%)!important}.frame{box-shadow:none!important;background:#d8d1c0!important}@supports(height:100dvh){.frame{width:min(100vw,calc(100dvh*9/16))!important;height:min(100dvh,calc(100vw*16/9))!important}}</style>
 <script>if("serviceWorker" in navigator&&location.protocol==="https:")addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script>
@@ -263,7 +263,7 @@
     <div class="panel-overlay" id="selectPanel">
       <div class="select-card">
         <div class="select-head">
-          <h2>신궁백련 · 50관문</h2>
+          <h2>무제 · 50관문</h2>
           <button class="select-close" id="selectCloseBtn" type="button">닫기</button>
         </div>
         <div class="lake-map" id="lakeMap"></div>
@@ -368,7 +368,7 @@
   };
 
   // ============================================================================
-  // 신궁백련 · 달빛 사실풍 50관문 (25m -> 90m, 앞·중간·뒤 거리 혼합)
+  // 50관문 (25m -> 90m, 앞·중간·뒤 거리 혼합)
   // ============================================================================
   const STAGES = []; // 50관문은 그래픽/art8_stages.js 에서 채운다
 
@@ -3442,9 +3442,10 @@
     const reqTargetsHit = simRes.hits.filter(h => h.target && !h.target.optional && !h.target.done);
     const remainReq = state.reqTotal - state.doneCount;
     const isFinalShot = (reqTargetsHit.length > 0 && remainReq <= reqTargetsHit.length && !simRes.blockedObstacle);
+    const coveredHits = (!isFinalShot && window.__covered) ? simRes.hits.filter(h => h.target && !h.target.done && window.__covered(h.target)) : []; // 장애물 뒤 표적을 맞힌 발
 
-    if (isFinalShot) {
-      const mainH = reqTargetsHit[reqTargetsHit.length - 1];
+    if (isFinalShot || coveredHits.length > 0) {
+      const mainH = isFinalShot ? reqTargetsHit[reqTargetsHit.length - 1] : coveredHits[coveredHits.length - 1];
       const mainT = mainH.target;
       const cutPts = simRes.pathPoints.slice(0, Math.max(2, (mainH.uIdx || simRes.pathPoints.length - 1) + 1));
       state.cineDefer = simRes.hits.filter(h => h.target !== mainT).map(h => ({ h, u: h.uIdx / Math.max(1, mainH.uIdx) }));
@@ -3484,7 +3485,7 @@
       state.cleared[state.stageId] = 1;
       if (state.stageId >= state.unlockedStage && state.stageId < STAGES.length) state.unlockedStage = state.stageId + 1;
       saveProgress();
-      endTitle.textContent = state.stageId === STAGES.length ? "신궁 백련 · 흑루를 끄다" : `${state.stageId}관문 돌파`;
+      endTitle.textContent = state.stageId === STAGES.length ? "마지막 관문 돌파" : `${state.stageId}관문 돌파`;
       endSub.textContent = `${getStageCfg(state.stageId).label} · 쏜 화살 ${shots}발 (표적 ${state.reqTotal}개)`;
       nextBtn.textContent = state.stageId < STAGES.length ? "다음" : "처음부터";
       endPanel.classList.add("show");
@@ -3535,7 +3536,7 @@
       state.boatObj.position.x = bx;
       state.boatObj.rotation.z = Math.sin(state.simTime * 0.65) * 0.04;
     }
-    if (state.alarmActive && state.phase !== "roundOver") {
+    if (state.alarmActive && state.phase !== "roundOver" && state.phase !== "cinematic") {
       state.alarmTimer -= worldDt;
       if (state.alarmTimer <= 0) {
         state.alarmActive = false; state.alarmTimer = 0;
@@ -6128,6 +6129,129 @@
       if (E === "fortress") { const Y = 2.65, x0 = 1.05, x1 = 6.45, z0 = -65.25; [0.3, 0.58].forEach(y => { k.add("woodDk", boxG(x1 - x0, 0.07, 0.07), 3.75, Y + y, z0); [x0, x1].forEach(x => k.add("woodDk", boxG(0.07, 0.07, 3.5), x, Y + y, -67)); }); for (let i = 0; i <= 9; i++) k.add("woodDk", boxG(0.06, 0.6, 0.06), x0 + i * 0.6, Y + 0.3, z0); [-0.3, 0.3].forEach(a => k.add("wood", new THREE.TubeGeometry(new THREE.LineCurve3(V3(1.9 + a, 0, -64.2), V3(1.9 + a, 2.9, -65.2)), 1, 0.05, 6), 0, 0, 0)); for (let i = 1; i < 8; i++) k.add("ink", boxG(0.6, 0.05, 0.05), 1.9, i * 0.36, -64.2 - i * 0.124); [[-2.4, -1.45], [2.4, -1.45], [-2.4, 1.45], [2.4, 1.45]].forEach(([a, b]) => smear(envRoot, 3.75 + a, 0, -67 + b, 1.2, 0.8)); }
       k.done(envRoot); if (state.boatObj) { const b = state.boatObj, kb = new Kit(); [-1, 1].forEach(a => { const p = []; for (let i = 0; i <= 12; i++) { const u = i / 6 - 1; p.push(V3(u * 2.98, 0.42 + 0.42 * Math.pow(Math.abs(u), 3), a * (1.06 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u), 2.6)), 0.6) + 0.05))); } kb.add("ink", tubeG(p, 0.045, 20, 5), 0, 0, 0); }); kb.add("woodDk", new THREE.TubeGeometry(new THREE.LineCurve3(V3(2.0, 1.15, 0.2), V3(3.5, -0.1, 1.2)), 1, 0.045, 6), 0, 0, 0); [-0.9, 0.5].forEach(x => kb.add("wood", boxG(0.36, 0.07, 1.7), x, 0.5, 0)); kb.done(b); [[0, 1.15, 6.6, 0.5], [0.5, 1.75, 4.2, 0.3], [-0.7, 2.2, 2.6, 0.2]].forEach(([x, z, w, d]) => smear(b, x, 0.0, z, w, d)); } };
     const bs = buildStage; buildStage = function (id) { bs(id); if (HV !== 4) return; const s = getStageCfg(id).sky; if (s === "longmoon") moonSprite.position.x += 5.2; if (s === "heukru") moonSprite.position.x -= 7; }; }
+  // [가린표적시네마틱] 장애물 뒤 표적을 맞히면 마지막 발이 아니어도 시네마틱. 끝나면 활·화면을 되돌려 바로 다음 화살을 쏜다 (제나 작성, 클로드 보완)
+  window.__cineN = 0;
+
+  window.__covered = function (t) {
+    const tgt = (typeof t === "number") ? (state.targets && state.targets[t]) : t;
+    if (!tgt) return false;
+    const tp = getTargetWorldPos(tgt).clone();
+    const t0 = state.simTime || 0;
+    const obsList = state.obstacles || [];
+    for (let i = 0; i < obsList.length; i++) {
+      const ob = obsList[i];
+      if (!ob || ob.broken || ob.destroyed || (ob.grp && !ob.grp.visible) || (ob.solo && !ob.solo.visible)) continue;
+      if (!(tp.z < ob.z)) continue;
+      const solid = ob.kind === "wheel"
+        ? { ...ob, bw: (ob.r || 1) * 2, n: ob.n || 4, mo: ob.mo || { spd: 0, ph: 0 } }
+        : (ob.hole ? { ...ob, hole: null } : ob);
+      if (ob.mo) {
+        for (let k = -40; k <= 40; k++) {
+          const tm = t0 + k * 0.1;
+          if (obsHit(solid, BOW_LAUNCH_POS, tp, tm) || obsHit(solid, FP_POS, tp, tm)) return true;
+        }
+      } else {
+        if (obsHit(solid, BOW_LAUNCH_POS, tp, t0) || obsHit(solid, FP_POS, tp, t0)) return true;
+      }
+    }
+    return false;
+  };
+
+  let _inCine = false;
+
+  const _startCine = startBreakthroughCine;
+  startBreakthroughCine = function (targetObj, pathPts, techId, startNock, startTip, camOverride) {
+    window.__cineN = (window.__cineN || 0) + 1;
+    _inCine = true;
+    if (state.cine) state.cine.dir = null;
+    return _startCine.apply(this, arguments);
+  };
+
+  function flushCineDefer() {
+    const list = [];
+    if (state.cine && Array.isArray(state.cine.defer) && state.cine.defer.length) {
+      list.push(...state.cine.defer);
+      state.cine.defer = [];
+    }
+    if (Array.isArray(state.cineDefer) && state.cineDefer.length) {
+      list.push(...state.cineDefer);
+      state.cineDefer = [];
+    }
+    for (let i = 0; i < list.length; i++) {
+      const d = list[i];
+      if (d && d.h && d.h.obs) { if (!d.h.obs.broken) breakShield(d.h.obs); continue; }
+      const tgt = d && d.h ? d.h.target : (d && d.target ? d.target : null);
+      if (!tgt || tgt.done || (d && d.done)) continue;
+      completeTargetHit(tgt);
+    }
+  }
+
+  const _checkRoundEnd = checkRoundEnd;
+  checkRoundEnd = function () {
+    const wasCine = _inCine || state.phase === "cinematic" || (state.cine && state.cine.active);
+    _inCine = false;
+    if (wasCine) flushCineDefer();
+    const res = _checkRoundEnd.apply(this, arguments);
+    if (wasCine && state.phase === "ready") {
+      const c = state.cine;
+      if (c) {
+        c.active = false;
+        c.dir = null;
+        c.pt = null;
+        c.flashAlpha = 0;
+        c.shake = 0;
+      }
+      if (typeof rel !== "undefined") rel = null;
+      state.flight = null;
+      state.stringPtr = null;
+      state.fullDrawn = false;
+      state.turns = 0;
+      state.tech = "yuseong";
+      state.windDegTotal = 0;
+
+      flyingArrowMesh.visible = false;
+      moonTrailLine.visible = false;
+      tipShockArc.visible = true;
+      tipShockArc.material.opacity = 0;
+      cineHelices.forEach(h => { h.material.opacity = 0; });
+      trailMat1.opacity = 0;
+      arrowTrailA.scale.z = 1.0;
+      arrowTrailB.scale.z = 1.0;
+      cineHitLight.intensity = 0;
+      cineRushGroup.visible = false;
+      shockRing.visible = false;
+      if (typeof waterUniforms !== "undefined" && waterUniforms.uSplitStrength) {
+        waterUniforms.uSplitStrength.value = 0;
+      }
+
+      bowGroup.visible = true;
+      if (typeof nockedArrowMesh !== "undefined") nockedArrowMesh.visible = true;
+      if (typeof drawHand !== "undefined") drawHand.visible = true;
+
+      camera.up.set(0, 1, 0);
+      camera.position.copy(FP_POS);
+      camera.fov = CONFIG.baseFov;
+      camera.lookAt(0, 1.45, -8);
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld(true);
+
+      if (typeof moveObstacles === "function") moveObstacles(state.simTime);
+      if (typeof updateCameraAndBow === "function") {
+        updateCameraAndBow(0.016);
+        camera.up.set(0, 1, 0);
+        camera.fov = CONFIG.baseFov;
+        camera.updateProjectionMatrix();
+        camera.updateMatrixWorld(true);
+        bowGroup.visible = true;
+      }
+      updateHudDom();
+    }
+    return res;
+  };
+  // 시네마틱에서 활 자리로 돌아올 때 한지빛으로 짧게 이어 준다
+  let _back = 0; const _endBack = checkRoundEnd, _ovBack = drawOverlayUI;
+  checkRoundEnd = function () { const w = _inCine; const r = _endBack.apply(this, arguments); if (w && state.phase === "ready") _back = performance.now(); return r; };
+  drawOverlayUI = function () { _ovBack(); const k = 1 - (performance.now() - _back) / 420; if (!_back || k <= 0) return; const c = uiCtx; c.save(); c.scale(state.dpr, state.dpr); c.globalAlpha = 0.9 * k * k; c.fillStyle = "#e6dfcd"; c.fillRect(0, 0, VW, VH); c.restore(); };
   // [나가기] 다른 앱으로 넘어가거나 화면을 끄면 소리를 멈추고, 돌아오면 잇는다
   document.addEventListener("visibilitychange", () => { const c = audio.ctx; if (!c) return; (document.hidden ? c.suspend() : c.resume()).catch(() => { }); });
   // [모션블러] 튕기는 활채·시위, 나는 화살, 빠르게 움직이는 물체만 지나온 자리로 번진다. 풍경·풀·카메라 움직임에는 넣지 않는다(사용자 결정)

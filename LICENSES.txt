@@ -1,4 +1,4 @@
-신궁백련에 들어간 공개 소프트웨어
+무제에 들어간 공개 소프트웨어
 
 three.js r149
 Copyright 2010-2023 Three.js Authors
