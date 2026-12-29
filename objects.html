@@ -3,7 +3,7 @@
 <head><script>window.__LK=34;window.__OBJ=1;window.__CL=+(location.search.match(/cl=([0-5])/)||[0,4])[1]</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>무제</title>
+<title>Stillbow 止弓</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
   html, body {
@@ -226,7 +226,7 @@
     <div class="alarm-banner" id="alarmBanner">경종 발동까지 2.0초</div>
     <div class="tut-card hidden" id="tutCard"></div>
 
-    <div class="hint-line" id="hintLine">아래로 당기고, 겨눌 쪽으로 움직여 놓으세요 · 당기기 전에 원을 그리면 감깁니다</div>
+    <div class="hint-line" id="hintLine">아래로 당겨 겨누고 놓으세요 · 당긴 채 다른 손가락을 대면 넓게 보입니다</div>
     <div class="skip-hint" id="skipHint">눌러서 건너뛰기</div>
 
     <div class="panel-overlay" id="endPanel">
@@ -255,7 +255,7 @@
     <div class="panel-overlay" id="selectPanel">
       <div class="select-card">
         <div class="select-head">
-          <h2>무제 · 50관문</h2>
+          <h2>Stillbow 止弓</h2>
           <button class="select-close" id="selectCloseBtn" type="button">닫기</button>
         </div>
         <div class="lake-map" id="lakeMap"></div>
@@ -1386,7 +1386,7 @@
   function updateBowString(leftTip, nockPos, rightTip, twistTurns) {
     const segsPerHalf = 20;
     const ptsA = [], ptsB = [];
-    const ampBase = 0.0022 + Math.min(2.5, Math.abs(twistTurns)) * 0.0022;
+    const ampBase = 0.0005; // 확대 화면에서 줄이 구불거려 보이지 않게 거의 곧게
     const phaseTurns = (twistTurns === 0 ? 0.35 : twistTurns * 2.2) * Math.PI * 2;
     strMatB.color.setHex(Math.abs(twistTurns) >= 0.4 ? (twistTurns > 0 ? 0xffe08a : 0x7ae2ff) : 0xd2c4a8);
 
@@ -3835,6 +3835,15 @@
     updateHudDom();
   }
 
+  // 겨눔 확대(VZ): 조준 계산은 늘 같은 화면에서 하고, 보이는 화면만 확대한다. (cx,cy)=계산 화면의 겨눈 곳 → 확대 화면의 (270,400)
+  const VZ = { z: 1, w: 0, bw: 0, cx: 270, cy: 445, gx: 306, gy: 770, S: 0.36, F: VH * 0.5 / Math.tan(CONFIG.baseFov * Math.PI / 360), AX: 270, AY: 400 };
+  const vzS = () => [VZ.cx + (VZ.AX - VZ.cx) * VZ.w, VZ.cy + (VZ.AY - VZ.cy) * VZ.w];
+  const vzMap = (x, y) => { const s = vzS(); return [(x - VZ.cx) * VZ.z + s[0], (y - VZ.cy) * VZ.z + s[1]]; };
+  function bowAt(gx, gy, S) { // 확대 화면의 (gx,gy)에 활을 놓는다. 크기는 확대와 상관없이 S, 앞뒤 길이는 그대로라 원근이 산다
+    const s = vzS(), D = CONFIG.bowCamDist, d = new THREE.Vector3(0, 0.6, 17.8).normalize(), r = new THREE.Vector3(1, 0, 0), u = new THREE.Vector3().crossVectors(d, r); // 시네마틱 카메라가 움직여도 활은 늘 쏘는 사람 눈 기준
+    bowGroup.position.set(0, 2.05, 9.8).addScaledVector(d, -D).addScaledVector(r, ((gx - s[0]) / VZ.z + VZ.cx - VW * 0.5) / VZ.F * D).addScaledVector(u, (VH * 0.5 - (gy - s[1]) / VZ.z - VZ.cy) / VZ.F * D);
+    bowGroup.scale.set(S / VZ.z, S / VZ.z, S);
+  }
   function updateCameraAndBow(dt) {
     if (state.phase === "cinematic" && state.cine.active) {
       const c = state.cine;
@@ -4145,16 +4154,7 @@
     }
 
     const nockLocalBow = new THREE.Vector3(0, 0.090, 0.14 + p * 0.24);
-    const bowScale = CONFIG.bowScale;
-    bowGroup.scale.setScalar(bowScale);
-    const aimLiftNorm = (state.phase === "drawing" && state.pullStarted) ? (CONFIG.aimBaseY - state.aimY) : 0;
-    const aimSideNorm = (state.phase === "drawing" && state.pullStarted) ? (state.aimX - VW * 0.5) : 0;
-    const bowUpOff = CONFIG.bowCamUp + aimLiftNorm * 0.00042;
-    const bowRightOff = aimSideNorm * 0.00042;
-    bowGroup.position.copy(camera.position)
-      .addScaledVector(camDir, CONFIG.bowCamDist)
-      .addScaledVector(camUp, bowUpOff)
-      .addScaledVector(camRight, bowRightOff);
+    { const b = VZ.bw, a = vzMap(VZ.cx, VZ.cy), m = (p, q) => p + (q - p) * b; VZ.S = m(0.36, 0.6 * (0.7 + 0.3 * VZ.w)); VZ.gx = m(306, a[0] + 92 + 145 * Math.max(0, Math.min(1.2, state.bendV || 0))); VZ.gy = m(770, a[1] + 250); bowAt(VZ.gx, VZ.gy, VZ.S); }
 
     const fwdDir = aimRayDir.clone().normalize();
     let bowRight = new THREE.Vector3().crossVectors(fwdDir, camUp);
@@ -4163,7 +4163,7 @@
     const bowUp = new THREE.Vector3().crossVectors(bowRight, fwdDir).normalize();
     const qBase = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(bowRight, bowUp, fwdDir.clone().negate()));
     // 한 바퀴 감기 14° 기울기 (2바퀴 관일시/무회전 0° 바로 서기)
-    const tiltDeg = turnsAbs === 1 ? Math.sign(state.turns) * 14 : 0;
+    const tiltDeg = -90 + 3 - 5 * VZ.bw + (turnsAbs === 1 ? Math.sign(state.turns) * 14 : 0); // 활은 세워 잡고, 표적을 가리지 않게 윗고자를 오른쪽으로 살짝 눕힌다
     if (tiltDeg !== 0) {
       const qRoll = new THREE.Quaternion().setFromAxisAngle(fwdDir, tiltDeg * (Math.PI / 180));
       qBase.premultiply(qRoll);
@@ -4531,7 +4531,7 @@
     }
 
     // 2단계: 손가락이 가는 쪽으로 화살도 간다. 천천히 움직이면 더 섬세하게
-    const FULL = CONFIG.drawPullFullPx, mdt = Math.max(1, now - (state.moveT || now)), gain = 0.72 + 0.6 * Math.min(1, Math.hypot(dx, dy) / mdt / 0.9); state.moveT = now;
+    const FULL = CONFIG.drawPullFullPx, mdt = Math.max(1, now - (state.moveT || now)), gain = (0.72 + 0.6 * Math.min(1, Math.hypot(dx, dy) / mdt / 0.9)) / Math.pow(VZ.z, 0.75); state.moveT = now;
         if (!state.fullDrawn) {
       state.rawDragDown = Math.max(0, Math.min(FULL, state.rawDragDown + dy));
       if (state.rawDragDown >= FULL) state.fullDrawn = true;
@@ -5067,6 +5067,162 @@
   const smearMat = new THREE.MeshBasicMaterial({ map: smearTx, color: 0x4a4a50, alphaTest: 0.45, transparent: true, polygonOffset: true, polygonOffsetFactor: -3 }); smearMat.userData.lk = 1;
   const smearGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const smear = (g, x, y, z, w, d, ry) => { const m = new THREE.Mesh(smearGeo, smearMat); m.position.set(x, y + 0.026, z); m.scale.set(w, 1, d); m.rotation.y = ry || 0; m.renderOrder = -1; g.add(m); return m; };
+  // [글귀] 관문이 끝날 때 뜨는 말. 열 곳마다 열두 개, 다시 할 때 열 개 (제나 작성, 클로드 다듬음). 두 줄, 한 줄 16자 안쪽
+  const WORDS_CH = [
+    [
+      "물결이 잦아들 때까지\n그저 서 있어도 된다.",
+      "오래 쥔 주먹을\n이제 조금 펴 본다.",
+      "물 위에 뜬 달은\n건지려 하면 깨진다.",
+      "어깨가 무거워도\n시위는 당길 수 있다.",
+      "아무 말 없는 밤이\n오늘은 덜 버겁다.",
+      "물가에 앉은 새처럼\n숨을 고르는 중이다.",
+      "빗나간 화살보다\n떨리는 손끝을 본다.",
+      "호수는 깊지만\n바닥까지 볼 필요 없다.",
+      "젖은 갈대 소리에\n잠 못 든 밤이 묽어진다.",
+      "먼 길을 걸어왔으니\n오늘은 여기 머문다.",
+      "조롱박 하나 맞히는 데\n온 힘을 쓸 것 없다.",
+      "오늘 밤은 그저\n활을 잡은 것으로 됐다."
+    ],
+    [
+      "대나무는 속이 비어\n바람을 버텨 낸다.",
+      "대숲 그늘 아래선\n등을 기대도 좋다.",
+      "잎 스치는 소리에\n귀 안의 소음이 잦아든다.",
+      "부러지지 않으려\n휘어지는 법을 배운다.",
+      "풍경이 울릴 때마다\n생각 하나를 흘려보낸다.",
+      "돌아갈 집이 없어도\n발밑의 흙은 단단하다.",
+      "급하게 당긴 시위는\n손끝만 아프게 한다.",
+      "나뭇잎 틈으로 든 빛이\n차가운 손등을 데운다.",
+      "애써 지우려 하지 마라.\n잊힐 때가 되면 잊힌다.",
+      "활도 나무여서\n억지로 당기면 운다.",
+      "마디가 많은 줄기는\n쉽게 쓰러지지 않는다.",
+      "잠깐 눈을 감아도\n숲은 도망가지 않는다."
+    ],
+    [
+      "물소리가 너무 커서\n잡생각이 묻혀 버린다.",
+      "차가운 물보라가\n굳은 이마를 식혀 준다.",
+      "떨어지는 물줄기는\n망설이는 법이 없다.",
+      "어제의 피곤까지\n오늘 들고 오지 마라.",
+      "바위가 젖었다 마르듯\n몸도 조금씩 풀린다.",
+      "목인은 말이 없어서\n서툰 활을 탓하지 않는다.",
+      "땀인지 물방울인지\n몰라도 되는 시간이다.",
+      "팽팽하던 밧줄도\n끊고 나면 잠잠하다.",
+      "손에 남은 묵은 냄새가\n물안개에 씻겨 간다.",
+      "잘 맞힌 한 발보다\n고르게 쉰 숨이 낫다.",
+      "팔이 저릴 때쯤\n비로소 힘이 빠진다.",
+      "흘러간 물은\n다시 거슬러 오지 않는다."
+    ],
+    [
+      "바람을 이기려 말고\n그 결에 화살을 얹어라.",
+      "높은 곳에 서니\n가슴이 조금 트인다.",
+      "실이 풀린 연처럼\n쫓기던 마음도 멀어진다.",
+      "턱에 든 힘을 빼면\n시야가 훨씬 넓어진다.",
+      "구름이 어디로 가든\n묻지 않아도 보기 좋다.",
+      "절벽 끝 작은 풀도\n제 자리를 지키고 있다.",
+      "숨이 예전보다\n조금 더 깊게 들어온다.",
+      "과녁을 노려보지 않아도\n손은 이미 길을 안다.",
+      "귓가를 스치는 바람이\n오늘은 제법 시원하다.",
+      "멀리 보려 할수록\n발바닥이 편안해야 한다.",
+      "옷깃을 조금 풀었더니\n바람이 등까지 지나간다.",
+      "빈 하늘을 향해\n한 발쯤 빗나가도 좋다."
+    ],
+    [
+      "무너진 돌 위에도\n이끼는 조용히 자란다.",
+      "오래된 돌들은\n시간을 재촉하지 않는다.",
+      "금이 간 석탑도\n그늘은 여전히 넉넉하다.",
+      "부서진 담을 보고도\n예전만큼 아프지 않다.",
+      "돌계단에 앉아\n활시위를 쓸어 본다.",
+      "풀벌레 소리가\n저녁 온 줄을 알려 준다.",
+      "종소리가 멎은 뒤에\n여운이 더 오래 남는다.",
+      "잡초 자란 마당에도\n볕은 고르게 든다.",
+      "굳었던 어깨가\n제자리로 내려앉았다.",
+      "모난 돌조각도\n세월이 지나 둥글어졌다.",
+      "시위를 놓는 순간\n손가락이 가볍게 풀린다.",
+      "지나온 날이 저물어도\n내일은 아직 하얗다."
+    ],
+    [
+      "흰 숨이 허공에 떴다\n소리 없이 흩어진다.",
+      "눈이 소리를 덮어\n온 세상이 푹신하다.",
+      "찬 공기를 마시니\n머릿속이 맑아진다.",
+      "처마 끝 고드름이\n한 방울씩 녹아 내린다.",
+      "따뜻한 차 한 잔이면\n언 손끝이 금세 녹는다.",
+      "옥구슬 부서지는 소리가\n겨울 하늘처럼 맑다.",
+      "발자국을 감추려\n애쓸 필요는 없다.",
+      "솔가지가 눈을 털고\n다시 제 키로 선다.",
+      "스승의 말은 짧았지만\n겨울 내내 따뜻했다.",
+      "눈밭에 누운 화살은\n쉬고 있는 것 같다.",
+      "시린 바람 속에서도\n심장은 묵묵히 뛴다.",
+      "흰 종이에 먹 한 점처럼\n하루가 조용히 번진다."
+    ],
+    [
+      "등불이 켜진 골목은\n멀리서 봐도 따뜻하다.",
+      "사람들 웃음소리가\n이제는 낯설지 않다.",
+      "북적이는 소리 속에서\n내 숨결이 또렷하다.",
+      "따뜻한 저녁 냄새에\n오랜만에 배가 고프다.",
+      "기와지붕 위로\n달이 낮게 걸려 있다.",
+      "누군가의 평범한 밤이\n마음을 놓게 한다.",
+      "시끌벅적한 밤에도\n활 잡은 손은 차분하다.",
+      "붉은 초롱이 흔들려\n바람의 결이 보인다.",
+      "낯선 이의 걸음마저\n오늘은 반갑게 스친다.",
+      "작은 불빛 하나가\n긴 어둠을 밀어낸다.",
+      "서둘러 숨지 않아도\n아무도 묻지 않는 밤이다.",
+      "살아 있는 소리들이\n귓가에 가만히 머문다."
+    ],
+    [
+      "앞이 다 안 보여도\n한 걸음은 갈 수 있다.",
+      "안개는 감추는 게 아니라\n잠시 덮어 주는 것이다.",
+      "나룻배가 흔들려도\n강물이 아래서 받쳐 준다.",
+      "돌아오지 못한 이름을\n강물에 띄워 보낸다.",
+      "뱃머리 등불 하나 보고\n천천히 노를 젓는다.",
+      "못다 한 마음도\n물안개에 맡겨 두어라.",
+      "강 건너 빛이 희미해도\n분명히 거기 있다.",
+      "오래 묶인 매듭을\n힘 빼고 천천히 푼다.",
+      "어제의 나를\n더는 미워하지 않는다.",
+      "노 젓는 물소리가\n일정해서 편안하다.",
+      "안개가 걷히고 나면\n강은 생각보다 좁다.",
+      "건너온 물길은\n돌아보지 않아도 빛난다."
+    ],
+    [
+      "옛 그림자를 만나도\n예전처럼 떨리지 않는다.",
+      "성난 마음으로 쏜 활은\n나를 먼저 다치게 한다.",
+      "순라병 발소리가 멀어지자\n산바람이 다시 들린다.",
+      "횃불이 아무리 붉어도\n밤하늘은 여전히 고요하다.",
+      "예전에 들던 활과\n지금 활은 무게가 다르다.",
+      "어두운 산길을 지나며\n숨이 흐트러지지 않았다.",
+      "미워하는 일은\n생각보다 힘을 많이 쓴다.",
+      "높은 망루 너머로\n산능선이 부드럽게 눕는다.",
+      "지난날의 허물까지\n다 짊어질 수는 없다.",
+      "저들도 돌아갈 곳을\n잃은 채 남았을지 모른다.",
+      "밤이슬 내린 풀숲에\n발걸음이 조용하다.",
+      "거친 밤길 끝에도\n달빛은 똑같이 내린다."
+    ],
+    [
+      "붉은 기둥 위 달빛이\n생각보다 부드럽다.",
+      "여기까지 온 발걸음이\n예전보다 가볍다.",
+      "누각 마루에서 보니\n멀던 길도 한눈에 든다.",
+      "오래 무겁던 기억도\n이제는 이름만 남았다.",
+      "활을 내려놓아도\n손이 허전하지 않다.",
+      "처마 등불이 꺼져도\n동쪽 하늘이 밝아 온다.",
+      "살아남은 것을\n더는 미안해하지 않는다.",
+      "난간에 기대 쉬는 동안\n새벽바람이 지나간다.",
+      "끝을 보지 않아도\n하루는 다시 시작된다.",
+      "빈 시위를 한 번 튕겨\n남은 긴장을 털어 낸다.",
+      "어디로 갈지 몰라도\n마음이 불안하지 않다.",
+      "긴 밤을 건너왔으니\n이제 천천히 내려간다."
+    ]
+  ];
+  
+  const WORDS_AGAIN = [
+    "화살은 아직 넉넉하다.\n다시 한 번 당겨 보자.",
+    "빗나간 자국이 있어야\n다음 길이 보인다.",
+    "어깨를 한 번 털고\n천천히 다시 선다.",
+    "서두를 일 하나 없다.\n과녁은 그대로 있다.",
+    "방금 것은 연습이었다.\n이번엔 숨부터 고르자.",
+    "바람이 잠깐 장난쳤다.\n곧 다시 잠잠해진다.",
+    "손에 힘이 조금 갔다.\n가볍게 쥐고 다시 쏜다.",
+    "한 번에 맞히면\n이 밤이 너무 짧다.",
+    "빗나간 화살도\n고운 선을 그리고 갔다.",
+    "눈을 한 번 감았다 뜨고\n처음처럼 활을 든다."
+  ];
   // [기와지붕] 용마루는 진한 먹, 지붕면은 처마로 흐르는 기왓골 선. 눈 지붕은 처마 끝만 드러난다
   { const rp0 = roofParts; roofParts = function (kit, tileKey, w, d, h, y, snow) {
     if (w < 1.8) { const W = w / 2, D = d / 2, C = (a, b) => [0, 0.35, 0.7, 1].map(v => V3(a * W * v, y + h * 1.25 * Math.pow(1 - v, 1.35) + (v === 1 ? 0.03 : 0), b * D * v)); kit.add(snow ? "snow" : tileKey, new THREE.LatheGeometry([[0.03, 1.25], [0.35, 0.72], [0.7, 0.25], [1, 0.02], [1, -0.16], [0.8, -0.2]].map(p => new THREE.Vector2(p[0] * 1.4142, p[1])), 4), 0, y, 0, 0, Math.PI / 4, 0, W, h, D); [[1, 1], [1, -1], [-1, 1], [-1, -1], [0, 1], [0.5, 1], [-0.5, 1], [1, 0], [-1, 0]].forEach(([a, b]) => inkTube(kit, C(a, b), 0.016 + w * 0.006, 5)); kit.add("ink", new THREE.SphereGeometry(0.05 + w * 0.02, 8, 6), 0, y + h * 1.3, 0); return; }
@@ -5246,7 +5402,7 @@
     tipCapL.position.copy(leftTip); tipCapR.position.copy(rightTip); tipGlowL.position.copy(leftTip); tipGlowR.position.copy(rightTip);
     updateBowString(leftTip, _nock, rightTip, state.windDegTotal / 360);
     nockedArrowMesh.position.set(0, 0.082, z); const tw = nockedArrowMesh.visible; drawHand.visible = tw && dr; drawHand.position.set(0.004, 0.066, z + 0.082); holdHand.position.set(0, 0.052, 0.036);
-    { // 활을 세우되 화살의 연장선은 화면에서 반드시 겨눈 곳을 지난다
+    if (window.__OLDBOW) { // 옛 가로 활을 눕혀 보이던 기울임. 세로 활에서는 쓰지 않는다
       bowGroup.updateMatrixWorld(true); const P0 = bowGroup.localToWorld(V3(0, 0.082, 0)), f = V3(0, 0, -1).applyQuaternion(bowGroup.quaternion), n = P0.clone().sub(camera.position).normalize(), ax = n.cross(f).normalize(), q = new THREE.Quaternion().setFromAxisAngle(ax, 0.30);
       bowGroup.position.sub(P0).applyQuaternion(q).add(P0); bowGroup.quaternion.premultiply(q); } bowGroup.updateMatrixWorld(true);
   };
@@ -5329,13 +5485,13 @@
   const _release0 = releaseShot;
   releaseShot = function () {
     const e0 = Math.pow(Math.max(0, Math.min(1, state.pull)), 0.85), deg = state.windDegTotal, sh = state.shotsFired, aim = screenRayDir(state.aimX, state.aimY); _release0(); if (state.shotsFired === sh) return;
-    rel = { t: 0, e0, deg, pos: bowGroup.position.clone(), quat: bowGroup.quaternion.clone(), tip: null, q: null, trail: [], aim };
+    rel = { t: 0, e0, deg, gx: VZ.gx, gy: VZ.gy, S: VZ.S, z: VZ.z, pos: bowGroup.position.clone(), quat: bowGroup.quaternion.clone(), tip: null, q: null, trail: [], aim };
     nockedArrowMesh.visible = true; if (state.flight) state.flight.acc = -SNAP; flyingArrowMesh.visible = false; poseReleased();
     { const pp = state.cine.pathPts; rel.v0 = state.flight ? state.flight.vel.clone().normalize() : pp[1].clone().sub(pp[0]).normalize(); }
     if (state.phase === "cinematic") { state.cine.defer = state.cineDefer || []; state.cineDefer = []; state.cine.pt = null; }
   };
   function poseReleased() { // 시위가 튕기고, 활채가 떨고, 손이 뒤로 빠진다
-    const t = rel.t, back = sstep(0.5, 0.95, t), restP = bowGroup.position.clone(), restQ = bowGroup.quaternion.clone(), cine = state.phase === "cinematic"; if (cine || state.phase === "flying" || back < 1) { if (cine) { bowGroup.position.copy(rel.pos); bowGroup.quaternion.copy(rel.quat); } else { bowGroup.position.copy(rel.pos).lerp(restP, back); bowGroup.quaternion.copy(rel.quat).slerp(restQ, back); } }
+    const t = rel.t, back = sstep(0.5, 0.95, t), restP = bowGroup.position.clone(), restQ = bowGroup.quaternion.clone(), cine = state.phase === "cinematic"; if (rel.gx !== undefined) { const h = cine ? 0 : back; bowAt(rel.gx, rel.gy, rel.S); rel.pos.copy(bowGroup.position); bowAt(0, 0, mixN(rel.S, VZ.S, h)); bowGroup.position.copy(restP); } if (cine || state.phase === "flying" || back < 1) { if (cine) { bowGroup.position.copy(rel.pos); bowGroup.quaternion.copy(rel.quat); } else { bowGroup.position.copy(rel.pos).lerp(restP, back); bowGroup.quaternion.copy(rel.quat).slerp(restQ, back); } }
     const tt = Math.max(0, t - SNAP), e = t < SNAP ? rel.e0 * (1 - Math.pow(t / SNAP, 1.7)) : 0, osc = t < SNAP ? 0 : Math.sin(tt * 62) * Math.exp(-tt * 8), { leftTip, rightTip } = rebuildBowLimb(e + Math.max(0, osc) * 0.1, osc * 0.006), z = mixN(leftTip.z, 0.56, e) - osc * 0.05;
     tipCapL.position.copy(leftTip); tipCapR.position.copy(rightTip); tipGlowL.position.copy(leftTip); tipGlowR.position.copy(rightTip); updateBowString(leftTip, V3(0, 0.074, z), rightTip, rel.deg / 360 * (1 - sstep(0, 0.3, t)));
     const fly = t < SNAP; if (state.phase !== "ready" || fly) { nockedArrowMesh.visible = fly; nockedArrowMesh.position.set(0, 0.082, z); }
@@ -5345,8 +5501,8 @@
   }
   const offAt = s => { if (!rel || !rel.tip) return V3(0, 0, 0); const o = rel.tip.clone().sub(BOW_LAUNCH_POS).multiplyScalar(1 - sstep(0, 18, s)); if (rel.v0 && s > 0 && s < 14) { if (!rel.w) rel.w = (rel.aim || rel.v0).clone().sub(rel.v0); o.addScaledVector(rel.w, s * Math.pow(1 - s / 14, 2)); } return o; }; // 겨눈 쪽으로 곧게 떠난다. 감은 화살만 그 뒤에 휜다
   function placeFly(tip, dir, s, big, spin) { // 촉 끝을 기준으로 놓는다. 활에 걸린 크기·각도에서 이어진다
-    const d0 = rel && rel.q ? ZF.clone().applyQuaternion(rel.q) : dir.clone(), d = d0.clone().lerp(dir, sstep(0, 1.6, s)).normalize(), q = new THREE.Quaternion().setFromUnitVectors(d0, d); if (rel && rel.q) q.multiply(rel.q); else q.setFromUnitVectors(ZF, d); const sc = mixN(CONFIG.bowScale * NOCK_L / FLY_L, Math.min(big, 1.5) * 1.25, sstep(0, 7, s));
-    flyingArrowMesh.quaternion.copy(q); flyingArrowMesh.rotateZ(spin); { const fat = state.phase === "flying" ? 1 + 1.7 * sstep(1, 9, s) + 1.4 * sstep(10, 34, s) : 1; flyingArrowMesh.scale.set(sc * fat, sc * fat, sc); } flyingArrowMesh.position.copy(tip).addScaledVector(d, -FLY_L * sc); lastTip.copy(tip); lastDir.copy(d); lastSc = sc;
+    const d0 = rel && rel.q ? ZF.clone().applyQuaternion(rel.q) : dir.clone(), d = d0.clone().lerp(dir, sstep(0, 1.6, s)).normalize(), q = new THREE.Quaternion().setFromUnitVectors(d0, d); if (rel && rel.q) q.multiply(rel.q); else q.setFromUnitVectors(ZF, d); const S0 = rel && rel.S || 0.6, thin = 1 / (rel && rel.z || 1), sc = mixN(S0 * NOCK_L / FLY_L, Math.min(big, 1.5) * 1.25, sstep(0, 7, s));
+    flyingArrowMesh.quaternion.copy(q); flyingArrowMesh.rotateZ(spin); { const fat = state.phase === "flying" ? 1 + 1.7 * sstep(1, 9, s) + 1.4 * sstep(10, 34, s) : 1; { const th = mixN(thin, 1, sstep(0, 7, s)); flyingArrowMesh.scale.set(sc * fat * th, sc * fat * th, sc); }; } flyingArrowMesh.position.copy(tip).addScaledVector(d, -FLY_L * sc); lastTip.copy(tip); lastDir.copy(d); lastSc = sc;
   }
   // --- 시네마틱: 활을 떠나는 순간을 먼저 보여주고, 그다음 카메라가 따라붙는다 ---
   cineU = t => t < SNAP ? 0 : Math.min(1, flightDist(t - SNAP) / flightDist(1.25 - SNAP)); // 평소 비행과 같은 빠르기 흐름
@@ -5782,12 +5938,15 @@
   // 달로 건너가기: 성적표 없이, 시선이 달로 오르고 달빛 속에서 다음 자리로 바뀐 뒤 같은 달에서 내려온다(한 호흡)
   // ============================================================================
   const WORDS = ["숨을 들이쉬고,\n천천히 내쉰다.", "방금 떠난 화살은\n이미 잊어도 좋다.", "마음이 고요하면\n달도 흔들리지 않는다.", "잘 쏘려 하지 말고\n그저 놓아라.", "바람이 지나간 자리에\n아무것도 남지 않았다.", "서두를 것 없다.\n밤은 길다.", "한 번의 숨,\n한 번의 화살.", "생각은 물결 같아서\n두면 가라앉는다.", "어깨를 내려놓거라.\n거기 하루가 얹혀 있다.", "멀리 보고,\n가까이 숨 쉬어라.", "소리가 멎은 뒤의\n고요를 들어라.", "손을 펴면\n놓지 못할 것이 없다."];
-  let words = [], cross = null; const SWAP = 2.0, DOWN = 3.0, DONE = 4.8;
+  let cross = null; const SWAP = 2.0, DOWN = 4.0, DONE = 5.7; // 글이 두 줄이라 읽을 틈을 준다. 누르면 빨리 지나간다
+  // 그 장의 글을 한 번씩 다 꺼낸 뒤에 다시 섞는다(껐다 켜도 이어진다). 네 번에 한 번은 어디서나 어울리는 글
+  const wordBag = (() => { let B = {}; try { B = JSON.parse(localStorage.getItem("singung_words") || "{}"); } catch (e) { } return (key, list) => { let b = B[key]; if (!Array.isArray(b) || !b.length || b.some(i => i >= list.length)) { b = list.map((_, i) => i); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } } const r = list[b.pop()]; B[key] = b; try { localStorage.setItem("singung_words", JSON.stringify(B)); } catch (e) { } return r; }; })();
+  const pickWord = again => again ? wordBag("again", WORDS_AGAIN) : Math.random() < 0.25 ? wordBag("any", WORDS) : wordBag("c" + Math.floor((state.stageId - 1) / 5), WORDS_CH[Math.floor((state.stageId - 1) / 5)] || WORDS);
   document.head.insertAdjacentHTML("beforeend", "<style>#stageNote,#hintLine,#skipHint,.hud-top{transition:opacity .5s} .crossing #stageNote,.crossing #hintLine,.crossing #skipHint,.crossing .hud-top{opacity:0!important;pointer-events:none}</style>");
   function bowl(f, vol, len) { try { const a = audio.ctx; if (!a || a.state !== "running" || audio.muted) return; [1, 2.71, 5.2].forEach((k, i) => { const o = a.createOscillator(), g = a.createGain(), n = a.currentTime; o.frequency.value = f * k; g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(vol / Math.pow(3, i), n + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, n + len / (1 + i * 0.7)); o.connect(g); g.connect(audio.master || a.destination); o.start(); o.stop(n + len); }); } catch (e) { } } // 싱잉볼 한 번
   function startCross(next, again) {
-    if (!words.length) words = WORDS.slice().sort(() => Math.random() - 0.5); const N = getStageCfg(next), last = state.stageId === STAGES.length && !again;
-    cross = { t: 0, next, built: false, rate: 1, p: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov, word: again ? "괜찮다.\n다시 숨을 고르거라." : last ? "밤이 고요해졌다.\n언제든 다시 오거라." : words.pop(), sub: !again && (N.chapter !== getStageCfg(state.stageId).chapter) ? N.chapter.split(" · ")[1] : "", lesson: 0 };
+    const N = getStageCfg(next), last = state.stageId === STAGES.length && !again;
+    cross = { t: 0, next, built: false, rate: 1, p: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov, word: again ? pickWord(true) : last ? "밤이 고요해졌다.\n언제든 다시 오거라." : pickWord(), sub: !again && (N.chapter !== getStageCfg(state.stageId).chapter) ? N.chapter.split(" · ")[1] : "", lesson: 0 };
     endPanel.classList.remove("show"); document.body.classList.add("crossing"); bowl(196, 0.09, 5);
   }
   const _end9 = checkRoundEnd;
@@ -5974,25 +6133,26 @@
       #endif
       #if HV==4
         {
-        vec2 wb=(vec2(n(u*vec2(26.,46.)),n(u*vec2(26.,46.)+9.))-.5)*.00195; vec2 q=u+wb; vec3 k=ku(q,5.); float l=lu(k),z=Z(q); bool s=sk(q); vec2 A=vec2(1.,1.7778); float pa=fb(u*A*7.), gr=n(u*A*320.)*.5+n(u*A*vec2(60.,400.))*.5; vec3 pap=vec3(.925,.895,.825)*(.965+.05*gr)-(1.-pa)*.03;
-        float ink; if(s){ float md=length((u-uMs.xy)*vec2(1.,1.7778)); ink=.10+.30*exp(-pow(max(md-.075,0.)*4.2,1.5))*smoothstep(.066,.074,md)*(.6+.7*pa)+.12*smoothstep(.6,1.,u.y)*pa; ink*=smoothstep(.060,.070,md)*.95+.0; float mt=1.-smoothstep(.52,.70,u.y); ink+=mt*(.30-smoothstep(.08,.26,l)*.30)*(.5+pa*.8); }
-        else { float far=exp(-z*.017); ink=(1.-smoothstep(.02,.46,l))*(.30+.62*far)*(.72+.5*pa); ink=floor(ink*5.+.5+(pa-.5)*1.3)/5.*.6+ink*.4; ink*=1.-.55*exp(-pow((u.y-.50)*13.,2.)); vec2 e1=1./uDz,qs=(floor(q*uDz)+.5)*e1; vec3 p0=P3(qs),dx=P3(qs+vec2(e1.x,0.))-p0,dx2=p0-P3(qs-vec2(e1.x,0.)),dy=P3(qs+vec2(0.,e1.y))-p0,dy2=p0-P3(qs-vec2(0.,e1.y)); vec3 wn=normalize((cW*vec4(cross(abs(dx.z)<abs(dx2.z)?dx:dx2,abs(dy.z)<abs(dy2.z)?dy:dy2),0.)).xyz), wp=(cW*vec4(p0,1.)).xyz; float leaf=step(texture2D(tScene,q).a,.9); float ro=abs(wn.y)>.6?rough(wp.xz,z,9.):rough(vec2(wp.y,wp.x+wp.z),z,17.)*.8; if(leaf<.5){ bool fl=abs(wn.y)>.6; float w0=fl?smoothstep(.20,.36,ink):smoothstep(.10,.30,ink); ink=mix(ink,ink*w0,fl?1.:.6); float w9=smoothstep(.2,.5,S(q).r-S(q).b), o9=texture2D(tScene,q).a; ink+=ro*(1.-w9*.85)*(1.+.7*step(.91,o9)*step(o9,.965))*(.62+.3*ink)*exp(-z*.016); } }
-        float ed=max(edge(q,1.3),edge(q+.0012,2.2)*.7)*(.55+.9*n(u*vec2(60.,90.)))*exp(-z*.008); float oa=texture2D(tScene,q).a, ob=step(.91,oa)*step(oa,.965), ik=step(.84,oa)*step(oa,.905), wt=step(.978,oa)*step(oa,.992); ink*=1.-wt*.5; ink=max(ink,ik*(.95-lu(S(q))*1.3)*(.55+.45*exp(-z*.012))*(.8+.35*n(u*vec2(70.,120.)))); ink=max(ink,ob*(.07+.05*pa)); ed=max(ed,ob*max(edge(q,1.5),edge(q+.0013,2.8)*.9)*(.7+.5*n(u*vec2(60.,90.))));
+        vec2 wb=(vec2(n(u*vec2(26.,46.)),n(u*vec2(26.,46.)+9.))-.5)*.0011; vec2 q=u+wb; vec3 k=ku(q,2.2); float l=lu(k),z=Z(q); bool s=sk(q); vec2 A=vec2(1.,1.7778); float pa=fb(u*A*7.), gr=n(u*A*320.)*.5+n(u*A*vec2(60.,400.))*.5; vec3 pap=vec3(.962,.944,.900)*(.975+.035*gr)-(1.-pa)*.012; float o1=texture2D(tScene,q).a; bool gd=false; vec3 wq=vec3(0.);
+        float ink; if(s){ float md=length((u-uMs.xy)*vec2(1.,1.7778)); ink=.015+.26*exp(-pow(max(md-.075,0.)*6.5,1.2))*smoothstep(.069,.073,md)*(.45+.9*pa)+.05*smoothstep(.6,1.,u.y)*pa; ink*=smoothstep(.064,.069,md); float mt=1.-smoothstep(.52,.70,u.y); ink+=mt*(.30-smoothstep(.08,.26,l)*.30)*(.4+pa*.7); }
+        else { float far=exp(-z*.017); ink=(1.-smoothstep(.02,.40,l))*(.34+.72*far)*(.80+.35*pa); ink=floor(ink*4.+.5+(pa-.5)*.7)/4.*.75+ink*.25; ink=ink<.30?ink*.45:mix(ink,smoothstep(.12,.88,ink),.7); ink*=1.-.55*exp(-pow((u.y-.50)*13.,2.)); vec2 e1=1./uDz,qs=(floor(q*uDz)+.5)*e1; vec3 p0=P3(qs),dx=P3(qs+vec2(e1.x,0.))-p0,dx2=p0-P3(qs-vec2(e1.x,0.)),dy=P3(qs+vec2(0.,e1.y))-p0,dy2=p0-P3(qs-vec2(0.,e1.y)); vec3 wn=normalize((cW*vec4(cross(abs(dx.z)<abs(dx2.z)?dx:dx2,abs(dy.z)<abs(dy2.z)?dy:dy2),0.)).xyz), wp=(cW*vec4(p0,1.)).xyz; float leaf=step(texture2D(tScene,q).a,.9); wq=wp; gd=abs(wn.y)>.6; float ro=abs(wn.y)>.6?rough(wp.xz,z,9.):rough(vec2(wp.y,wp.x+wp.z),z,17.)*.8; if(leaf<.5){ bool fl=abs(wn.y)>.6; float w0=fl?smoothstep(.20,.36,ink):smoothstep(.10,.30,ink); ink=mix(ink,ink*w0,fl?1.:.6); float w9=smoothstep(.2,.5,S(q).r-S(q).b), o9=texture2D(tScene,q).a; ink+=ro*(1.-w9*.85)*(1.+.7*step(.91,o9)*step(o9,.965))*(fl?.62+.3*ink:.95)*exp(-z*(fl?.016:.009)); } }
+        float ed=max(edge(q,1.3),edge(q+.0012,2.2)*.7)*(.8+.45*n(u*vec2(60.,90.)))*exp(-z*.0045); float oa=texture2D(tScene,q).a, ob=step(.91,oa)*step(oa,.965), ik=step(.84,oa)*step(oa,.905), wt=step(.978,oa)*step(oa,.992); ink*=1.-wt*.5; ink=max(ink,ik*(.95-lu(S(q))*1.3)*(.55+.45*exp(-z*.012))*(.8+.35*n(u*vec2(70.,120.)))); ink=max(ink,ob*(.07+.05*pa)); ed=max(ed,ob*max(edge(q,1.5),edge(q+.0013,2.8)*.9)*(.7+.5*n(u*vec2(60.,90.))));
         #if CL>0
         { float nr=0.; for(int i=0;i<8;i++){float a=float(i)*.7854; vec2 d=vec2(cos(a),sin(a))*(2.+float(i&1)*2.2)/vec2(540.,960.); nr=max(nr,max(oM(u+d),hh(u+d)));} ed*=1.-nr; }
         #endif
-        float dry=smoothstep(.25,.62,gr+ink*.5); ink=max(ink*mix(.86,1.,dry),ed*.92); o=mix(pap,vec3(.075,.08,.10),clamp(ink,0.,.95)); vec3 sc=S(q); float wm=smoothstep(.16,.5,sc.r-sc.b)*(s?0.:1.)*smoothstep(.45,.8,lu(sc)+.2); wm*=(1.-wt*.6)*(1.-ik); o=mix(o,pap*vec3(.98,.55,.22)*(.85+.3*pa),wm*.42); o*=1.-.12*smoothstep(.35,.8,length(u-.5));
+        float dry=smoothstep(.25,.62,gr+ink*.5); ink=max(ink*mix(.86,1.,dry),ed*.92); if(!s&&!gd&&o1>.99&&z<120.){ float ws=smoothstep(.40,.62,fb(wq.xy*vec2(.32,.42)+wq.z*.21+3.))*(1.-smoothstep(60.,120.,z)*.6); pap=mix(pap,vec3(.83,.655,.55),ws*.62); } // 산수화처럼 바위와 벽에 엷은 붉은 흙빛
+        o=mix(pap,vec3(.045,.045,.06),clamp(ink,0.,.97)); vec3 sc=S(q); float wm=smoothstep(.16,.5,sc.r-sc.b)*(s?0.:1.)*smoothstep(.45,.8,lu(sc)+.2); wm*=(1.-wt*.6)*(1.-ik); o=mix(o,pap*vec3(.98,.55,.22)*(.85+.3*pa),wm*.42); o*=1.-.12*smoothstep(.35,.8,length(u-.5));
         }
       #endif
       #if CL>0
-        { vec2 e=1./vec2(540.,960.); vec3 pp=vec3(.925,.895,.825)*(.975+.04*n(u*vec2(300.,533.))); const vec4 K=`+["","vec4(1.25,.10,1.,.86)","vec4(2.5,.06,1.12,.95)","vec4(.95,.12,.92,.62)","vec4(1.15,.16,1.1,.92)","vec4(1.25,.10,1.12,.90)"][CL]+`; // 선 굵기, 배경 옅게, 채도, 선 진하기
+        { vec2 e=1./vec2(540.,960.); vec3 pp=vec3(.925,.895,.825)*(.975+.04*n(u*vec2(300.,533.))); const vec4 K=`+["","vec4(1.25,.10,1.,.86)","vec4(2.5,.06,1.12,.95)","vec4(.95,.12,.92,.62)","vec4(1.15,.0,1.1,.95)","vec4(1.25,.10,1.12,.90)"][CL]+`; // 선 굵기, 배경 옅게, 채도, 선 진하기
           o=mix(o,pp,K.y*step(.01,1.-hh(u)));
           float ho=0.,oo=0.,hb=hh(u)*2.,ob=oM(u)*2.; for(int i=0;i<16;i++){float a=float(i)*2.39996, r=sqrt((float(i)+.5)/16.); vec2 d=vec2(cos(a),sin(a))*r*e; ho+=hh(u+d*(K.x+.35)); oo+=oM(u+d*(K.x+.1)); if(i<6){hb+=hh(u+d*.9);ob+=oM(u+d*.9);} } ho/=16.; oo/=16.; hb=smoothstep(.3,.7,hb/8.); ob=smoothstep(.3,.7,ob/8.);
           #if CL==5
           { float ha=0.; for(int i=0;i<20;i++){float a=float(i)*2.39996, r=sqrt((float(i)+.5)/20.)*7.5; vec2 d=vec2(cos(a),sin(a))*r*e; ha+=max(hh(u+d),oM(u+d));} o=mix(o,pp*1.03,smoothstep(.01,.22,ha/20.)*.96*(1.-step(.83,texture2D(tScene,u).a)*step(texture2D(tScene,u).a,.925))); }
           #endif
           vec3 inkc=vec3(.055,.05,.06); float zz=Z(u), ie=edge(u,.75)*step(zz,130.);
-          { float L=lu(S(u)), st=smoothstep(.055,.075,L)*.5+smoothstep(.17,.20,L)*.5; vec3 f=`+["","mix(vec3(.40,.39,.385),vec3(.76,.735,.68),st)","vec3(.56,.54,.50)","mix(vec3(.56,.52,.47),vec3(.83,.79,.71),st)","mix(vec3(.10,.10,.115),vec3(.23,.23,.245),st)","mix(vec3(.50,.485,.465),vec3(.87,.845,.785),st)"][CL]+`; if(CL==4)f=mix(f,vec3(.47,.465,.455),smoothstep(26.,60.,zz)*.95); f=mix(f,CL==4?vec3(.62,.60,.56):inkc,ie*.8); o=mix(o,inkc,smoothstep(.03,.22,oo)*(1.-ob)*K.w); o=mix(o,f,ob); }
+          { float L=lu(S(u)), st=smoothstep(.055,.075,L)*.5+smoothstep(.17,.20,L)*.5; vec3 f=`+["","mix(vec3(.40,.39,.385),vec3(.76,.735,.68),st)","vec3(.56,.54,.50)","mix(vec3(.56,.52,.47),vec3(.83,.79,.71),st)","mix(vec3(.10,.10,.115),vec3(.23,.23,.245),st)","mix(vec3(.50,.485,.465),vec3(.87,.845,.785),st)"][CL]+`; if(CL==4)f=mix(S(u),pp,smoothstep(34.,90.,zz)*.22); f=mix(f,inkc,ie*(CL==4?.72*(1.-smoothstep(40.,90.,zz)*.5):.8)); o=mix(o,inkc,smoothstep(.03,.22,oo)*(1.-ob)*K.w); o=mix(o,f,ob); }
           vec3 hc=sat(ac(texture2D(tScene,u).rgb),K.z*1.02); hc=mix(hc,inkc,ie*step(.9,hh(u))*(CL==3?.35:.6)*(1.-smoothstep(25.,60.,zz)));
           vec3 lc=CL==3?vec3(.20,.13,.10):inkc; o=mix(o,lc,smoothstep(.03,.20,ho)*(1.-hb)*K.w); o=mix(o,hc,hb); }
       #elif HV>0
@@ -6035,7 +6195,7 @@
           if (f.flat) { f.m.position.copy(f.p); f.m.rotation.set(-Math.PI / 2, 0, Math.atan2(-f.d.z, f.d.x)); } else { a1.copy(camera.position).sub(f.p).normalize(); a2.copy(f.d).addScaledVector(a1, -f.d.dot(a1)); if (a2.length() < 0.25) a2.addScaledVector(V3(0.75, 0.66, 0).applyQuaternion(camera.quaternion), 0.6); a2.normalize(); a3.crossVectors(a1, a2); f.m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(a2, a3, a1)); f.m.position.copy(f.p).addScaledVector(a1, -0.12).addScaledVector(a2, f.size * 0.2); f.m.position.y -= 0.12 * t * t * f.size; } }
         const on = flyingArrowMesh.visible && (state.phase === "flying" || state.phase === "cinematic"); if (!on) H = []; else { const p = flyingArrowMesh.getWorldPosition(V3()); if (!H.length || H[H.length - 1][0].distanceToSquared(p) > 1e-5) { if (H.length && H[H.length - 1][0].distanceTo(p) > 6) H = []; H.push([p, T]); } while (H.length && T - H[0][1] > 0.28) H.shift(); }
         trail.visible = !window.__CL && H.length > 2; /* 또렷한 그림체에서는 c_모션블러가 꼬리를 대신한다 */ if (trail.visible) { for (let i = 0; i < N; i++) { const f = i / (N - 1) * (H.length - 1), j = Math.min(H.length - 2, Math.floor(f)); a1.lerpVectors(H[j][0], H[j + 1][0], f - j); a2.subVectors(H[j + 1][0], H[j][0]).normalize(); a3.copy(camera.position).sub(a1); const zz = a3.length(), w = Math.max(0.013, 2.0 * zz / 1131) * (0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, i / (N - 1) * 0.72 + 0.1))); a3.normalize().cross(a2).normalize().multiplyScalar(w); tp.set([a1.x + a3.x, a1.y + a3.y, a1.z + a3.z, a1.x - a3.x, a1.y - a3.y, a1.z - a3.z], i * 6); } tg.attributes.position.needsUpdate = true; }
-        state.targets.forEach(t => { const g = t.ghost && t.ghost.material || t.ghost; if (g && g.isMaterial && !g.userData.pg) { g.userData.pg = 1; g.userData.ka = 1; g.color.setHex(0x3a3d46); g.blending = THREE.NoBlending; g.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace("#include <output_fragment>", "#include <output_fragment>\n { vec2 f=gl_FragCoord.xy; float sp=" + (state.dpr > 1.4 ? "9." : "5.") + "; bool k=mod(f.x+f.y,sp)<sp*.46; gl_FragColor=vec4(k?vec3(.02):vec3(.78,.76,.70),.88); }"); }; g.customProgramCacheKey = () => "ghost" + (state.dpr > 1.4); g.needsUpdate = true; } });
+        state.targets.forEach(t => { const g = t.ghost && t.ghost.material || t.ghost; if (g && g.isMaterial && !g.userData.pg) { g.userData.pg = 1; g.userData.ka = 1; g.color.setHex(0x3a3d46); g.blending = THREE.NoBlending; g.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace("#include <output_fragment>", "#include <output_fragment>\n { vec2 f=gl_FragCoord.xy; float sp=" + (state.dpr > 1.4 ? "9." : "5.") + "; bool k=mod(f.x+f.y,sp)<sp*.46; gl_FragColor=vec4(k?vec3(.62,.10,.05):vec3(.95,.90,.80),0.); }"); }; g.customProgramCacheKey = () => "ghost" + (state.dpr > 1.4); g.needsUpdate = true; } });
       };
     }
     const pre = () => {
@@ -6065,9 +6225,26 @@
   if (HV === 4) { const fl = finishLights; finishLights = function (p, y0) { fl(p, y0); p.traverse(m => { const M = m.material; if (!M || M.blending !== THREE.AdditiveBlending) return; if (M.map === poolTex) M.opacity = 0.3; else if (m.isSprite && M.map === glowSpriteTex) M.opacity = Math.min(M.opacity, 0.32); }); envLamps.forEach(l => { l.intensity *= 0.45; }); }; }
   // [장애물] 막는 물건은 배경보다 굵고 진한 테, 속은 농담과 결로 채운다. 물레=둥근 수차, 풍차=흰 천 날개, 나무문=검은 널, 장지문·병풍=검은 살에 흰 종이
   { const bo = buildObstacleVisual, solid = {};
-    const TONE = { stonePillar: 0.42, wall: 0.5, shield: 0.34, log: 0.42, gate: 0.3, screen: 0.6, wheel: 0.42 };
+    // 장애물 색: 까만 덩어리 대신 재료마다 다른 담채. 표적보다 채도를 낮춰 표적이 먼저 보인다
+    const PAL = { stone: 0xbfb6a6, rock: 0xb0a898, wood: 0xa98765, woodDk: 0x7d5c45, woodRed: 0xa24a38, tile: 0x5b636c, tileDk: 0x4c4a50, iron: 0x4a4b52, brass: 0xb8954f, rope: 0xc2a878, endgrain: 0xd8bc93, bamboo: 0x8c9a6c, red: 0xa8432f, redAlt: 0xe8dcc4, snow: 0xe9ecee, plaster: 0xd8cfbe };
+    const OWN = { shield: { wood: 0x9a5540, woodDk: 0x6f4a3a }, wall: { stone: 0xcfc6b5 }, gate: { wood: 0xb18d68 }, wheel: { wood: 0x9c7c5c }, log: { wood: 0x8f6c50 } };
+    const keyOf = m => Object.keys(matStore).find(k => matStore[k] === m);
+    const tint = (m, kind) => { if (!m.isMeshStandardMaterial || m === MATS.ink() || m.userData.ob) return m; const key = keyOf(m), hex = (OWN[kind] || {})[key] || PAL[key] || 0xb3a48f, id = "t" + key + hex; if (solid[id]) return solid[id]; const c = new THREE.MeshStandardMaterial({ color: hex, side: m.side, roughness: 1 }), st = key === "iron" || key === "brass" ? 0 : /stone|rock|plaster|tile/.test(key) ? 1 : 2; c.userData = { ob: 1, lk: 1 };
+      c.onBeforeCompile = s => { s.vertexShader = "varying vec3 vOb;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vOb = position;");
+        s.fragmentShader = "varying vec3 vOb; float hq(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);} float nq(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hq(i),hq(i+vec2(1,0)),f.x),mix(hq(i+vec2(0,1)),hq(i+vec2(1,1)),f.x),f.y);}\n" + s.fragmentShader.replace("#include <output_fragment>", `
+          { vec3 a=diffuseColor.rgb; float nl=dot(normalize(normal),normalize((viewMatrix*vec4(-.55,.72,.5,0.)).xyz)), lit=smoothstep(-.03,.05,nl), q=0.;
+            ${st === 1 ? "q=smoothstep(.60,.66,nq(vec2((vOb.x+vOb.z)*34.+nq(vOb.xy*4.)*2.,vOb.y*2.6)))*smoothstep(.46,.60,nq(vOb.xy*1.7+5.))*.42;" : st === 2 ? "q=smoothstep(.62,.68,nq(vec2((vOb.x+vOb.z*.7)*26.,vOb.y*1.5)))*.38;" : ""}
+            outgoingLight=a*mix(vec3(.60,.57,.60),vec3(1.05,1.03,1.),lit)*(1.-q); }
+          #include <output_fragment>
+          gl_FragColor.a=.6;`); }; c.customProgramCacheKey = () => "obt" + st; return (solid[id] = c); };
+    // 병풍 그림: 대나무, 달과 산, 학
+    const paints = []; const paint = n => paints[n] || (paints[n] = (() => { const c = document.createElement("canvas"); c.width = 256; c.height = 384; const x = c.getContext("2d"); let h = 31 + n * 57; const r = () => (h = (h * 16807) % 2147483647) / 2147483647; x.strokeStyle = x.fillStyle = "#fff"; x.lineCap = "round"; const leaf = (a, b, t, L, w) => { x.save(); x.translate(a, b); x.rotate(t); x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(L * 0.4, -w, L, 0); x.quadraticCurveTo(L * 0.4, w, 0, 0); x.fill(); x.restore(); };
+      if (n === 0) for (let i = 0; i < 3; i++) { let a = 60 + i * 66, b = 384; for (let j = 0; j < 7; j++) { const a2 = a + 5 + r() * 5, b2 = b - 52; x.lineWidth = 11 - i * 2.4; x.beginPath(); x.moveTo(a, b - 4); x.lineTo(a2, b2 + 4); x.stroke(); if (j > 1) for (let k = 0; k < 3; k++) leaf(a2, b2, (r() < 0.5 ? 0.5 : 2.4) + r() * 0.5, 40 + r() * 28, 6); a = a2; b = b2; } }
+      if (n === 1) { x.lineWidth = 5; x.beginPath(); x.arc(182, 84, 34, 0, 7); x.stroke(); for (let k = 0; k < 3; k++) { x.lineWidth = 6 - k; x.beginPath(); let y = 230 + k * 52; x.moveTo(0, y); for (let i = 1; i <= 8; i++) { const px = i * 32, py = y - Math.abs(Math.sin(i * 1.3 + k * 2)) * (84 - k * 22); x.lineTo(px, py); } x.stroke(); for (let i = 0; i < 16; i++) { const a = r() * 256, b = y - 20 + r() * 40; x.lineWidth = 2; x.beginPath(); x.moveTo(a, b); x.lineTo(a - 6, b + 24); x.stroke(); } } }
+      if (n === 2) { x.lineWidth = 8; x.beginPath(); x.moveTo(104, 226); x.quadraticCurveTo(70, 150, 116, 104); x.stroke(); leaf(112, 104, -0.5, 62, 5); x.beginPath(); x.ellipse(140, 236, 58, 26, 0.35, 0, 7); x.stroke(); for (let i = 0; i < 6; i++) leaf(170 + i * 5, 244 + i * 3, 0.55 + i * 0.13, 62, 8); x.lineWidth = 4; [[128, 260, 122, 372], [150, 262, 158, 372]].forEach(q => { x.beginPath(); x.moveTo(q[0], q[1]); x.lineTo(q[2], q[3]); x.stroke(); }); for (let i = 0; i < 9; i++) leaf(20 + i * 26, 384, -1.8 + r() * 0.6, 50 + r() * 30, 4); }
+      const t = new THREE.CanvasTexture(c); t.anisotropy = 4; const m = new THREE.MeshBasicMaterial({ map: t, color: 0x141318, alphaTest: 0.5, side: THREE.DoubleSide }); m.userData = { ob: 1, lk: 1 }; return tagA(m, 0.88, "pnt"); })());
     const bold = (m, t) => { if (!m.isMeshStandardMaterial || m === MATS.ink() || m.userData.ob) return m; const id = m.uuid + t; if (!solid[id]) { dressNow(m); const c = m.clone(), g = (c.color.r + c.color.g + c.color.b) / 3; c.color.lerp(new THREE.Color(g, g, g), 0.72).multiplyScalar(t); c.userData = { ob: 1, lk: 1 }; solid[id] = tagA(c, CL ? 0.6 : 0.94, "obs"); } return solid[id]; };
-    window.__bold = bold;
+    window.__bold = CL === 4 ? (m => tint(m, "")) : bold;
     buildObstacleVisual = function (d, st) {
       const o = bo(d, st), k = new Kit(), G = o.mov || o.grp, r = d.r, gy = (d.baseY || 0) - d.y, wet = st.env === "lake" || st.env === "waterfall" || st.env === "ferry"; let ground = [];
       if (d.kind === "stonePillar") { const h = d.h || 4.4, b = -h / 2, red = st.env === "heukru", n = Math.max(3, Math.round(h / 1.1)), sh = (h - 0.75) / n; if (!red) { for (let i = 0; i <= n; i++) inkRing(k, 0, b + 0.52 + sh * i, 0, r * 0.765, 0.02, 26); for (let i = 0; i < 9; i++) { const a = -1.3 + i * 0.33 + Math.sin(i * 7) * 0.14, R = r * 0.772, y0 = b + 0.6 + sh * ((i * 5) % n) + sh * 0.1, L = sh * (0.3 + 0.5 * Math.abs(Math.sin(i * 3.1))); inkTube(k, [0, 0.4, 0.7, 1].map((t, j) => V3(Math.sin(a + Math.sin(i + j * 2) * 0.05) * R, y0 + L * t, Math.cos(a + Math.sin(i + j * 2) * 0.05) * R)), 0.012 + 0.006 * (i % 3), 5); } } else for (let i = 0; i < 9; i++) { const a = -1.4 + i * 0.35, R = r * 0.755; inkTube(k, [0.2, 0.5, 0.82].map(t => V3(Math.sin(a) * R, b + 0.5 + (h - 0.75) * (t + 0.03 * Math.sin(i * 5)), Math.cos(a) * R)), 0.011, 4); }
@@ -6081,10 +6258,14 @@
       if (d.kind === "wheel") { const n = d.n || 4, cloth = st.env === "cliff", bw = d.bw || r * 0.36; if (!cloth) { k.add("wood", new THREE.TorusGeometry(r * 1.02, 0.045, 6, 44), 0, 0, 0); k.add("ink", new THREE.TorusGeometry(r * 0.955, 0.012, 4, 44), 0, 0, 0.04); for (let i = 0; i < n * 4; i++) { const a = i / (n * 4) * 6.28318; k.add("woodDk", boxG(0.17, 0.055, 0.34), Math.cos(a) * r * 1.07, Math.sin(a) * r * 1.07, -0.02, 0, 0, a + 0.5); } } else for (let i = 0; i < n; i++) { k.at(new THREE.Matrix4().makeRotationZ(i * 6.283185 / n)); [-0.25, 0, 0.25].forEach(u => k.add("ink", boxG(r * 0.7, 0.014, 0.01), r * 0.6, u * bw * 1.1, -0.01)); } k.at(null); ground = [[0, 1.9, 1.1, -0.5]]; }
       if (d.kind === "gate" || d.kind === "screen") { const w = d.w, X = w / 2 + (d.kind === "gate" ? (d.ax || 0) + 0.14 : 0); if (!d.pierceable) { const n = Math.max(4, Math.round(w / 0.27)); for (let i = 1; i < n; i++) k.add("ink", boxG(0.018, d.hh, 0.012), (i / n - 0.5) * w, 0, 0.056); } ground = [[-X, 1.0, 0.9], [X, 1.0, 0.9]]; }
       k.done(G); const lattice = d.pierceable && (d.kind === "gate" || d.kind === "screen"), dkw = MATS.woodDk(), rd = matStore.red;
-      if (HV === 4) o.grp.traverse(m => { if (!m.isMesh || Array.isArray(m.material)) return; const M = m.material; if (lattice && M === dkw) m.material = MATS.ink(); else if (M === matStore.paper7) m.material = paperW(); else if (d.kind === "wheel" && M === rd) m.material = bold(MATS.redAlt(), 1.6); else if (M === matStore.redAlt) m.material = bold(M, 1.6); else m.material = bold(M, TONE[d.kind] || 0.6); });
+      if (HV === 4 && CL === 4) {
+        if (d.kind === "screen") { const w = d.w, h = d.hh, n = Math.max(2, Math.round(w / 0.95)), fr = new Kit(), pw = w / n; G.children.slice().forEach(m => { if (m.material === dkw) G.remove(m); }); for (let i = 0; i <= n; i++) fr.add("woodDk", boxG(0.075, h + 0.06, 0.09), (i / n - 0.5) * w, 0, 0.03); [-1, 1].forEach(a => fr.add("woodDk", boxG(w + 0.08, 0.09, 0.09), 0, a * h / 2, 0.03)); fr.add("woodDk", boxG(w, 0.05, 0.05), 0, -h * 0.3, 0.03); [-1, 1].forEach(a => fr.add("woodDk", boxG(0.16, 0.1, 0.9), a * w / 2, gy + 0.05, 0)); fr.done(G); for (let i = 0; i < n; i++) { const p = new THREE.Mesh(new THREE.PlaneGeometry(pw * 0.84, h * 0.74), paint((i + Math.round(Math.abs(d.z) + Math.abs(d.x) * 3)) % 3)); p.position.set((i + 0.5) / n * w - w / 2, h * 0.1, 0.035); G.add(p); } }
+        if (d.kind === "stonePillar") { const h = d.h || 4.4, R = r * 0.8, y = h * 0.18, rk = new Kit(); rk.add("rope", new THREE.TorusGeometry(R, 0.05, 6, 28), 0, y, 0, Math.PI / 2); rk.add("rope", new THREE.TorusGeometry(R, 0.035, 6, 28), 0, y - 0.09, 0, Math.PI / 2); for (let i = -2; i <= 2; i++) { const a = i * 0.42; rk.add("redAlt", boxG(0.13, 0.34, 0.012), Math.sin(a) * (R + 0.05), y - 0.24, Math.cos(a) * (R + 0.05), 0, a, i * 0.05); } rk.done(G); } // 금줄과 종이 오리
+        o.grp.traverse(m => { if (!m.isMesh || Array.isArray(m.material)) return; m.material = m.material === matStore.paper7 ? paperW() : tint(m.material, d.kind); });
+      } else if (HV === 4) o.grp.traverse(m => { if (!m.isMesh || Array.isArray(m.material)) return; const M = m.material; if (lattice && M === dkw) m.material = MATS.ink(); else if (M === matStore.paper7) m.material = paperW(); else if (d.kind === "wheel" && M === rd) m.material = bold(MATS.redAlt(), 1.6); else if (M === matStore.redAlt) m.material = bold(M, 1.6); else m.material = bold(M, TONE[d.kind] || 0.6); });
       if (!wet) ground.forEach(([x, w, dd, z]) => smear(o.grp, x, gy, z || 0.1, w, dd)); else ground.forEach(([x, w, dd, z]) => [0, 1].forEach(i => smear(o.grp, x + i * 0.2, gy + 0.03, (z || 0) + 0.35 + i * 0.4, w * (0.9 - i * 0.3), dd * 0.28))); return o;
     };
-    const paperW = () => matStore.paperW || (matStore.paperW = (() => { const c = new THREE.MeshStandardMaterial({ color: 0x9a968c, emissive: 0x6b665a, emissiveIntensity: 0.55, side: THREE.DoubleSide, roughness: 1 }); c.userData = { ob: 1, lk: 1 }; return tagA(c, CL ? 0.6 : 0.94, "obs"); })());
+    const paperW = () => matStore.paperW || (matStore.paperW = (() => { const c = CL === 4 ? new THREE.MeshBasicMaterial({ color: 0xe9e2d2, side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ color: 0x9a968c, emissive: 0x6b665a, emissiveIntensity: 0.55, side: THREE.DoubleSide, roughness: 1 }); c.userData = { ob: 1, lk: 1 }; return tagA(c, CL ? 0.6 : 0.94, "obs"); })());
   }
   // [폭포] 한지 위에 떨어지는 먹 물줄기. 위는 진하고 아래는 물안개로 흩어진다
   if (HV === 4) { waterfallMat.fragmentShader = `varying vec2 vUv; uniform float uTime; float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);} float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
@@ -6244,6 +6425,42 @@
   let _back = 0; const _endBack = checkRoundEnd, _ovBack = drawOverlayUI;
   checkRoundEnd = function () { const w = _inCine; const r = _endBack.apply(this, arguments); if (w && state.phase === "ready") _back = performance.now(); return r; };
   drawOverlayUI = function () { _ovBack(); const k = 1 - (performance.now() - _back) / 420; if (!_back || k <= 0) return; const c = uiCtx; c.save(); c.scale(state.dpr, state.dpr); c.globalAlpha = 0.9 * k * k; c.fillStyle = "#e6dfcd"; c.fillRect(0, 0, VW, VH); c.restore(); };
+  // [겨눔확대] 시위를 당기면 겨눈 곳이 다가온다. 표적이 화면 밖으로 나가지 않는 만큼만 확대하고, 겨눔이 표적에 가까울수록 더 다가간다
+  // 두 번째 손가락을 대고 있는 동안에는 활을 당긴 채 전체를 둘러본다. 끄기: window.__VZ=0
+  {
+    let peekId = null, hold = 0;
+    const K = (dt, r) => 1 - Math.exp(-dt / r);
+    const fitZoom = () => { // 남은 표적마다 '화면 안에 두면서 다가갈 수 있는 배율'을 구해 가장 큰 것
+      let best = 1.12; const ax = state.aimX, ay = state.aimY;
+      for (const t of state.targets) { if (t.done || t.optional) continue; const w = getTargetWorldPos(t), p = projectToScreen(w), r = t.r * VZ.F / Math.max(4, camera.position.z - w.z), dx = Math.abs(p.x - ax), dy = p.y - ay;
+        best = Math.max(best, Math.min(Math.max(1.6, Math.min(2.5, 40 / r)), 205 / (dx + r + 6), (dy < 0 ? 285 : 330) / (Math.abs(dy) + r + 6))); }
+      if (Math.abs(bendN(state.shape)) > 0.05) for (const q of GD.pts) if (q[2] > 5) best = Math.min(best, Math.max(1.05, Math.min(235 / (Math.abs(q[0] - ax) + 1), (q[1] < ay ? 330 : 380) / (Math.abs(q[1] - ay) + 1)))); // 휘는 살선도 화면 안에
+      return best;
+    };
+    const _st = stepSim;
+    stepSim = function (dt) {
+      vzStep(dt); _st(dt);
+    };
+    const vzStep = dt => { // 활·살선보다 먼저 정해야 놓는 순간 어긋나지 않는다
+      const c = state.cine, ph = state.phase, draw = ph === "drawing" && state.pullStarted;
+      if (window.__VZ === 0) { VZ.z = 1; VZ.w = 0; return; }
+      if (ph !== "drawing") peekId = null;
+      if (draw) { const e = sstep(0.1, 1, state.pull), look = peekId !== null; VZ.cx = state.aimX; VZ.cy = state.aimY; VZ.bw += (e - VZ.bw) * K(dt, 0.09); VZ.w += ((look ? 0 : e) - VZ.w) * K(dt, 0.16); const zt = look ? 1 : 1 + (fitZoom() - 1) * e; VZ.z += (zt - VZ.z) * K(dt, zt > VZ.z ? 0.24 : 0.17); hold = 0.3; return; }
+      if (ph === "flying") return;
+      if (ph === "cinematic" && c.active) { const a = c.camType === 1 ? 0.35 : 0.2; if (c.t < a) return; if (c.camType === 1 && c.t < 0.75) { const q = K(dt, 0.09); VZ.z += (1 - VZ.z) * q; VZ.w += (0 - VZ.w) * q; return; } VZ.z = 1; VZ.w = VZ.bw = 0; hold = 0; return; }
+      if (hold > 0 && ph === "ready") { hold -= dt; return; } const q = K(dt, 0.2); VZ.z += (1 - VZ.z) * q; VZ.w -= VZ.w * q; VZ.bw -= VZ.bw * q; if (VZ.z < 1.001) VZ.z = 1; if (VZ.w < 0.001) VZ.w = 0;
+    };
+    const _bs = buildStage; buildStage = function (id) { VZ.z = 1; VZ.w = VZ.bw = 0; hold = 0; peekId = null; return _bs(id); };
+    // 그릴 때만 화면을 확대해 자른다
+    const setView = (cam, on, flip) => { if (!on) { cam.view = null; } else { const s = vzS(), oy = VZ.cy * VZ.z - s[1]; cam.view = { enabled: true, fullWidth: VW * VZ.z, fullHeight: VH * VZ.z, offsetX: VZ.cx * VZ.z - s[0], offsetY: flip ? VH * VZ.z - VH - oy : oy, width: VW, height: VH }; } cam.updateProjectionMatrix(); };
+    const _rf = renderFrame;
+    renderFrame = function () { const on = VZ.z > 1 || VZ.w > 0; if (!on) return _rf(); setView(camera, true); setView(mirrorCamera, true, true); try { _rf(); } finally { setView(camera, false); setView(mirrorCamera, false); } };
+    const _ov = drawOverlayUI;
+    drawOverlayUI = function () { if (!camera.view) return _ov(); const P = GD.pts; GD.pts = P.map(p => { const q = vzMap(p[0], p[1]); return [q[0], q[1], p[2]]; }); _ov(); GD.pts = P; };
+    uiCanvas.addEventListener("pointerdown", e => { if (state.phase === "drawing" && state.stringPtr !== null && e.pointerId !== state.stringPtr) peekId = e.pointerId; });
+    ["pointerup", "pointercancel"].forEach(n => uiCanvas.addEventListener(n, e => { if (e.pointerId === peekId) { peekId = null; e.stopImmediatePropagation(); } }, true));
+    window.__vm = vzMap; window.__vz = () => ({ z: +VZ.z.toFixed(3), w: +VZ.w.toFixed(3), on: state.targets.map(t => { const p = projectToScreen(getTargetWorldPos(t)), v = vzMap(p.x, p.y); return [Math.round(v[0]), Math.round(v[1]), t.done ? 1 : 0]; }) });
+  }
   // [나가기] 다른 앱으로 넘어가거나 화면을 끄면 소리를 멈추고, 돌아오면 잇는다
   document.addEventListener("visibilitychange", () => { const c = audio.ctx; if (!c) return; (document.hidden ? c.suspend() : c.resume()).catch(() => { }); });
   // [모션블러] 튕기는 활채·시위, 나는 화살, 빠르게 움직이는 물체만 지나온 자리로 번진다. 풍경·풀·카메라 움직임에는 넣지 않는다(사용자 결정)
@@ -6295,6 +6512,1228 @@
       keep(scene, false); vPrev.copy(camera.matrixWorldInverse);
     };
   }
+  // [이야기모형] 여는 이야기의 싸움터·마을·호숫가·사람 (제나 작성)
+  const { sceneField, sceneVillage, sceneShore, sceneFigure } = (() => {
+  let _s=7; const R=()=>(_s=(_s*16807)%2147483647)/2147483647;
+  
+  function sceneField() {
+    const g = new THREE.Group();
+    const k = new Kit();
+  
+    const makeTilted = (geo, bx, by, bz, rx, ry, rz) => {
+      const c = geo.clone();
+      const m = new THREE.Matrix4().compose(
+        V3(bx, by, bz),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, "XYZ")),
+        V3(1, 1, 1)
+      );
+      c.applyMatrix4(m);
+      return c;
+    };
+  
+    const addGroundRock = (seed, x, z, sx, sy, sz, ry) => {
+      const rg = rockG(seed).clone();
+      rg.computeBoundingBox();
+      const minY = rg.boundingBox ? rg.boundingBox.min.y : -0.5;
+      k.add("rock", rg, x, -minY * sy - 0.02, z, 0, ry, 0, sx, sy, sz);
+    };
+  
+    const arrowShaft = cylG(0.0085, 0.0095, 0.88, 5).clone();
+    arrowShaft.translate(0, 0.42, 0);
+    const vaneA = boxG(0.036, 0.13, 0.005).clone();
+    vaneA.rotateZ(-0.08);
+    vaneA.translate(0.021, 0.75, 0);
+    const vaneB = boxG(0.036, 0.13, 0.005).clone();
+    vaneB.rotateZ(0.08);
+    vaneB.translate(-0.021, 0.75, 0);
+    const arrowNock = cylG(0.011, 0.009, 0.028, 5).clone();
+    arrowNock.translate(0, 0.855, 0);
+  
+    const clusters = [
+      [-3.2, -7.5], [3.6, -8.8], [-5.2, -13.0], [2.8, -15.5],
+      [-2.7, -20.5], [5.8, -22.0], [-6.4, -27.5], [4.2, -29.5]
+    ];
+    for (let i = 0; i < 60; i++) {
+      let ax, az;
+      if (i < 38) {
+        const c = clusters[i % clusters.length];
+        ax = c[0] + (R() - 0.5) * 3.4;
+        az = c[1] + (R() - 0.5) * 4.2;
+        if (Math.abs(ax) < 1.75) ax = (ax < 0 ? -1 : 1) * (1.75 + R() * 1.6);
+        if (ax < -8.7) ax = -8.7 + R() * 0.6;
+        if (ax > 8.7) ax = 8.7 - R() * 0.6;
+        if (az > -4.3) az = -4.3 - R() * 1.2;
+        if (az < -33.7) az = -33.7 + R() * 1.2;
+      } else {
+        const side = R() < 0.5 ? -1 : 1;
+        ax = side * (1.75 + R() * 7.0);
+        az = -4.4 - R() * 29.2;
+      }
+      const tilt = 0.22 + R() * 0.40;
+      const yaw = R() * Math.PI * 2;
+      const rx = Math.cos(yaw) * tilt;
+      const rz = Math.sin(yaw) * tilt;
+      const ry = R() * Math.PI * 2;
+      const sc = 0.90 + R() * 0.22;
+      const sMat = R() < 0.65 ? "wood" : "woodDk";
+      const fMat = R() < 0.55 ? "redAlt" : "red";
+      const m = new THREE.Matrix4().compose(
+        V3(ax, 0, az),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, "XYZ")),
+        V3(1, sc, 1)
+      );
+      const sg = arrowShaft.clone(); sg.applyMatrix4(m);
+      const va = vaneA.clone(); va.applyMatrix4(m);
+      const vb = vaneB.clone(); vb.applyMatrix4(m);
+      const nk = arrowNock.clone(); nk.applyMatrix4(m);
+      k.add(sMat, sg, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+      k.add(fMat, va, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+      k.add(fMat, vb, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+      k.add("ink", nk, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+    }
+  
+    const spearSpots = [
+      [-2.8, -6.4], [3.1, -9.8], [-5.4, -12.6], [6.4, -16.2],
+      [-3.4, -18.8], [2.9, -22.5], [-6.8, -24.2], [5.2, -28.4], [-3.8, -31.6]
+    ];
+    for (let i = 0; i < spearSpots.length; i++) {
+      const sx = spearSpots[i][0] + (R() - 0.5) * 0.6;
+      const sz = spearSpots[i][1] + (R() - 0.5) * 0.8;
+      const len = 2.05 + R() * 0.45;
+      const tilt = 0.14 + R() * 0.24;
+      const dir = R() * Math.PI * 2;
+      let rx = Math.cos(dir) * tilt;
+      let rz = Math.sin(dir) * tilt;
+      if (sx < 0 && rz < 0) rz = Math.abs(rz);
+      if (sx > 0 && rz > 0) rz = -Math.abs(rz);
+      const ry = R() * Math.PI * 2;
+      const m = new THREE.Matrix4().compose(
+        V3(sx, 0, sz),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, "XYZ")),
+        V3(1, 1, 1)
+      );
+      const sh = cylG(0.017, 0.021, len, 6).clone();
+      sh.translate(0, len * 0.5 - 0.04, 0);
+      sh.applyMatrix4(m);
+      k.add(i % 3 === 0 ? "woodDk" : "wood", sh, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+  
+      const col = cylG(0.027, 0.022, 0.09, 6).clone();
+      col.translate(0, len - 0.02, 0);
+      col.applyMatrix4(m);
+      k.add("iron", col, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+  
+      const b1 = cylG(0.002, 0.044, 0.30, 4).clone();
+      b1.scale(1, 1, 0.32);
+      b1.translate(0, len + 0.21, 0);
+      b1.applyMatrix4(m);
+      k.add("iron", b1, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+  
+      const b2 = cylG(0.044, 0.020, 0.07, 4).clone();
+      b2.scale(1, 1, 0.32);
+      b2.translate(0, len + 0.03, 0);
+      b2.applyMatrix4(m);
+      k.add("iron", b2, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+  
+      if (i % 2 === 0) {
+        const tas = cylG(0.022, 0.052, 0.16, 6).clone();
+        tas.translate(0, len - 0.13, 0);
+        tas.applyMatrix4(m);
+        k.add("red", tas, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+      }
+    }
+  
+    const makeClothStrip = (w, h, amp, phase, droop) => {
+      const gCloth = new THREE.BoxGeometry(w, h, 0.015, 6, 2, 1);
+      const pos = gCloth.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        const y = pos.getY(i);
+        const t = (x + w * 0.5) / w;
+        const zOff = Math.sin(t * Math.PI * 2.1 + phase) * amp * t;
+        const yOff = -droop * t * t;
+        pos.setY(i, y + yOff);
+        pos.setZ(i, pos.getZ(i) + zOff);
+      }
+      gCloth.translate(w * 0.5, 0, 0);
+      gCloth.computeVertexNormals();
+      return gCloth;
+    };
+  
+    const flagSpecs = [
+      { x: -4.8, z: -10.8, h: 3.6, rx: 0.18, ry: 0.45, rz: 0.24, mat: "red" },
+      { x: 5.7, z: -17.4, h: 3.9, rx: -0.15, ry: -2.2, rz: -0.26, mat: "redAlt" },
+      { x: -6.1, z: -24.8, h: 3.4, rx: 0.22, ry: 0.9, rz: 0.20, mat: "red" },
+      { x: 3.9, z: -30.2, h: 4.1, rx: -0.12, ry: -1.6, rz: -0.22, mat: "redAlt" }
+    ];
+    for (let i = 0; i < flagSpecs.length; i++) {
+      const f = flagSpecs[i];
+      const fg = new THREE.Group();
+      fg.position.set(f.x, 0, f.z);
+      fg.rotation.set(f.rx, f.ry, f.rz);
+      const fk = new Kit();
+  
+      const pole = cylG(0.025, 0.036, f.h, 7).clone();
+      pole.translate(0, f.h * 0.5 - 0.03, 0);
+      fk.add(i % 2 === 0 ? "woodDk" : "wood", pole, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+  
+      const tip = cylG(0.003, 0.030, 0.24, 5).clone();
+      tip.translate(0, f.h + 0.08, 0);
+      fk.add("iron", tip, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+  
+      const cross = cylG(0.014, 0.014, 0.58, 6).clone();
+      cross.rotateZ(Math.PI * 0.5);
+      cross.translate(0.28, f.h - 0.14, 0);
+      fk.add("wood", cross, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+  
+      const lash = new THREE.TorusGeometry(0.038, 0.012, 5, 10);
+      fk.add("rope", lash, 0, f.h - 0.14, 0, Math.PI * 0.5, 0, 0, 1, 1, 1);
+      fk.add("rope", lash, 0, f.h - 0.92, 0, Math.PI * 0.5, 0, 0, 1, 1, 1);
+  
+      const mainCloth = makeClothStrip(0.68, 0.86, 0.06, i * 1.3, 0.09);
+      fk.add(f.mat, mainCloth, 0.02, f.h - 0.58, 0, 0, 0, 0, 1, 1, 1);
+  
+      const tail1 = makeClothStrip(0.66, 0.24, 0.10, i + 0.4, 0.20);
+      fk.add(f.mat, tail1, 0.66, f.h - 0.36, 0.02, 0, 0.06, -0.14, 1, 1, 1);
+      const tail2 = makeClothStrip(0.46, 0.21, 0.08, i + 2.1, 0.16);
+      fk.add(f.mat, tail2, 0.65, f.h - 0.64, -0.02, 0, -0.08, -0.24, 1, 1, 1);
+      const tail3 = makeClothStrip(0.74, 0.20, 0.11, i + 3.7, 0.25);
+      fk.add(f.mat, tail3, 0.64, f.h - 0.90, 0.03, 0, 0.05, -0.32, 1, 1, 1);
+  
+      fk.done(fg);
+      g.add(fg);
+    }
+  
+    const buildWheel = (wk, cx, cy, cz, rx, ry, rz, broken) => {
+      const wg = new THREE.Group();
+      wg.position.set(cx, cy, cz);
+      wg.rotation.set(rx, ry, rz);
+      const mk = new Kit();
+      const rw = 0.62;
+      const rim = new THREE.TorusGeometry(rw - 0.032, 0.032, 6, 16);
+      rim.rotateY(Math.PI * 0.5);
+      mk.add("wood", rim, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+  
+      const tire = new THREE.TorusGeometry(rw - 0.008, 0.012, 5, 16);
+      tire.rotateY(Math.PI * 0.5);
+      mk.add("iron", tire, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+  
+      const hub = cylG(0.085, 0.095, 0.18, 8).clone();
+      hub.rotateZ(Math.PI * 0.5);
+      mk.add("woodDk", hub, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+  
+      const band = cylG(0.098, 0.098, 0.03, 8).clone();
+      band.rotateZ(Math.PI * 0.5);
+      mk.add("iron", band, 0.06, 0, 0, 0, 0, 0, 1, 1, 1);
+      mk.add("iron", band, -0.06, 0, 0, 0, 0, 0, 1, 1, 1);
+  
+      const spokeCount = 10;
+      for (let s = 0; s < spokeCount; s++) {
+        if (broken && (s === 2 || s === 7)) continue;
+        const ang = (s / spokeCount) * Math.PI * 2;
+        const sLen = broken && s === 3 ? rw * 0.58 : rw - 0.06;
+        const sp = cylG(0.018, 0.022, sLen, 5).clone();
+        sp.translate(0, sLen * 0.5, 0);
+        sp.rotateX(ang);
+        mk.add("wood", sp, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+      }
+      mk.done(wg);
+      wk.add(wg);
+    };
+  
+    const cartRoot = new THREE.Group();
+    cartRoot.position.set(4.5, 0, -13.6);
+    cartRoot.rotation.y = -0.45;
+    const rwCart = 0.62;
+    const raCart = 0.045;
+    const cartTilt = Math.atan((rwCart - raCart) / 1.50);
+    const cartCy = 0.78 * Math.sin(cartTilt) + raCart * Math.cos(cartTilt);
+  
+    const cartTilted = new THREE.Group();
+    cartTilted.position.set(0, cartCy, 0);
+    cartTilted.rotation.z = cartTilt;
+    const ck = new Kit();
+  
+    const axle = cylG(raCart, raCart, 1.56, 8).clone();
+    axle.rotateZ(Math.PI * 0.5);
+    ck.add("woodDk", axle, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+  
+    for (let i = 0; i < 6; i++) {
+      const px = -0.52 + i * 0.208;
+      const snapped = i === 0;
+      const plen = snapped ? 1.38 : 1.92;
+      const pz = snapped ? -0.18 : 0;
+      ck.add(i % 2 === 0 ? "wood" : "woodDk", boxG(0.18, 0.045, plen), px, 0.11, pz, 0, 0, 0, 1, 1, 1);
+    }
+    ck.add("woodDk", boxG(1.28, 0.07, 0.09), 0, 0.06, -0.78, 0, 0, 0, 1, 1, 1);
+    ck.add("woodDk", boxG(1.28, 0.07, 0.09), 0, 0.06, 0.78, 0, 0, 0, 1, 1, 1);
+  
+    const postZ = [-0.84, -0.28, 0.28, 0.84];
+    for (let i = 0; i < postZ.length; i++) {
+      ck.add("wood", boxG(0.065, 0.54, 0.065), 0.58, 0.39, postZ[i], 0, 0, 0, 1, 1, 1);
+      const lh = i === 2 ? 0.28 : 0.52;
+      ck.add("woodDk", boxG(0.065, lh, 0.065), -0.58, 0.12 + lh * 0.5, postZ[i], 0, 0, i === 1 ? 0.18 : 0, 1, 1, 1);
+    }
+    ck.add("wood", boxG(0.05, 0.07, 1.84), 0.58, 0.62, 0, 0, 0, 0, 1, 1, 1);
+    ck.add("wood", boxG(0.05, 0.07, 1.84), 0.58, 0.36, 0, 0, 0, 0, 1, 1, 1);
+    ck.add("woodDk", boxG(0.05, 0.07, 1.15), -0.58, 0.56, -0.32, 0.16, 0, 0, 1, 1, 1);
+    ck.add("wood", boxG(1.22, 0.07, 0.06), 0, 0.56, -0.84, 0, 0, 0, 1, 1, 1);
+    ck.add("wood", boxG(1.22, 0.07, 0.06), 0, 0.32, -0.84, 0, 0, 0, 1, 1, 1);
+  
+    const lShaft = boxG(0.075, 0.075, 1.32).clone();
+    lShaft.translate(0, 0, 0.66);
+    lShaft.rotateX(0.11);
+    ck.add("wood", lShaft, -0.48, 0.09, 0.88, 0, 0, 0, 1, 1, 1);
+  
+    const rShaft = boxG(0.075, 0.075, 0.78).clone();
+    rShaft.translate(0, 0, 0.39);
+    rShaft.rotateX(0.14);
+    ck.add("woodDk", rShaft, 0.48, 0.09, 0.88, 0, 0, 0, 1, 1, 1);
+  
+    ck.add("woodDk", boxG(0.46, 0.36, 0.42), 0.14, 0.31, -0.32, 0, 0.25, 0.05, 1, 1, 1);
+    ck.done(cartTilted);
+    buildWheel(cartTilted, 0.72, 0, 0, 0, 0, 0, false);
+    cartRoot.add(cartTilted);
+    g.add(cartRoot);
+  
+    buildWheel(g, 2.55, 0.09, -12.15, 0, 0.4, Math.PI * 0.5, true);
+  
+    k.add("woodDk", boxG(0.14, 0.035, 0.86), 3.15, 0.0175, -14.8, 0, 0.72, 0, 1, 1, 1);
+    k.add("wood", boxG(0.12, 0.035, 0.68), 3.55, 0.0175, -11.9, 0, -0.48, 0, 1, 1, 1);
+  
+    const shieldPts = [
+      new THREE.Vector2(0.001, 0.10),
+      new THREE.Vector2(0.10, 0.095),
+      new THREE.Vector2(0.24, 0.065),
+      new THREE.Vector2(0.36, 0.018),
+      new THREE.Vector2(0.37, 0.0),
+      new THREE.Vector2(0.35, 0.0),
+      new THREE.Vector2(0.22, 0.048),
+      new THREE.Vector2(0.001, 0.075)
+    ];
+    const shieldBody = new THREE.LatheGeometry(shieldPts, 16);
+    const shieldRim = new THREE.TorusGeometry(0.365, 0.016, 6, 16);
+    shieldRim.rotateX(Math.PI * 0.5);
+    shieldRim.translate(0, 0.016, 0);
+    const shieldBoss = new THREE.SphereGeometry(0.075, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55);
+    shieldBoss.translate(0, 0.085, 0);
+  
+    const shieldSpots = [
+      { x: -2.4, z: -8.6, ry: 0.5, tilt: 0 },
+      { x: 2.35, z: -17.8, ry: -0.9, tilt: 0 },
+      { x: -4.2, z: -21.4, ry: 1.4, tilt: 0.38 },
+      { x: 4.8, z: -25.2, ry: -0.3, tilt: 0 }
+    ];
+    for (let i = 0; i < shieldSpots.length; i++) {
+      const sp = shieldSpots[i];
+      const sy = sp.tilt > 0 ? Math.sin(sp.tilt) * 0.365 : 0;
+      const m = new THREE.Matrix4().compose(
+        V3(sp.x, sy, sp.z),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(sp.tilt, sp.ry, 0, "XYZ")),
+        V3(1, 1, 1)
+      );
+      const b = shieldBody.clone(); b.applyMatrix4(m);
+      const r = shieldRim.clone(); r.applyMatrix4(m);
+      const bo = shieldBoss.clone(); bo.applyMatrix4(m);
+      k.add(i % 2 === 0 ? "wood" : "woodDk", b, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+      k.add("iron", r, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+      k.add("iron", bo, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+      if (i === 0) {
+        const sa = makeTilted(arrowShaft, sp.x + 0.05, 0.07, sp.z - 0.04, 0.32, 0.4, -0.25);
+        const sv1 = makeTilted(vaneA, sp.x + 0.05, 0.07, sp.z - 0.04, 0.32, 0.4, -0.25);
+        const sv2 = makeTilted(vaneB, sp.x + 0.05, 0.07, sp.z - 0.04, 0.32, 0.4, -0.25);
+        k.add("wood", sa, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+        k.add("red", sv1, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+        k.add("red", sv2, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+      }
+    }
+  
+    const helmPts = [
+      new THREE.Vector2(0.165, 0.0),
+      new THREE.Vector2(0.155, 0.045),
+      new THREE.Vector2(0.135, 0.075),
+      new THREE.Vector2(0.132, 0.14),
+      new THREE.Vector2(0.105, 0.21),
+      new THREE.Vector2(0.052, 0.255),
+      new THREE.Vector2(0.016, 0.27),
+      new THREE.Vector2(0.003, 0.34)
+    ];
+    const helmBody = new THREE.LatheGeometry(helmPts, 14);
+    const helmBrim = new THREE.TorusGeometry(0.142, 0.014, 5, 14);
+    helmBrim.rotateX(Math.PI * 0.5);
+    helmBrim.translate(0, 0.072, 0);
+  
+    const helmSpots = [
+      { x: -1.95, z: -6.2, side: false, ry: 0.3 },
+      { x: 2.2, z: -10.4, side: true, ry: 1.2 },
+      { x: -3.5, z: -15.6, side: true, ry: -0.7 },
+      { x: 3.1, z: -20.8, side: false, ry: 2.1 },
+      { x: -2.6, z: -27.2, side: true, ry: 0.8 }
+    ];
+    for (let i = 0; i < helmSpots.length; i++) {
+      const hs = helmSpots[i];
+      const rx = hs.side ? Math.PI * 0.48 : 0;
+      const hy = hs.side ? 0.145 : 0;
+      const m = new THREE.Matrix4().compose(
+        V3(hs.x, hy, hs.z),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, hs.ry, 0, "XYZ")),
+        V3(1, 1, 1)
+      );
+      const hb = helmBody.clone(); hb.applyMatrix4(m);
+      const hr = helmBrim.clone(); hr.applyMatrix4(m);
+      k.add("iron", hb, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+      k.add("ink", hr, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+    }
+  
+    for (let i = 0; i < 10; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const rx = side * (2.0 + R() * 6.2);
+      const rz = -5.5 - R() * 27.0;
+      addGroundRock(10 + i * 7, rx, rz, 0.35 + R() * 0.45, 0.18 + R() * 0.22, 0.32 + R() * 0.42, R() * Math.PI);
+    }
+  
+    k.done(g);
+    return g;
+  }
+  
+  function sceneVillage() {
+    const g = new THREE.Group();
+    const k = new Kit();
+  
+    const addStoneWall = (x1, z1, x2, z2, maxH, brokenIdx) => {
+      const dx = x2 - x1;
+      const dz = z2 - z1;
+      const len = Math.hypot(dx, dz);
+      const yaw = Math.atan2(dx, dz);
+      const cols = Math.max(3, Math.round(len / 0.52));
+      for (let c = 0; c < cols; c++) {
+        const t = (c + 0.5) / cols;
+        const cx = x1 + dx * t;
+        const cz = z1 + dz * t;
+        const distBreak = Math.abs(c - brokenIdx);
+        const rows = distBreak < 1.2 ? 1 : distBreak < 2.2 ? 2 : Math.max(2, Math.round(maxH / 0.24));
+        let curY = 0;
+        for (let r = 0; r < rows; r++) {
+          const bh = 0.19 + R() * 0.08;
+          const bw = 0.38 + R() * 0.12;
+          const bd = 0.42 + R() * 0.12;
+          k.add(
+            r % 2 === 0 ? "stone" : "rock",
+            boxG(bw, bh, bd),
+            cx + (R() - 0.5) * 0.06,
+            curY + bh * 0.5,
+            cz + (R() - 0.5) * 0.06,
+            (R() - 0.5) * 0.06,
+            yaw + (R() - 0.5) * 0.18,
+            (R() - 0.5) * 0.06,
+            1, 1, 1
+          );
+          curY += bh * 0.96;
+        }
+        if (distBreak < 2.1) {
+          for (let f = 0; f < 2; f++) {
+            const fh = 0.14 + R() * 0.08;
+            const off = (R() < 0.5 ? -1 : 1) * (0.35 + R() * 0.45);
+            const nx = -dz / len;
+            const nz = dx / len;
+            k.add(
+              "stone",
+              boxG(0.28 + R() * 0.14, fh, 0.24 + R() * 0.14),
+              cx + nx * off,
+              fh * 0.5,
+              cz + nz * off,
+              0,
+              R() * Math.PI,
+              0,
+              1, 1, 1
+            );
+          }
+        }
+      }
+    };
+  
+    const addTile = (x, z, ry, flipped) => {
+      const p1 = boxG(0.11, 0.018, 0.26).clone();
+      p1.rotateZ(0.38);
+      p1.translate(-0.048, 0.022, 0);
+      const p2 = boxG(0.11, 0.018, 0.26).clone();
+      p2.rotateZ(-0.38);
+      p2.translate(0.048, 0.022, 0);
+      const m = new THREE.Matrix4().compose(
+        V3(x, flipped ? 0.046 : 0.0, z),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, flipped ? Math.PI : 0, "XYZ")),
+        V3(1, 1, 1)
+      );
+      p1.applyMatrix4(m);
+      p2.applyMatrix4(m);
+      k.add("tile", p1, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+      k.add("tile", p2, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+    };
+  
+    const addBeamOnGround = (x, z, len, rad, ry) => {
+      const b = cylG(rad * 0.92, rad, len, 7).clone();
+      b.rotateZ(Math.PI * 0.5);
+      k.add("woodDk", b, x, rad, z, 0, ry, 0, 1, 1, 1);
+    };
+  
+    const addLeaningBeam = (bx, bz, len, rad, tiltX, ry, tiltZ) => {
+      const b = cylG(rad * 0.9, rad, len, 7).clone();
+      b.translate(0, len * 0.5 - rad * 0.35, 0);
+      const m = new THREE.Matrix4().compose(
+        V3(bx, 0, bz),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(tiltX, ry, tiltZ, "XYZ")),
+        V3(1, 1, 1)
+      );
+      b.applyMatrix4(m);
+      k.add("woodDk", b, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+    };
+  
+    const h1 = new THREE.Group();
+    h1.position.set(-5.8, 0, -8.4);
+    h1.rotation.y = 0.08;
+    const k1 = new Kit();
+    k1.add("stone", boxG(4.4, 0.24, 3.6), 0, 0.12, 0, 0, 0, 0, 1, 1, 1);
+    const h1Posts = [
+      [-1.85, -1.45, 2.55], [0, -1.45, 1.45], [1.85, -1.45, 2.40],
+      [-1.85, 1.45, 2.30], [0, 1.45, 0.95], [1.85, 1.45, 1.85]
+    ];
+    for (let i = 0; i < h1Posts.length; i++) {
+      const p = h1Posts[i];
+      k1.add("stone", boxG(0.32, 0.10, 0.32), p[0], 0.29, p[1], 0, 0, 0, 1, 1, 1);
+      k1.add("woodDk", cylG(0.085, 0.10, p[2], 7), p[0], 0.34 + p[2] * 0.5, p[1], (R() - 0.5) * 0.06, 0, (R() - 0.5) * 0.06, 1, 1, 1);
+    }
+    k1.add("woodDk", boxG(3.9, 0.15, 0.15), 0, 2.75, -1.45, 0, 0, -0.05, 1, 1, 1);
+    const h1Fall = boxG(0.14, 0.14, 3.1).clone();
+    h1Fall.translate(0, 0, 1.55);
+    h1Fall.rotateX(0.68);
+    k1.add("woodDk", h1Fall, -1.82, 2.45, -1.35, 0, 0.18, 0, 1, 1, 1);
+    k1.add("woodDk", boxG(2.4, 0.11, 0.12), 0.3, 0.30, 0.2, 0, 0.42, 0, 1, 1, 1);
+    k1.add("woodDk", boxG(1.9, 0.10, 0.11), -0.4, 0.29, -0.4, 0, -0.65, 0, 1, 1, 1);
+    k1.done(h1);
+    g.add(h1);
+  
+    const h2 = new THREE.Group();
+    h2.position.set(5.9, 0, -9.8);
+    h2.rotation.y = -0.10;
+    const k2 = new Kit();
+    k2.add("stone", boxG(4.8, 0.24, 4.0), 0, 0.12, 0, 0, 0, 0, 1, 1, 1);
+    const r2w = 5.0;
+    const r2tilt = 0.44;
+    const r2HighY = r2w * Math.sin(r2tilt) + 0.06;
+    const standH = r2HighY - 0.24;
+    k2.add("woodDk", cylG(0.09, 0.105, standH, 7), 1.95, 0.24 + standH * 0.5, -1.55, 0, 0, 0, 1, 1, 1);
+    k2.add("woodDk", cylG(0.09, 0.105, standH, 7), 1.95, 0.24 + standH * 0.5, 0.0, 0, 0, 0, 1, 1, 1);
+    k2.add("woodDk", cylG(0.09, 0.105, standH, 7), 1.95, 0.24 + standH * 0.5, 1.55, 0, 0, 0, 1, 1, 1);
+    k2.add("woodDk", cylG(0.09, 0.10, 0.42, 7), -1.85, 0.45, -1.55, 0, 0, 0.22, 1, 1, 1);
+    k2.add("woodDk", cylG(0.09, 0.10, 0.36, 7), -1.85, 0.42, 1.55, 0, 0, 0.30, 1, 1, 1);
+    k2.add("stone", boxG(0.32, 1.35, 3.4), 2.15, 0.24 + 0.675, 0, 0, 0, 0, 1, 1, 1);
+    k2.done(h2);
+  
+    const roof2G = new THREE.Group();
+    const roof2K = new Kit();
+    roofParts(roof2K, "tile", r2w, 4.1, 1.35, 0);
+    roof2K.done(roof2G);
+    roof2G.position.set(0.05, r2w * 0.5 * Math.sin(r2tilt) + 0.04, 0);
+    roof2G.rotation.z = r2tilt;
+    h2.add(roof2G);
+    g.add(h2);
+  
+    const h3 = new THREE.Group();
+    h3.position.set(-6.1, 0, -17.0);
+    h3.rotation.y = -0.06;
+    const k3 = new Kit();
+    k3.add("stone", boxG(4.5, 0.22, 3.8), 0, 0.11, 0, 0, 0, 0, 1, 1, 1);
+    const r3w = 4.6;
+    const r3tilt = -0.40;
+    const r3HighY = r3w * Math.sin(Math.abs(r3tilt)) + 0.05;
+    const h3PostH = r3HighY - 0.22;
+    k3.add("woodDk", cylG(0.09, 0.10, h3PostH, 7), -1.85, 0.22 + h3PostH * 0.5, -1.45, 0, 0, 0, 1, 1, 1);
+    k3.add("woodDk", cylG(0.09, 0.10, h3PostH, 7), -1.85, 0.22 + h3PostH * 0.5, 1.45, 0, 0, 0, 1, 1, 1);
+    k3.add("stone", boxG(0.30, 1.15, 3.0), -2.02, 0.22 + 0.575, 0, 0, 0, 0, 1, 1, 1);
+    k3.add("woodDk", cylG(0.085, 0.095, 0.55, 7), 1.85, 0.22 + 0.275, -1.45, 0, 0, -0.25, 1, 1, 1);
+    k3.done(h3);
+  
+    const roof3G = new THREE.Group();
+    const roof3K = new Kit();
+    roofParts(roof3K, "tile", r3w, 3.9, 1.25, 0);
+    roof3K.done(roof3G);
+    roof3G.position.set(-0.05, r3w * 0.5 * Math.sin(Math.abs(r3tilt)) + 0.04, 0);
+    roof3G.rotation.z = r3tilt;
+    h3.add(roof3G);
+    g.add(h3);
+  
+    const h4 = new THREE.Group();
+    h4.position.set(6.3, 0, -18.8);
+    h4.rotation.y = 0.14;
+    const k4 = new Kit();
+    k4.add("stone", boxG(4.4, 0.24, 3.6), 0, 0.12, 0, 0, 0, 0, 1, 1, 1);
+    k4.add("stone", boxG(4.2, 1.05, 0.34), 0, 0.24 + 0.525, -1.6, 0, 0, 0, 1, 1, 1);
+    k4.add("stone", boxG(0.34, 0.85, 2.2), 1.95, 0.24 + 0.425, -0.4, 0, 0, 0, 1, 1, 1);
+    k4.add("woodDk", cylG(0.09, 0.10, 2.45, 7), -1.8, 0.24 + 1.225, -1.4, 0, 0, 0.05, 1, 1, 1);
+    k4.add("woodDk", cylG(0.09, 0.10, 2.15, 7), 1.8, 0.24 + 1.075, -1.4, 0, 0, -0.04, 1, 1, 1);
+    k4.add("woodDk", cylG(0.085, 0.095, 1.35, 7), -1.8, 0.24 + 0.675, 1.4, 0.12, 0, 0, 1, 1, 1);
+    k4.add("woodDk", boxG(3.6, 0.14, 0.14), 0.1, 2.30, -1.4, 0, 0, -0.14, 1, 1, 1);
+    k4.add("woodDk", boxG(2.6, 0.12, 0.12), -0.3, 0.30, 0.35, 0, 0.38, 0, 1, 1, 1);
+    k4.done(h4);
+    g.add(h4);
+  
+    const h5 = new THREE.Group();
+    h5.position.set(-5.3, 0, -24.8);
+    h5.rotation.y = 0.05;
+    const k5 = new Kit();
+    k5.add("stone", boxG(4.2, 0.22, 3.4), 0, 0.11, 0, 0, 0, 0, 1, 1, 1);
+    k5.add("woodDk", cylG(0.09, 0.10, 2.55, 7), -1.75, 0.22 + 1.275, -1.35, 0, 0, 0, 1, 1, 1);
+    k5.add("woodDk", cylG(0.09, 0.10, 2.55, 7), 1.75, 0.22 + 1.275, -1.35, 0, 0, 0, 1, 1, 1);
+    k5.add("woodDk", cylG(0.09, 0.10, 1.65, 7), 1.75, 0.22 + 0.825, 1.35, 0, 0, 0.08, 1, 1, 1);
+    k5.add("woodDk", boxG(3.9, 0.15, 0.15), 0, 2.78, -1.35, 0, 0, 0.02, 1, 1, 1);
+    k5.add("woodDk", boxG(0.14, 0.85, 0.14), 0, 3.22, -1.35, 0, 0, 0, 1, 1, 1);
+    k5.add("woodDk", boxG(2.35, 0.12, 0.12), -0.98, 3.16, -1.35, 0, 0, 0.44, 1, 1, 1);
+    k5.add("woodDk", boxG(1.8, 0.12, 0.12), 0.78, 3.25, -1.35, 0, 0, -0.44, 1, 1, 1);
+    k5.done(h5);
+    g.add(h5);
+  
+    addStoneWall(-2.7, -5.6, -2.9, -12.6, 1.15, 5);
+    addStoneWall(2.8, -6.2, 2.9, -13.4, 1.10, 7);
+    addStoneWall(-3.1, -18.5, -2.8, -23.0, 1.05, 3);
+    addStoneWall(3.0, -19.2, 3.4, -23.8, 1.00, 4);
+  
+    addBeamOnGround(-2.1, -9.2, 3.2, 0.095, 0.48);
+    addBeamOnGround(2.2, -11.4, 2.8, 0.09, -0.62);
+    addBeamOnGround(-1.9, -13.8, 2.4, 0.085, 1.15);
+    addBeamOnGround(1.8, -19.5, 3.0, 0.095, 0.35);
+    addLeaningBeam(-3.4, -7.2, 3.1, 0.09, 0.15, 0.3, -0.78);
+    addLeaningBeam(3.5, -12.2, 2.9, 0.09, -0.20, -0.4, 0.72);
+    addLeaningBeam(-3.8, -16.2, 2.7, 0.085, 0.18, 0.2, -0.82);
+  
+    for (let i = 0; i < 46; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const tx = side * (1.2 + R() * 4.4);
+      const tz = -5.4 - R() * 19.5;
+      addTile(tx, tz, R() * Math.PI * 2, R() < 0.45);
+    }
+  
+    k.add("woodDk", boxG(1.36, 0.10, 0.22), 0, 0.05, -16, 0, 0, 0, 1, 1, 1);
+    k.add("woodDk", boxG(0.14, 2.18, 0.18), -0.57, 1.09, -16, 0, 0, 0, 1, 1, 1);
+    k.add("woodDk", boxG(0.14, 2.18, 0.18), 0.57, 1.09, -16, 0, 0, 0, 1, 1, 1);
+    k.add("woodDk", boxG(1.92, 0.16, 0.22), 0, 2.22, -16, 0, 0, 0.03, 1, 1, 1);
+    k.add("woodDk", boxG(0.10, 0.10, 0.72), -0.76, 2.34, -16, 0.06, 0, 0, 1, 1, 1);
+    k.add("woodDk", boxG(0.10, 0.10, 0.64), 0.74, 2.36, -16, -0.05, 0, 0, 1, 1, 1);
+    k.add("stone", boxG(0.85, 1.15, 0.34), -1.06, 0.575, -16, 0, 0, 0, 1, 1, 1);
+    k.add("stone", boxG(0.65, 0.72, 0.34), 0.96, 0.36, -16, 0, 0, 0, 1, 1, 1);
+    k.add("iron", boxG(0.06, 0.07, 0.05), -0.50, 0.48, -15.92, 0, 0, 0, 1, 1, 1);
+    k.add("iron", boxG(0.06, 0.07, 0.05), -0.50, 1.72, -15.92, 0, 0, 0, 1, 1, 1);
+  
+    const doorGroup = new THREE.Group();
+    doorGroup.position.set(-0.50, 0.10, -16);
+    doorGroup.rotation.y = 0.32;
+    const dk = new Kit();
+    dk.add("woodDk", boxG(0.075, 1.98, 0.055), 0.038, 0.99, 0, 0, 0, 0, 1, 1, 1);
+    dk.add("woodDk", boxG(0.075, 1.98, 0.055), 0.922, 0.99, 0, 0, 0, 0, 1, 1, 1);
+    dk.add("woodDk", boxG(0.96, 0.08, 0.055), 0.48, 0.04, 0, 0, 0, 0, 1, 1, 1);
+    dk.add("woodDk", boxG(0.96, 0.08, 0.055), 0.48, 0.68, 0, 0, 0, 0, 1, 1, 1);
+    dk.add("woodDk", boxG(0.96, 0.08, 0.055), 0.48, 1.94, 0, 0, 0, 0, 1, 1, 1);
+    for (let p = 0; p < 4; p++) {
+      if (p === 2) continue;
+      dk.add("wood", boxG(0.185, 0.58, 0.028), 0.17 + p * 0.205, 0.36, 0, 0, 0, 0, 1, 1, 1);
+    }
+    for (let v = 0; v < 4; v++) {
+      const vx = 0.20 + v * 0.185;
+      const vh = v === 2 ? 0.72 : 1.22;
+      const vy = v === 2 ? 1.54 : 1.31;
+      dk.add("wood", boxG(0.024, vh, 0.026), vx, vy, 0, 0, 0, 0, 1, 1, 1);
+    }
+    for (let h = 0; h < 4; h++) {
+      const hy = 0.94 + h * 0.25;
+      const hw = h === 1 ? 0.54 : 0.84;
+      const hx = h === 1 ? 0.34 : 0.48;
+      dk.add("wood", boxG(hw, 0.024, 0.026), hx, hy, 0, 0, 0, 0, 1, 1, 1);
+    }
+    dk.add("iron", boxG(0.18, 0.045, 0.064), 0.09, 0.38, 0, 0, 0, 0, 1, 1, 1);
+    dk.add("iron", boxG(0.18, 0.045, 0.064), 0.09, 1.62, 0, 0, 0, 0, 1, 1, 1);
+    const ring = new THREE.TorusGeometry(0.042, 0.008, 5, 10);
+    dk.add("iron", ring, 0.82, 0.92, 0.038, 0, 0, 0, 1, 1, 1);
+    dk.done(doorGroup);
+    g.add(doorGroup);
+    g.userData.door = doorGroup;
+  
+    const bowlPts = [
+      new THREE.Vector2(0.092, 0.0),
+      new THREE.Vector2(0.096, 0.008),
+      new THREE.Vector2(0.088, 0.036),
+      new THREE.Vector2(0.068, 0.064),
+      new THREE.Vector2(0.045, 0.076),
+      new THREE.Vector2(0.047, 0.092),
+      new THREE.Vector2(0.038, 0.092),
+      new THREE.Vector2(0.036, 0.078),
+      new THREE.Vector2(0.001, 0.077)
+    ];
+    const bowlG = new THREE.LatheGeometry(bowlPts, 18);
+    k.add("stone", bowlG, -0.46, 0, -5.0, 0, 0, 0, 1, 1, 1);
+    const bowlRim = new THREE.TorusGeometry(0.091, 0.007, 5, 18);
+    bowlRim.rotateX(Math.PI * 0.5);
+    k.add("ink", bowlRim, -0.46, 0.007, -5.0, 0, 0, 0, 1, 1, 1);
+  
+    const addChildShoe = (sx, sz, ry, tipped) => {
+      const sg = new THREE.Group();
+      sg.position.set(sx, tipped ? 0.036 : 0, sz);
+      sg.rotation.set(0, ry, tipped ? 0.58 : 0);
+      const sk = new Kit();
+      const sole = cylG(0.038, 0.038, 0.016, 10).clone();
+      sole.scale(1.0, 1.0, 2.35);
+      sk.add("ink", sole, 0, 0.008, 0, 0, 0, 0, 1, 1, 1);
+  
+      const toe = new THREE.SphereGeometry(0.036, 10, 7);
+      toe.scale(1.02, 0.72, 1.45);
+      sk.add("redAlt", toe, 0, 0.034, -0.048, -0.24, 0, 0, 1, 1, 1);
+  
+      const heel = cylG(0.036, 0.039, 0.046, 10).clone();
+      heel.scale(1.02, 1.0, 1.15);
+      sk.add("redAlt", heel, 0, 0.031, 0.046, 0, 0, 0, 1, 1, 1);
+  
+      const wallL = boxG(0.012, 0.038, 0.11);
+      const wallR = boxG(0.012, 0.038, 0.11);
+      sk.add("redAlt", wallL, -0.033, 0.031, 0.002, 0, 0, 0, 1, 1, 1);
+      sk.add("redAlt", wallR, 0.033, 0.031, 0.002, 0, 0, 0, 1, 1, 1);
+  
+      const collar = new THREE.TorusGeometry(0.034, 0.007, 5, 12);
+      collar.rotateX(Math.PI * 0.5);
+      collar.scale(0.95, 1.0, 1.55);
+      sk.add("rope", collar, 0, 0.050, 0.016, 0, 0, 0, 1, 1, 1);
+  
+      const cavity = cylG(0.025, 0.022, 0.018, 8).clone();
+      cavity.scale(1.0, 1.0, 1.55);
+      sk.add("ink", cavity, 0, 0.024, 0.018, 0, 0, 0, 1, 1, 1);
+  
+      sk.done(sg);
+      g.add(sg);
+    };
+  
+    addChildShoe(0.32, -4.88, 0.35, false);
+    addChildShoe(0.56, -5.12, -0.82, true);
+  
+    k.done(g);
+    return g;
+  }
+  
+  function sceneShore() {
+    const g = new THREE.Group();
+    const k = new Kit();
+  
+    const rockPts = [
+      new THREE.Vector2(1.42, 0.0),
+      new THREE.Vector2(1.38, 0.14),
+      new THREE.Vector2(1.26, 0.30),
+      new THREE.Vector2(1.12, 0.44),
+      new THREE.Vector2(1.02, 0.495),
+      new THREE.Vector2(0.82, 0.50),
+      new THREE.Vector2(0.001, 0.50)
+    ];
+    const flatRock = new THREE.LatheGeometry(rockPts, 18);
+    const fPos = flatRock.attributes.position;
+    for (let i = 0; i < fPos.count; i++) {
+      const x = fPos.getX(i);
+      const y = fPos.getY(i);
+      const z = fPos.getZ(i);
+      const r = Math.hypot(x, z);
+      if (r > 0.05) {
+        const ang = Math.atan2(z, x);
+        const bump = 1.0 + 0.13 * Math.sin(ang * 3 + 0.4) + 0.07 * Math.cos(ang * 5 - 0.8);
+        const ledge = y < 0.46 ? 1.0 + 0.05 * Math.sin(y * 14 + ang * 2) : 1.0;
+        fPos.setX(i, x * bump * ledge * 1.05);
+        fPos.setZ(i, z * bump * ledge * 0.86);
+      }
+    }
+    flatRock.computeVertexNormals();
+    k.add("rock", flatRock, 2.5, 0, -9, 0, 0.25, 0, 1, 1, 1);
+  
+    const addShoreBoulder = (seed, x, z, sx, sy, sz, ry, maxTop) => {
+      const rg = rockG(seed).clone();
+      rg.computeBoundingBox();
+      const bb = rg.boundingBox;
+      const minY = bb ? bb.min.y : -0.5;
+      const h = bb ? (bb.max.y - bb.min.y) : 1.0;
+      const adjSy = maxTop && h * sy > maxTop ? maxTop / h : sy;
+      k.add("rock", rg, x, -minY * adjSy - 0.02, z, 0, ry, 0, sx, adjSy, sz);
+    };
+  
+    addShoreBoulder(11, 3.85, -8.3, 0.72, 0.42, 0.65, 0.5, 0.44);
+    addShoreBoulder(19, 3.55, -10.2, 0.80, 0.46, 0.62, 1.4, 0.46);
+    addShoreBoulder(27, 1.45, -10.05, 0.55, 0.30, 0.48, -0.6, 0.32);
+    addShoreBoulder(35, 4.9, -7.2, 1.05, 0.55, 0.85, 0.2, 0.68);
+    addShoreBoulder(43, 5.4, -12.4, 1.15, 0.62, 0.92, 1.1, 0.75);
+    addShoreBoulder(51, 4.6, -16.8, 0.95, 0.48, 0.78, -0.8, 0.58);
+  
+    const reedClusters = [
+      [4.4, -6.6, 7], [4.9, -11.4, 8], [5.8, -14.8, 6], [4.3, -18.2, 5]
+    ];
+    for (let c = 0; c < reedClusters.length; c++) {
+      const cx = reedClusters[c][0];
+      const cz = reedClusters[c][1];
+      const cnt = reedClusters[c][2];
+      for (let i = 0; i < cnt; i++) {
+        const rx = cx + (R() - 0.5) * 1.1;
+        const rz = cz + (R() - 0.5) * 1.2;
+        const rh = 1.05 + R() * 0.75;
+        const leanX = (R() - 0.5) * 0.32 - 0.10;
+        const leanZ = (R() - 0.5) * 0.28;
+        const stalk = tubeG([
+          V3(rx, 0, rz),
+          V3(rx + leanX * 0.35, rh * 0.55, rz + leanZ * 0.35),
+          V3(rx + leanX, rh, rz + leanZ)
+        ], 0.011, 5);
+        k.add("woodDk", stalk, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+  
+        const plume = cylG(0.008, 0.024, 0.22, 5).clone();
+        plume.rotateZ(-leanX * 0.7);
+        plume.rotateX(leanZ * 0.7);
+        k.add("redAlt", plume, rx + leanX * 1.04, rh + 0.06, rz + leanZ * 1.04, 0, 0, 0, 1, 1, 1);
+  
+        const blade = tubeG([
+          V3(rx, 0.12, rz),
+          V3(rx + leanX * 0.8 + (R() - 0.5) * 0.25, rh * 0.52, rz + leanZ * 0.8 + (R() - 0.5) * 0.25),
+          V3(rx + leanX * 1.3 + (R() - 0.5) * 0.35, rh * 0.36, rz + leanZ * 1.3 + (R() - 0.5) * 0.35)
+        ], 0.008, 4);
+        k.add("ink", blade, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+      }
+    }
+  
+    k.done(g);
+    g.userData.rock = V3(2.5, 0.5, -9);
+  
+    const gourd = new THREE.Group();
+    gourd.position.set(-2.2, 0, -20);
+    const gk = new Kit();
+  
+    const lowerBulb = new THREE.SphereGeometry(0.24, 16, 12);
+    lowerBulb.scale(1.0, 0.90, 1.0);
+    gk.add("redAlt", lowerBulb, 0, 0.216, 0, 0, 0, 0.10, 1, 1, 1);
+  
+    const upperBulb = new THREE.SphereGeometry(0.155, 14, 10);
+    upperBulb.scale(1.0, 0.96, 1.0);
+    gk.add("redAlt", upperBulb, -0.028, 0.48, 0, 0, 0, 0.12, 1, 1, 1);
+  
+    const stem = tubeG([
+      V3(-0.044, 0.61, 0),
+      V3(-0.056, 0.67, 0.01),
+      V3(-0.025, 0.72, 0.02)
+    ], 0.016, 5);
+    gk.add("woodDk", stem, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+  
+    const waistCord = new THREE.TorusGeometry(0.132, 0.014, 6, 14);
+    waistCord.rotateX(Math.PI * 0.5);
+    gk.add("rope", waistCord, -0.016, 0.365, 0, 0, 0, 0.11, 1, 1, 1);
+  
+    const shortRope = tubeG([
+      V3(0.112, 0.36, 0.02),
+      V3(0.22, 0.22, 0.07),
+      V3(0.30, 0.07, 0.11),
+      V3(0.46, 0.012, 0.14)
+    ], 0.012, 6);
+    gk.add("rope", shortRope, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+  
+    gk.done(gourd);
+    g.add(gourd);
+    g.userData.gourd = gourd;
+  
+    return g;
+  }
+  
+  function sceneFigure(kind) {
+    const g = new THREE.Group();
+    const k = new Kit();
+  
+    const rest = kind === "rest"; if (kind === "master" || rest) {
+      const skirtPts = [
+        new THREE.Vector2(0.001, 0.0),
+        new THREE.Vector2(0.42, 0.0),
+        new THREE.Vector2(0.44, 0.06),
+        new THREE.Vector2(0.40, 0.16),
+        new THREE.Vector2(0.33, 0.28),
+        new THREE.Vector2(0.26, 0.42),
+        new THREE.Vector2(0.22, 0.56),
+        new THREE.Vector2(0.23, 0.72),
+        new THREE.Vector2(0.25, 0.85),
+        new THREE.Vector2(0.19, 0.94),
+        new THREE.Vector2(0.085, 0.97)
+      ];
+      const robeG = new THREE.LatheGeometry(skirtPts, 24);
+      const rPos = robeG.attributes.position;
+      for (let i = 0; i < rPos.count; i++) {
+        const x = rPos.getX(i);
+        const y = rPos.getY(i);
+        const z = rPos.getZ(i);
+        const r = Math.hypot(x, z);
+        if (r > 0.02) {
+          const ang = Math.atan2(z, x);
+          const fold = (0.014 * Math.sin(ang * 7 + y * 5) + 0.009 * Math.cos(ang * 11 - y * 4)) * (1 - y * 0.65);
+          const sx = y < 0.35 ? 1.12 : 1.02;
+          const sz = y < 0.35 ? 0.82 : 0.72;
+          rPos.setX(i, x * sx + Math.cos(ang) * fold);
+          rPos.setZ(i, z * sz + Math.sin(ang) * fold);
+        }
+      }
+      robeG.computeVertexNormals();
+      k.add("stone", robeG, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+  
+      const legL = tubeG([
+        V3(-0.18, 0.09, -0.02),
+        V3(-0.34, 0.09, 0.14),
+        V3(-0.12, 0.085, 0.25),
+        V3(0.08, 0.08, 0.21)
+      ], 0.082, 8);
+      k.add("ink", legL, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+  
+      const legR = tubeG([
+        V3(0.18, 0.09, -0.02),
+        V3(0.35, 0.09, 0.12),
+        V3(0.14, 0.085, 0.24),
+        V3(-0.08, 0.08, 0.19)
+      ], 0.082, 8);
+      k.add("ink", legR, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+  
+      const sash = new THREE.TorusGeometry(0.215, 0.024, 6, 18);
+      sash.rotateX(Math.PI * 0.5);
+      sash.scale(1.04, 1.0, 0.76);
+      k.add("ink", sash, 0, 0.50, 0, 0, 0, 0, 1, 1, 1);
+  
+      const lapel = tubeG([
+        V3(-0.08, 0.94, 0.10),
+        V3(0.01, 0.78, 0.175),
+        V3(0.09, 0.56, 0.165)
+      ], 0.018, 6);
+      k.add("ink", lapel, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+  
+      const armL = tubeG(rest ? [V3(-0.20, 0.88, 0.01), V3(-0.31, 0.68, 0.06), V3(-0.24, 0.47, 0.18), V3(-0.08, 0.38, 0.25)] : [
+        V3(-0.21, 0.88, 0.01),
+        V3(-0.48, 0.88, 0.04),
+        V3(-0.74, 0.88, 0.08)
+      ], 0.064, 8);
+      k.add("stone", armL, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+  
+      const sleeveDrapeL = tubeG(rest ? [V3(-0.29, 0.62, 0.07), V3(-0.28, 0.46, 0.14), V3(-0.14, 0.34, 0.23)] : [
+        V3(-0.26, 0.82, 0.02),
+        V3(-0.45, 0.72, 0.04),
+        V3(-0.62, 0.78, 0.06)
+      ], 0.068, 7);
+      k.add("stone", sleeveDrapeL, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+  
+      const handL = new THREE.SphereGeometry(0.044, 8, 6);
+      k.add("wood", handL, rest ? -0.04 : -0.78, rest ? 0.38 : 0.88, rest ? 0.27 : 0.08, 0, 0, 0, 1, 1, 1);
+  
+      const armR = tubeG(rest ? [V3(0.20, 0.88, 0.01), V3(0.31, 0.68, 0.06), V3(0.24, 0.47, 0.18), V3(0.08, 0.38, 0.25)] : [
+        V3(0.21, 0.88, 0.01),
+        V3(0.42, 0.92, 0.02),
+        V3(0.26, 0.91, 0.11),
+        V3(0.06, 0.90, 0.12)
+      ], 0.062, 9);
+      k.add("stone", armR, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+  
+      const sleeveDrapeR = tubeG(rest ? [V3(0.29, 0.62, 0.07), V3(0.28, 0.46, 0.14), V3(0.14, 0.34, 0.23)] : [
+        V3(0.26, 0.84, 0.02),
+        V3(0.36, 0.74, 0.06),
+        V3(0.18, 0.79, 0.10)
+      ], 0.066, 7);
+      k.add("stone", sleeveDrapeR, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+  
+      const handR = new THREE.SphereGeometry(0.042, 8, 6);
+      k.add("wood", handR, 0.04, rest ? 0.38 : 0.90, rest ? 0.27 : 0.12, 0, 0, 0, 1, 1, 1);
+  
+      k.add("wood", cylG(0.052, 0.062, 0.10, 8), 0, 0.99, 0.01, 0, 0, 0, 1, 1, 1);
+      const head = new THREE.SphereGeometry(0.102, 12, 10);
+      head.scale(0.95, 1.12, 1.02);
+      k.add("wood", head, -0.01, 1.10, 0.02, 0, rest ? 0 : -0.9, 0, 1, 1, 1);
+  
+      const hatPts = [
+        new THREE.Vector2(0.36, 0.0),
+        new THREE.Vector2(0.34, 0.022),
+        new THREE.Vector2(0.26, 0.09),
+        new THREE.Vector2(0.16, 0.165),
+        new THREE.Vector2(0.06, 0.22),
+        new THREE.Vector2(0.004, 0.245)
+      ];
+      const satgat = new THREE.LatheGeometry(hatPts, 20);
+      k.add("redAlt", satgat, -0.01, 1.07, 0.02, 0.04, 0, 0.08, 1, 1, 1);
+  
+      const hatRim = new THREE.TorusGeometry(0.356, 0.011, 5, 20);
+      hatRim.rotateX(Math.PI * 0.5);
+      k.add("ink", hatRim, -0.01, 1.07, 0.02, 0.04, 0, 0.08, 1, 1, 1);
+  
+      const chinCord = tubeG([
+        V3(-0.08, 1.10, 0.04),
+        V3(-0.02, 0.97, 0.08),
+        V3(0.06, 1.10, 0.04)
+      ], 0.007, 6);
+      k.add("rope", chinCord, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+  
+      k.done(g);
+  
+      const bowGroup = new THREE.Group();
+      bowGroup.position.set(-0.78, 0.88, 0.08);
+      const bk = new Kit();
+  
+      const bowCurve = [
+        V3(0.25, -0.62, 0),
+        V3(0.19, -0.52, 0),
+        V3(0.15, -0.34, 0),
+        V3(0.04, -0.14, 0),
+        V3(0.0, 0.0, 0),
+        V3(0.04, 0.14, 0),
+        V3(0.15, 0.34, 0),
+        V3(0.19, 0.52, 0),
+        V3(0.25, 0.62, 0)
+      ];
+      bk.add("wood", tubeG(bowCurve, 0.015, 18), 0, 0, 0, 0, 0, 0, 1, 1, 1);
+      bk.add("ink", cylG(0.020, 0.020, 0.15, 8), 0.004, 0, 0, 0, 0, 0, 1, 1, 1);
+      bk.add("ink", cylG(0.013, 0.016, 0.12, 6), 0.23, 0.58, 0, 0, 0, -0.50, 1, 1, 1);
+      bk.add("ink", cylG(0.016, 0.013, 0.12, 6), 0.23, -0.58, 0, 0, 0, 0.50, 1, 1, 1);
+  
+      const strTop = tubeG([
+        V3(0.25, 0.62, 0),
+        V3(0.54, 0.32, 0.02),
+        V3(0.82, 0.02, 0.04)
+      ], 0.0045, 5);
+      const strBot = tubeG([
+        V3(0.25, -0.62, 0),
+        V3(0.54, -0.30, 0.02),
+        V3(0.82, 0.02, 0.04)
+      ], 0.0045, 5);
+      bk.add("rope", strTop, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+      bk.add("rope", strBot, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+  
+      const arrShaft = tubeG([
+        V3(0.82, 0.02, 0.04),
+        V3(0.32, 0.02, 0.03),
+        V3(-0.18, 0.02, 0.02)
+      ], 0.0075, 5);
+      bk.add("wood", arrShaft, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+  
+      const arrHead = cylG(0.001, 0.022, 0.09, 4).clone();
+      arrHead.scale(1.0, 1.0, 0.35);
+      arrHead.rotateZ(Math.PI * 0.5);
+      bk.add("iron", arrHead, -0.22, 0.02, 0.02, 0, 0, 0, 1, 1, 1);
+  
+      bk.add("red", boxG(0.11, 0.028, 0.004), 0.72, 0.036, 0.038, 0.12, 0, 0, 1, 1, 1);
+      bk.add("red", boxG(0.11, 0.028, 0.004), 0.72, 0.004, 0.038, -0.12, 0, 0, 1, 1, 1);
+  
+      bk.done(bowGroup);
+      g.add(bowGroup);
+      g.userData.bow = bowGroup;
+      return g;
+    }
+  
+    const shoeL = cylG(0.046, 0.048, 0.062, 10).clone();
+    shoeL.scale(1.0, 1.0, 2.25);
+    k.add("ink", shoeL, -0.115, 0.031, -0.04, 0, 0.06, 0, 1, 1, 1);
+    const shoeR = cylG(0.046, 0.048, 0.062, 10).clone();
+    shoeR.scale(1.0, 1.0, 2.25);
+    k.add("ink", shoeR, 0.115, 0.031, -0.02, 0, -0.08, 0, 1, 1, 1);
+  
+    const pantPts = [
+      new THREE.Vector2(0.050, 0.04),
+      new THREE.Vector2(0.072, 0.16),
+      new THREE.Vector2(0.082, 0.34)
+    ];
+    const pantG = new THREE.LatheGeometry(pantPts, 10);
+    k.add("ink", pantG, -0.115, 0, 0, 0, 0, 0, 1, 1, 1);
+    k.add("ink", pantG, 0.115, 0, 0.01, 0, 0, 0, 1, 1, 1);
+  
+    const coatPts = [
+      new THREE.Vector2(0.32, 0.19),
+      new THREE.Vector2(0.30, 0.36),
+      new THREE.Vector2(0.27, 0.56),
+      new THREE.Vector2(0.23, 0.78),
+      new THREE.Vector2(0.20, 0.96),
+      new THREE.Vector2(0.22, 1.14),
+      new THREE.Vector2(0.24, 1.28),
+      new THREE.Vector2(0.18, 1.37),
+      new THREE.Vector2(0.085, 1.40)
+    ];
+    const coatG = new THREE.LatheGeometry(coatPts, 26);
+    const cPos = coatG.attributes.position;
+    for (let i = 0; i < cPos.count; i++) {
+      const x = cPos.getX(i);
+      const y = cPos.getY(i);
+      const z = cPos.getZ(i);
+      const r = Math.hypot(x, z);
+      const ang = Math.atan2(z, x);
+      const skirtT = Math.max(0, 1 - (y - 0.19) / 0.85);
+      const fold = (0.018 * Math.sin(ang * 7 + y * 3.2) + 0.011 * Math.cos(ang * 11 - y * 2.5)) * (0.35 + skirtT * 0.85);
+      const frayY = y < 0.25 ? (Math.sin(ang * 9) * 0.045 + Math.cos(ang * 15) * 0.028) : 0;
+      const hunchZ = y > 1.12 ? -0.045 * ((y - 1.12) / 0.28) : 0;
+      cPos.setX(i, x * 1.04 + Math.cos(ang) * fold);
+      cPos.setY(i, Math.max(0.12, y + frayY));
+      cPos.setZ(i, z * 0.68 + Math.sin(ang) * fold + hunchZ);
+    }
+    coatG.computeVertexNormals();
+    k.add("tile", coatG, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+  
+    const hemShred1 = boxG(0.075, 0.14, 0.016);
+    k.add("tile", hemShred1, -0.22, 0.17, 0.14, 0.12, 0.3, -0.08, 1, 1, 1);
+    k.add("tile", hemShred1, 0.18, 0.16, 0.16, 0.14, -0.4, 0.10, 1, 1, 1);
+    k.add("tile", hemShred1, -0.04, 0.15, 0.21, 0.10, 0.05, -0.06, 1, 1, 1);
+  
+    const belt = new THREE.TorusGeometry(0.205, 0.024, 6, 18);
+    belt.rotateX(Math.PI * 0.5);
+    belt.scale(1.04, 1.0, 0.72);
+    k.add("rope", belt, 0, 0.96, 0, 0, 0, 0, 1, 1, 1);
+  
+    const beltTail = tubeG([
+      V3(-0.08, 0.94, 0.145),
+      V3(-0.12, 0.78, 0.175),
+      V3(-0.14, 0.62, 0.19)
+    ], 0.016, 6);
+    k.add("rope", beltTail, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+  
+    const sleeveL = tubeG([
+      V3(-0.20, 1.33, -0.03),
+      V3(-0.28, 1.15, -0.04),
+      V3(-0.30, 0.92, -0.06),
+      V3(-0.27, 0.72, -0.08)
+    ], 0.068, 9);
+    k.add("tile", sleeveL, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+  
+    const sleeveR = tubeG([
+      V3(0.20, 1.32, -0.03),
+      V3(0.28, 1.14, -0.04),
+      V3(0.30, 0.91, -0.05),
+      V3(0.27, 0.71, -0.07)
+    ], 0.068, 9);
+    k.add("tile", sleeveR, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+  
+    const drapeL = cylG(0.055, 0.082, 0.24, 9).clone();
+    drapeL.scale(0.85, 1.0, 1.15);
+    k.add("tile", drapeL, -0.28, 0.80, -0.04, 0.14, 0, 0.08, 1, 1, 1);
+    const drapeR = cylG(0.055, 0.082, 0.24, 9).clone();
+    drapeR.scale(0.85, 1.0, 1.15);
+    k.add("tile", drapeR, 0.28, 0.79, -0.03, 0.12, 0, -0.08, 1, 1, 1);
+  
+    k.add("wood", new THREE.SphereGeometry(0.040, 8, 6), -0.26, 0.67, -0.08, 0, 0, 0, 1, 1.15, 0.85);
+    k.add("wood", new THREE.SphereGeometry(0.040, 8, 6), 0.26, 0.66, -0.07, 0, 0, 0, 1, 1.15, 0.85);
+  
+    k.add("wood", cylG(0.052, 0.062, 0.11, 8), 0, 1.43, -0.05, -0.22, 0, 0, 1, 1, 1);
+    const head = new THREE.SphereGeometry(0.102, 12, 10);
+    head.scale(0.94, 1.14, 1.02);
+    k.add("wood", head, 0, 1.56, -0.07, -0.24, 0, 0, 1, 1, 1);
+  
+    const hairCap = new THREE.SphereGeometry(0.107, 12, 9, 0, Math.PI * 2, 0, Math.PI * 0.64);
+    hairCap.scale(0.96, 1.12, 1.04);
+    k.add("ink", hairCap, 0, 1.565, -0.065, -0.18, 0, 0, 1, 1, 1);
+  
+  
+    const strand1 = tubeG([
+      V3(-0.04, 1.50, 0.02),
+      V3(-0.06, 1.41, 0.04),
+      V3(-0.05, 1.33, 0.03)
+    ], 0.011, 5);
+    const strand2 = tubeG([
+      V3(0.04, 1.50, 0.02),
+      V3(0.06, 1.40, 0.045),
+      V3(0.08, 1.31, 0.04)
+    ], 0.010, 5);
+    k.add("ink", strand1, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+    k.add("ink", strand2, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+  
+    const backBow = new THREE.Group();
+    backBow.position.set(0.02, 1.06, 0.17);
+    backBow.rotation.set(0.06, 0.08, -0.58);
+    const bbk = new Kit();
+    const slungPts = [
+      V3(0, -0.64, 0.08),
+      V3(0, -0.52, 0.02),
+      V3(0, -0.28, 0.07),
+      V3(0, 0.0, 0.0),
+      V3(0, 0.28, 0.07),
+      V3(0, 0.52, 0.02),
+      V3(0, 0.64, 0.08)
+    ];
+    bbk.add("ink", tubeG(slungPts, 0.016, 16), 0, 0, 0, 0, 0, 0, 1, 1, 1);
+    bbk.add("red", cylG(0.021, 0.021, 0.14, 7), 0, 0, 0, 0, 0, 0, 1, 1, 1);
+    bbk.add("rope", tubeG([V3(0, -0.64, 0.08), V3(0, 0, 0.085), V3(0, 0.64, 0.08)], 0.0045, 4), 0, 0, 0, 0, 0, 0, 1, 1, 1);
+    bbk.done(backBow);
+    g.add(backBow);
+  
+    const strap = tubeG([
+      V3(0.17, 1.33, 0.07),
+      V3(0.03, 1.12, 0.165),
+      V3(-0.14, 0.90, 0.155),
+      V3(-0.21, 0.86, 0.02),
+      V3(-0.11, 0.98, -0.145),
+      V3(0.08, 1.21, -0.15),
+      V3(0.17, 1.33, 0.07)
+    ], 0.014, 14);
+    k.add("rope", strap, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+  
+    const quiver = cylG(0.056, 0.044, 0.48, 8).clone();
+    k.add("woodDk", quiver, -0.16, 0.86, 0.17, 0.10, 0, -0.45, 1, 1, 1);
+    for (let a = 0; a < 2; a++) {
+      const qx = -0.26 + a * 0.04;
+      const qy = 1.07 + a * 0.02;
+      k.add("wood", cylG(0.006, 0.006, 0.24, 5), qx, qy, 0.19, 0.10, 0, -0.45, 1, 1, 1);
+      k.add("redAlt", boxG(0.028, 0.09, 0.004), qx - 0.04, qy + 0.08, 0.20, 0.10, 0, -0.45, 1, 1, 1);
+    }
+  
+    k.done(g);
+    return g;
+  }
+  return { sceneField, sceneVillage, sceneShore, sceneFigure }; })();
+  // [여는이야기] 처음 켤 때 한 번 나오는 38초 이야기. 게임과 같은 화면으로 그린다. 누르면 다음 장면, '건너뛰기'로 끝. 다시 보기는 관문 창
+  // 싸움터 → 폐허가 된 마을 → 활을 버리러 온 호수 → 스승의 화살 → 끊어진 줄 → 그 활을 깎은 사람 → 제목
+  {
+    let S = null, inner = false, pend = !window.__OBJ; try { if (localStorage.getItem("singung_story")) pend = false; } catch (e) { }
+    if (/[?&]story=0/.test(location.search)) pend = false; if (/[?&]story=1/.test(location.search)) pend = !window.__OBJ;
+    const L3 = V3(0, 0, 0), mv = (a, b, k) => V3(mixN(a[0], b[0], k), mixN(a[1], b[1], k), mixN(a[2], b[2], k)), ez = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+    const crisp = g => { g.traverse(m => { if (m.isMesh && !Array.isArray(m.material) && window.__bold) m.material = window.__bold(m.material); }); return g; };
+    const only = keepGrass => { lampSpots = []; envLamps.forEach(l => { l.intensity = 0; }); envRoot.children.forEach(o => { const g = o.isMesh && !o.isInstancedMesh && Object.keys(matStore).some(k => /^(gnd|pth)_/.test(k) && matStore[k] === o.material); if (!(g || keepGrass && o.isInstancedMesh)) o.visible = false; }); state.flags = []; };
+    const enter = (id, make) => { inner = true; buildStage(id); inner = false; lessonPanel.classList.remove("show"); state.targets = []; state.obstacles = []; clearGroup(targetRoot); clearGroup(obstacleRoot); state.phase = "story"; S.g = new THREE.Group(); sparksGroup.add(S.g); make(S.g); renderer.shadowMap.needsUpdate = true; };
+    // 장면: d 길이(초), t 글, on 준비, cam(k 0~1, 초) → [자리, 보는 곳, 화각]
+    const SC = [
+      { d: 6.2, t: "싸움은 끝났다.\n손은 아직 떨렸다.", on: () => enter(16, g => { only(true); const f = crisp(sceneField()); f.position.z = 3; g.add(f); const h = crisp(sceneFigure("hero")); h.position.set(0.1, 0, -9); h.rotation.y = Math.PI * 0; g.add(h); S.hero = h; }), cam: k => [mv([-1.5, 1.0, 4.5], [-0.7, 1.25, 1.2], k), V3(0.1, 1.2, -14), 46], tick: (k, t) => { S.hero.position.z = -8 - t * 0.42; S.hero.position.y = Math.abs(Math.sin(t * 2.6)) * 0.025; S.hero.rotation.z = Math.sin(t * 2.6) * 0.018; } },
+      { d: 6.6, t: "돌아온 마을에는\n문 하나만 남아 있었다.", on: () => enter(16, g => { only(false); const v = sceneVillage(); g.add(v); S.door = v.userData.door; const h = crisp(sceneFigure("hero")); h.position.set(-0.4, 0, -7.5); g.add(h); S.hero = h; }), cam: k => [mv([0.5, 1.7, 3.4], [0.1, 1.5, -0.6], k), V3(0, 1.35, -16), 48], tick: (k, t) => { if (S.door) S.door.rotation.y = 0.45 + Math.sin(t * 1.5) * 0.28; } },
+      { d: 5.6, t: "그 밤, 활을 버리러\n호수로 갔다.", on: () => enter(1, () => { }), cam: k => [V3(0, 2.05, 6.2), mv([0, 1.3, -8], [0.1, 0.2, 2.4], ez((k - 0.25) / 0.6)), 50], bow: k => 0.09 * ez((k - 0.45) / 0.4) + 0.012 * Math.sin(k * 14), tick: () => { } },
+      { d: 5.4, t: "물 건너에서\n누군가 시위를 당겼다.", on: () => enter(1, g => shore(g)), cam: k => [mv([-0.6, 1.3, -3.6], [0.3, 1.35, -5.0], k), V3(2.2, 1.35, -9), 44], tick: () => { } },
+      { d: 6.4, t: "화살은 줄만 끊고\n아무도 해치지 않았다.", on: () => enter(1, g => { shore(g); S.arr = fineArrow(0.9, 1.6); crisp(S.arr); S.arr.visible = false; g.add(S.arr); S.cutAt = 1.75; S.done = 0; }), cam: k => [mv([-5.5, 0.85, -7.9], [-5.2, 0.7, -8.4], k), mv([-3.5, 0.5, -11.2], [-4.1, 0.25, -11.4], k), 46], tick: (k, t) => {
+        const A = V3(1.75, 1.45, -9.1), B = V3(-3.62, 0.42, -11.1), D = B.clone().sub(A), u = (t - 1.2) / (S.cutAt - 1.2); S.arr.visible = u > 0 && u < 1.5; if (S.arr.visible) { const p = A.clone().addScaledVector(D, u), d = D.clone().normalize(); S.arr.position.copy(p).addScaledVector(d, -0.9); S.arr.quaternion.setFromUnitVectors(ZF, d); }
+        if (u >= 1.5 && !S.wet) { S.wet = 1; try { splash(A.clone().addScaledVector(D, 1.5).setY(0.02), 0.5); audio.playRipple(); } catch (e) { } }
+        if (u >= 1 && !S.done) { S.done = 1; S.tie.visible = false; bowl(392, 0.08, 5); } if (S.done) { const q = t - S.cutAt; S.gd.position.x = -4 - 0.07 * q; S.gd.position.z = -11.2 - 0.04 * q; S.gd.rotation.z = Math.sin(q * 3) * 0.3 * Math.exp(-q * 0.5); S.gd.position.y = Math.sin(q * 2.2) * 0.03 * Math.exp(-q * 0.3); } } },
+      { d: 7.0, t: "“그 활, 내가 깎은 것이네.\n버리기 전에 한 번만 쏘게.”", on: () => enter(1, g => shore(g, 1)), cam: k => [mv([0, 2.05, 6.2], [0.1, 2.0, 5.2], k), V3(1.5, 1.25, -9), 40], bow: k => 0.34 * (1 - ez((k - 0.45) / 0.4)), tick: () => { } },
+      { d: 5.4, t: "", title: 1, on: () => enter(1, () => { }), cam: k => { const m = moonSprite.position; return [V3(0, 2.05, 9.8), mv([0, 1.45, -8], [m.x * 0.5, m.y * 0.42, m.z * 0.5], ez(k * 1.5)), 46]; }, tick: () => { } }
+    ];
+    const shore = (g, near) => { const s = sceneShore(); g.add(s); const r = s.userData.rock || V3(2.5, 0.5, -9), m = crisp(sceneFigure(near ? "rest" : "master")); m.position.copy(r); m.rotation.y = near ? -0.5 : 0; if (near) m.userData.bow.visible = false; g.add(m); S.mst = m; S.gd = s.userData.gourd; if (S.gd) { S.gd.position.set(-4, 0, -11.2); crisp(S.gd); S.gd.traverse(q => { if (q.isMesh && q.geometry.boundingSphere !== undefined && q.material.color) { q.material = q.material.clone(); q.material.color.set("#c8862f"); } }); }
+      const k = new Kit(); k.add("wood", cylG(0.035, 0.045, 1.5, 8), -3.3, 0.35, -11.0, 0, 0, 0.06); k.done(g); crisp(g.children[g.children.length - 1]); const t = new Kit(); t.add("rope", tubeG([V3(-3.33, 0.62, -11.0), V3(-3.62, 0.4, -11.1), V3(-3.95, 0.42, -11.2)], 0.014, 10)); S.tie = new THREE.Group(); t.done(S.tie); crisp(S.tie); g.add(S.tie); };
+    const play = i => { S.i = i; S.t = 0; S.done = S.wet = 0; S.hero = S.door = S.arr = null; SC[i].on(); if (i === 0) bowl(147, 0.07, 6); else if (i === 5 || i === 6) bowl(i === 6 ? 294 : 220, 0.08, 6); };
+    const begin = back => { S = { i: 0, t: 0, back }; cross = null; document.body.classList.add("crossing"); selectPanel.classList.remove("show"); play(0); };
+    const finish = () => { const b = S.back; S = null; document.body.classList.remove("crossing"); try { localStorage.setItem("singung_story", "1"); } catch (e) { } buildStage(b); };
+    const _bs = buildStage; buildStage = function (id) { if (S && !inner) { S = null; document.body.classList.remove("crossing"); } if (!inner && state.frameCount > 0) pend = false; return _bs(id); };
+    const _st = stepSim; stepSim = function (dt) { if (pend) { pend = false; begin(state.stageId); } _st(dt); if (!S) return; S.t += dt; state.phase = "story"; const c = SC[S.i]; c.tick(Math.min(1, S.t / c.d), S.t); if (S.t >= c.d) { if (S.i + 1 < SC.length) play(S.i + 1); else finish(); } };
+    const _cb = updateCameraAndBow; updateCameraAndBow = function (dt) {
+      _cb(dt); if (!S) return; const c = SC[S.i], k = Math.min(1, S.t / c.d), [p, l, f] = c.cam(k); camera.up.set(0, 1, 0); camera.position.copy(p); camera.lookAt(l); camera.fov = f; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true); nockedArrowMesh.visible = false;
+      if (c.bow) { const q = c.bow(k); bowGroup.quaternion.copy(camera.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.9, 0, 0.1))); bowGroup.position.set(0, -0.13 - q, -1.05).applyQuaternion(camera.quaternion).add(camera.position); bowGroup.scale.setScalar(0.62 * Math.tan(f * Math.PI / 360) / 0.4663); } else bowGroup.position.set(0, -60, 0); bowGroup.updateMatrixWorld(true);
+    };
+    const F = "'Gowun Batang','Nanum Myeongjo','Noto Serif KR','Noto Serif CJK KR',AppleMyungjo,Batang,serif";
+    const _ov = drawOverlayUI; drawOverlayUI = function () {
+      _ov(); if (!S) return; const c = SC[S.i], t = S.t, x = uiCtx, last = S.i === SC.length - 1; x.save(); x.scale(state.dpr, state.dpr); x.textAlign = "center";
+      if (c.t) { const g = x.createLinearGradient(0, 640, 0, 960); g.addColorStop(0, "rgba(244,239,226,0)"); g.addColorStop(0.42, "rgba(244,239,226,.93)"); g.addColorStop(1, "rgba(244,239,226,.98)"); x.fillStyle = g; x.fillRect(0, 640, VW, 320); c.t.split("\n").forEach((s, i) => { x.globalAlpha = ez((t - 0.7 - i * 0.7) / 0.8); x.fillStyle = "#1c1a19"; x.font = "500 29px " + F; x.fillText(s, 270, 812 + i * 46); }); }
+      if (c.title) { const a = ez((t - 1.4) / 1.4); x.globalAlpha = a * 0.55; x.fillStyle = "#f4efe2"; x.fillRect(0, 0, VW, VH); x.globalAlpha = a; x.fillStyle = "#1c1a19"; x.font = "500 58px " + F; x.fillText("Stillbow", 270, 610); x.font = "500 25px " + F; x.fillStyle = "#a5301f"; x.fillText("止  弓", 270, 662); }
+      const e = Math.max(1 - t / 0.7, last ? 0 : (t - c.d + 0.6) / 0.6); if (e > 0) { x.globalAlpha = Math.min(1, e); x.fillStyle = "#f0ebdd"; x.fillRect(0, 0, VW, VH); }
+      x.globalAlpha = 0.8; x.fillStyle = "#1c1a19"; x.textAlign = "right"; x.font = "17px " + F; x.lineWidth = 4; x.lineJoin = "round"; x.strokeStyle = "rgba(244,239,226,.9)"; x.strokeText("건너뛰기", 516, 44); x.fillText("건너뛰기", 516, 44); x.restore();
+    };
+    window.addEventListener("pointerdown", e => { if (!S || e.target !== uiCanvas) return; e.stopImmediatePropagation(); e.preventDefault(); audio.ensure(); const p = toLogicalPt(e); if (p.x > 410 && p.y < 90) return finish(); if (S.t < 0.5) return; S.i + 1 < SC.length ? play(S.i + 1) : finish(); }, true);
+    { const b = document.createElement("button"); b.className = "select-close"; b.type = "button"; b.textContent = "여는 이야기"; b.style.marginLeft = "auto"; b.style.marginRight = "6px"; selectCloseBtn.before(b); b.addEventListener("click", () => { audio.ensure(); begin(state.stageId); }); }
+    window.__story = i => { if (i === undefined) return S && { i: S.i, t: S.t }; if (!S) begin(state.stageId); play(i); };
+  }
+  // [한지단추] 위쪽 단추와 안내 글, 관문 창을 한지와 먹색으로 맞춘다
+  document.head.insertAdjacentHTML("beforeend", `<style>
+    .pill,.stage-note{background:rgba(246,241,229,.86);border:1px solid rgba(40,36,32,.38);color:#26231f;backdrop-filter:none}
+    .hint-line{color:#3a3631;text-shadow:0 0 5px #f4efe2,0 0 5px #f4efe2,0 0 9px #f4efe2}
+    .skip-hint{background:rgba(246,241,229,.88);border-color:rgba(40,36,32,.38);color:#26231f}
+    .panel-overlay{background:rgba(240,234,219,.72)}
+    .select-card{background:#f5f0e3;border:1px solid #3a3631;box-shadow:0 14px 34px rgba(40,34,26,.28)}
+    .select-head h2{color:#1c1a19;font-family:'Gowun Batang','Nanum Myeongjo','Noto Serif KR',AppleMyungjo,Batang,serif;font-weight:600}
+    .select-close{background:#efe8d7;border-color:rgba(40,36,32,.4);color:#26231f}
+    .lake-map{background:none;border:0;padding:4px 2px 10px}.ch-head{color:#8f2f20}
+    .lake-lantern,.lake-lantern.lit{background:#fbf8ef;border:1px solid rgba(40,36,32,.3);color:#26231f}.lake-lantern.current{border:1.5px solid #a5301f;box-shadow:none}
+    .mini-orb,.lake-lantern.lit .mini-orb{background:none;border:1.4px solid #3a3631;border-radius:50%;width:27px;height:27px;box-shadow:none;color:#26231f}.lake-lantern.lit .mini-orb{background:#a5301f;border-color:#a5301f;color:#fbf6ea}
+    .ll-name{color:#26231f}.ll-state,.ll-state.dim{color:#7a7266}
+  </style>`);
   // ============================================================================
   // [오브젝트 도감] window.__OBJ 일 때만 켜진다. 물건 하나를 빈 한지 위에 놓고 돌려 본다.
   // 표적·장애물은 게임과 똑같은 함수로 만든다. 풍경은 실제 관문 안의 자리를 그대로 비춘다.
@@ -6333,7 +7772,7 @@
   // ============================================================================
   // 메인 루프 + 자동 성능 낮춤 + window.__sg 검수 API
   // ============================================================================
-  buildStage(1);
+  buildStage(Math.min(STAGES.length, state.unlockedStage || 1)); // 하던 자리에서 이어 한다
   renderFrame();
 
   let lastTime = performance.now();
