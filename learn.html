@@ -3,6 +3,7 @@
 <head><script>window.__LK=34;window.__OBJ=0;window.__HUNT=0;window.__LEARN=1;window.__CL=+(location.search.match(/cl=([0-5])/)||[0,4])[1]</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
   html, body {
@@ -34,7 +35,7 @@
   }
   .hud-left, .hud-right { display: flex; align-items: center; gap: 6px; pointer-events: auto; }
   .pill {
-    padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap;
     background: rgba(9, 15, 28, 0.74); border: 1px solid rgba(236, 220, 186, 0.28);
     color: #efe5cf; backdrop-filter: blur(4px);
   }
@@ -114,8 +115,8 @@
   .skip-hint.show { display: block; }
 
   .hint-line {
-    position: absolute; left: 16px; right: 16px; bottom: 18px; text-align: center; z-index: 5;
-    font-size: 11px; color: rgba(236, 226, 206, 0.78); line-height: 1.4;
+    position: absolute; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); box-sizing: border-box; bottom: 14px; text-align: center; z-index: 5;
+    padding: 6px 14px; border-radius: 14px; font-size: 14px; word-break: keep-all; color: rgba(236, 226, 206, 0.78); line-height: 1.4;
     pointer-events: none; transition: opacity 0.4s ease;
   }
   .hint-line.fade, .hint-line.cine-hide { opacity: 0; }
@@ -251,7 +252,7 @@
         </div>
         <p class="lesson-text" id="lessonText"></p>
         <canvas id="lessonDemo" width="320" height="176"></canvas>
-        <button class="action-btn lesson-btn" id="lessonAckBtn" type="button">해 보겠습니다</button>
+        <button class="action-btn lesson-btn" id="lessonAckBtn" type="button">알겠습니다</button>
       </div>
     </div>
 
@@ -354,15 +355,17 @@
   const LESSONS = {
     1: { tag: "당기고 겨누기", text: "아래로 당겨 시위를 채운 뒤,\n겨눌 쪽으로 손을 움직여 놓게.", demo: "pull" },
     2: { tag: "거리와 낙차", text: "멀수록 화살은 아래로 가라앉네.\n오십 보 너머는 표적 위를 겨누게.", demo: "drop" },
-    3: { tag: "관통", text: "당기기 전 한 바퀴 반을 넘겨 감으면\n금빛 살선이 되어 나무를 뚫네.", demo: "pierce" },
+    3: { tag: "관통", text: "당기기 전에 두 바퀴를 감아 보게.\n점선이 붉어지면 나무를 뚫네.", demo: "pierce" },
     4: { tag: "바람", text: "바람에 깃발이 휘날리는 쪽을 보고\n바람이 불어오는 쪽을 겨누게.", demo: "wind" },
-    5: { tag: "휘는 화살", text: "당긴 시위를 옆으로 빼면 그쪽으로 휘네.\n겨눔은 활을 쥔 다른 손가락이 맡네.", demo: "two" },
+    5: { tag: "휘는 화살", text: "한 손가락을 화면에 댄 채,\n시위를 당긴 손가락을 옆으로 빼게.", demo: "two" },
     6: { tag: "담 너머 치기", text: "곧은 길이 막히면 반대로도 감아 보게.\n어느 쪽이 열려 있는지 먼저 살피게.", demo: "windL" },
     7: { tag: "흑도의 등불", text: "등불 빛 줄기 밖 어둠에 선 순라병을\n먼저 끊어야 들키지 않네.", demo: "lanternLight" },
     8: { tag: "움직이는 표적", text: "배 위 파수꾼과 흔들리는 매듭은\n가는 앞길을 기다려 쏘게.", demo: "moving" },
     9: { tag: "한 손일 때 · 감아서 휘기", text: "손가락 하나로도 휠 수 있네.\n둥글게 감고, 멈칫, 아래로 당기게.", demo: "windL" },
-    10: { tag: "흔들리는 표적", text: "흔들리는 것은 끝에서 잠시 멎네.\n멎는 자리를 미리 겨누고 기다리게.", demo: "moving" }
+    10: { tag: "흔들리는 표적", text: "흔들리는 것은 끝에서 잠시 멎네.\n멎는 자리를 미리 겨누고 기다리게.", demo: "sway" }
   };
+  if (window.__LEARN) LESSONS[2].text = "멀수록 화살은 아래로 가라앉네.\n활을 조금 더 들어, 점선 끝을 표적에 대게.";
+  if (window.__LEARN) LESSONS[8].text = "움직이는 배는 지금 자리가 아니라\n곧 닿을 자리를 겨누게.";
 
   // ============================================================================
   // 50관문 (25m -> 90m, 앞·중간·뒤 거리 혼합)
@@ -2732,11 +2735,14 @@
     stageNote.textContent = st.master;
     stageNote.classList.remove("fade");
     hintLine.classList.remove("fade");
+    if (window.__LEARN) hintLine.innerHTML = stageId16(st.id);
     if (st.lesson && !state.seenLessons[st.lesson]) openLesson(st.lesson);
     else lessonPanel.classList.remove("show");
     updateHudDom();
   }
 
+  // 조작 안내: 휘는 화살을 배우기 전에는 두 손가락 이야기를 꺼내지 않는다
+  const stageId16 = id => id < 16 ? "아래로 당겨 겨누고 놓으세요" : "두 손가락: 한 손은 대고, 당긴 손은 옆으로<br>한 손가락: 둥글게 감고 아래로 당기기";
   function updateHudDom() {
     { const q = getStageCfg(state.stageId); hudStatus.textContent = `${q.chapter.split(" · ")[1]} · ${q.label}`; }
     hintLine.classList.toggle("cine-hide", state.phase === "cinematic" || state.phase === "roundOver");
@@ -3526,7 +3532,7 @@
 
     // 8관문 나룻배(표적 속도와 100% 일치) & 경종 카운트다운
     if (state.boatObj) {
-      const bt = state.targets[0];
+      const bt = state.targets.find(t => t.onBoat);
       const bx = bt && bt.onBoat
         ? bt.baseX + Math.sin(state.simTime * bt.patrolSpd + bt.phase) * bt.patrolAmp
         : 3.10 + Math.sin(state.simTime * 0.42) * 2.1;
@@ -4480,6 +4486,7 @@
     state.seenLessons[state.openedLesson] = true;
     saveProgress();
     lessonPanel.classList.remove("show");
+    if (window.__LEARN && state.openedLesson === 5 && !state.seenLessons[9]) openLesson(9); // 휘는 법은 두 손, 한 손을 한자리에서 다 알려 준다
   });
 
   // ============================================================================
@@ -5585,11 +5592,11 @@
     const u = { body, head, earL, earR, hindL: hind(1), hindR: hind(-1), foreL: fore(1), foreR: fore(-1), tail }; g.userData = u; return g;
   };
   const poseRabbit = (g, mode, k) => { // 매번 모든 관절을 새로 정한다
-    const u = g.userData, S = Math.sin; let b = 0.05, h = 0, e = 0.25, e2 = 0.3, hl = 0, ff = 0, fl = 0, y = 0, sq = 1;
-    if (mode === "graze") { const d = Math.min(1, k / 0.35); b = 0.05 - 0.22 * d; h = -0.75 * d + 0.05 * S(k * 9) * d; e = 0.25 + 0.65 * d + 0.05 * S(k * 2.1); e2 = e + 0.12 + 0.05 * S(k * 2.7 + 1); fl = 0.1 * d; }
+    const u = g.userData, S = Math.sin; let b = 0.05, h = 0, e = 0.25, e2 = 0.3, hl = 0, ff = 0, fl = 0, fx = 0.135, fy = 0.22, fs = 1, sq = 1;
+    if (mode === "graze") { const d = Math.min(1, k / 0.35); b = 0.05 - 0.60 * d; h = -0.44 * d + 0.05 * S(k * 9) * d; e = 0.25 + 1.05 * d + 0.05 * S(k * 2.1); e2 = e + 0.12 + 0.05 * S(k * 2.7 + 1); fl = 0.08 * d; fx = 0.135 - 0.03 * d; fy = 0.22 - 0.045 * d; fs = 1 - 0.2 * d; }
     else if (mode === "alert") { const d = Math.min(1, k / 0.16); b = 0.05 + 0.2 * d; h = 0.02; e = 0.25 - 0.2 * d + 0.12 * S(k * 7) * d; e2 = 0.3 - 0.42 * d; fl = -0.12 * d; }
-    else { const p = k, ext = S(Math.min(1, p / 0.55) * Math.PI), land = S(Math.max(0, (p - 0.5) / 0.5) * Math.PI); b = 0.34 * ext * (p < 0.4 ? 1 : 0.3) - 0.26 * land; h = -b * 0.7; e = 0.7 + 0.35 * ext; e2 = e + 0.1; hl = -0.95 * ext + 0.7 * land; ff = -0.5 * ext + 0.1 * land; fl = 1.15 * ext - 0.75 * land; sq = 1 + 0.1 * ext - 0.05 * land; }
-    u.body.rotation.z = b; u.body.scale.set(sq, 2 - sq, 1); u.head.rotation.z = h; u.earL.rotation.z = e; u.earR.rotation.z = e2; u.hindL.rotation.z = hl; u.hindR.rotation.z = hl * 0.92; u.hindL.userData.foot.rotation.z = u.hindR.userData.foot.rotation.z = ff; u.foreL.rotation.z = fl; u.foreR.rotation.z = fl * 0.86 + 0.04; u.foreL.position.y = u.foreR.position.y = 0.22 + (mode === "hop" ? b * 0.2 : 0); u.tail.rotation.z = -0.2;
+    else { const p = k, ext = S(Math.min(1, p / 0.55) * Math.PI), land = S(Math.max(0, (p - 0.5) / 0.5) * Math.PI); b = 0.34 * ext * (p < 0.4 ? 1 : 0.3) - 0.26 * land; h = -b * 0.7; e = 0.7 + 0.35 * ext; e2 = e + 0.1; hl = -0.95 * ext + 0.7 * land; ff = -0.5 * ext * Math.max(0, Math.min(1, (p - 0.08) / 0.17)) + 0.1 * land; fl = 1.15 * ext - 0.75 * land; sq = 1 + 0.1 * ext - 0.05 * land; }
+    u.body.rotation.z = b; u.body.scale.set(sq, 2 - sq, 1); u.head.rotation.z = h; u.earL.rotation.z = e; u.earR.rotation.z = e2; u.hindL.rotation.z = hl; u.hindR.rotation.z = hl * 0.92; u.hindL.userData.foot.rotation.z = u.hindR.userData.foot.rotation.z = ff; u.foreL.rotation.z = fl; u.foreR.rotation.z = fl * 0.86 + 0.04; u.foreL.position.x = u.foreR.position.x = fx; u.foreL.scale.y = u.foreR.scale.y = fs; u.foreL.position.y = u.foreR.position.y = mode === "hop" ? 0.22 + b * 0.2 : fy; u.tail.rotation.z = -0.2;
   };
   // [화톳불] 진한 먹의 무쇠 화로와 세 다리, 화로 안에 엇갈려 담은 장작. 불꽃은 b_불꽃
   { const f0 = brazier; brazier = function (kit, x, z, s, y) { y = y || 0; s = s || 1; f0(kit, x, z, s, y); if (s < 0.1) return;
@@ -5900,7 +5907,8 @@
     pull: { bow: [186, 134], tgt: () => [238, 62] }, drop: { side: 1, bow: [104, 98], g: 0.00234, tgt: () => [276, 84], shots: 2 },
     pierce: { side: 1, bow: [104, 104], g: 0.0005, turns: 2, tgt: () => [284, 104], shield: 214 }, wind: { bow: [186, 136], c: [250, 82], tgt: () => [176, 50] },
     windR: { bow: [190, 138], c: [272, 86], turns: 1, tgt: () => [190, 40] }, windL: { bow: [190, 138], c: [108, 86], turns: -1, tgt: () => [190, 40] }, two: { bow: [190, 138], c: [272, 86], turns: 1, two: 1, tgt: () => [190, 40] },
-    lanternLight: { bow: [186, 138], tgt: () => [128, 74] }, moving: { bow: [186, 140], tgt: t => [112 + t * 38, 74] }
+    lanternLight: { bow: [186, 138], tgt: () => [128, 74] }, moving: { bow: [186, 140], tgt: t => [112 + t * 38, 74] },
+    sway: { bow: [186, 140], tgt: t => { const a = 0.62 * Math.cos((Math.min(t, 2.15) - 2.15) * Math.PI / 1.1); return [168 + Math.sin(a) * 52, 22 + Math.cos(a) * 52]; } } // 끝에서 멎는 때에 맞춘다
   };
   const nrm = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l]; }, REACH = 28, DRAW = 14, ALEN = 40;
   function lessonPath(L, shot, E) {
@@ -5937,6 +5945,9 @@
     else if (kind === "wind") { line([[92, 112], [92, 34]], "#1d1c20", 2.5); const f = i => Math.sin(sec * 8 + i) * 3; poly([[92, 36], [76, 38 + f(0)], [54, 42 + f(1.4)], [76, 54 + f(0.4)], [92, 54]], "#2b2a30"); for (let i = 0; i < 4; i++) { const wx = 310 - ((sec * 90 + i * 77) % 230), wy = 30 + i * 21; line([[wx, wy], [wx - 26, wy]], "rgba(90,86,80,0.6)", 1.2); line([[wx - 22, wy - 3], [wx - 26, wy], [wx - 22, wy + 3]], "rgba(90,86,80,0.6)", 1.2); } const kx = x - h * h * 26, ky = y + h * 9; if (hit < 0) line([[x, y + 14], [x + 10, 112]], "rgba(60,58,56,0.6)", 0.8); at(kx, ky, -h * 0.9, () => { poly([[0, -15], [12, 0], [0, 16], [-12, 0]], "#eadfc6"); line([[0, -15], [0, 16]], "#17171b", 1); line([[-12, 0], [12, 0]], "#17171b", 1); disc(0, 0, 4, "#4d79a8"); }); o.sx = kx - x; o.sy = ky - y; o.sr = -h * 0.9; }
     else if (L.c) { const p = L.turns > 0 ? 1 : -1; line([[160, 20], [220, 20]], "#1d1c20", 4); at(x, 20, sw, () => { line([[0, 0], [0, 10]], "#4a463f", 1.2); poly([[-9, 28], [-6, 12], [6, 12], [9, 28]], hit >= 0 ? "#e9a23c" : "#b98d48"); }); const g = c.createLinearGradient(176, 0, 204, 0); g.addColorStop(0, "#4b4b52"); g.addColorStop(1, "#222227"); poly([[178, 62], [202, 62], [206, 116], [174, 116]], g); void p; }
     else if (kind === "lanternLight") { const lx = 262, ly = 48; line([[lx, 112], [lx, 40]], "#1d1c20", 3); poly([[lx - 6, ly], [lx + 6, ly], [lx + 40, 112], [lx - 40, 112]], "rgba(255,190,96,0.28)"); glow(lx, ly, 30, "255,186,92", 0.8); disc(lx, ly, 6, "#e8872a"); guard(236, 88, true, 0); guard(x, y, false, hit >= 0 ? -Math.min(1, Math.pow(h / 0.7, 2)) : 0); }
+    else if (kind === "sway") { line([[122, 20], [214, 20]], "#1d1c20", 4); c.setLineDash([2, 4]); c.strokeStyle = "rgba(90,86,80,0.6)"; c.lineWidth = 1.2; c.beginPath(); c.arc(168, 22, 52, Math.PI / 2 - 0.62, Math.PI / 2 + 0.62); c.stroke(); if (ph === "aim" || ph === "fly") { c.strokeStyle = "rgba(176,48,28,0.9)"; c.beginPath(); c.arc(o.E[0], o.E[1], 17, 0, 7); c.stroke(); } c.setLineDash([]); line([[168, 22], hit >= 0 ? [168 + (x - 168) * 0.8 * Math.cos(h * 6) * Math.exp(-h), 22 + (y - 22) * 0.8] : [x, y - 12]], "#4a463f", 1.2);
+      [1, -1].forEach(s => at(x + s * h * 18, Math.min(146, y + h * h * 130), hit >= 0 ? s * Math.min(1.4, h * 3) : 0, () => { c.fillStyle = "#c9a04a"; c.beginPath(); c.arc(0, 3, 9, s > 0 ? -1.57 : 1.57, s > 0 ? 1.57 : 4.71); c.fill(); c.beginPath(); c.arc(0, -7, 5, s > 0 ? -1.57 : 1.57, s > 0 ? 1.57 : 4.71); c.fill(); })); }
+    else if (kind === "moving" && window.__LEARN) { at(x, y, 0, () => { line([[-20, 24], [-20, -40], [3, -40]], "#1d1c20", 2.4); }); at(x, y - 40, sw, () => { c.translate(0, 40); lantern(hit >= 0); }); poly([[x - 34, y + 22], [x + 34, y + 22], [x + 24, y + 34], [x - 24, y + 34]], "#3a3634"); line([[x - 44, y + 36], [x - 70, y + 36]], "rgba(90,86,80,0.5)", 1.2); if (ph === "aim" || ph === "fly") { c.setLineDash([2, 4]); c.strokeStyle = "rgba(176,48,28,0.9)"; c.lineWidth = 1.2; c.beginPath(); c.arc(o.E[0], o.E[1], 17, 0, 7); c.stroke(); c.setLineDash([]); } }
     else if (kind === "moving") { const f = hit >= 0 ? Math.min(1, Math.pow(h / 0.7, 2)) : 0; guard(x, y, false, f); poly([[x - 34, y + 22], [x + 34, y + 22], [x + 24, y + 34], [x - 24, y + 34]], "#3a3634"); line([[x - 44, y + 36], [x - 70, y + 36]], "rgba(90,86,80,0.5)", 1.2); line([[x - 40, y + 40], [x - 58, y + 40]], "rgba(90,86,80,0.35)", 1.2); if (ph === "aim" || ph === "fly") { c.setLineDash([2, 4]); c.strokeStyle = "rgba(44,38,34,0.8)"; c.lineWidth = 1.2; c.beginPath(); c.arc(o.E[0], o.E[1], 13, 0, 7); c.stroke(); c.setLineDash([]); } }
     if (L.turns && (ph === "wind" || ph === "pull" || ph === "aim")) { // 감은 만큼 휘어 가는 살선
       const u = ph === "wind" ? k : L.two ? (ph === "aim" ? sstep(0, 0.8, k) : 0) : 1, pi = Math.abs(L.turns) > 1, S = [L.bow[0] + (L.side ? REACH : 0), L.bow[1] - (L.side ? 0 : REACH)], E = o.E, C = L.c ? [mixN(S[0], L.c[0], u), mixN((S[1] + E[1]) / 2, L.c[1], u)] : null, P = []; for (let i = 0; i <= 30; i++) { const a = i / 30, v = 1 - a; P.push(C ? [v * v * S[0] + 2 * v * a * C[0] + a * a * E[0], v * v * S[1] + 2 * v * a * C[1] + a * a * E[1]] : [mixN(S[0], E[0], a * (0.35 + 0.65 * u)), mixN(S[1], E[1], a)]); }
@@ -5945,7 +5956,7 @@
     const b = L.bow, ba = Math.atan2(o.dir[1], o.dir[0]), nockS = Math.max(-REACH * 0 - DRAW, Math.min(0, o.s)), sn = ph === "end" ? 0 : ph === "fly" ? nockS : -DRAW * o.pull, vib = ph === "fly" && o.s > 0 ? Math.sin(k * 60) * 1.6 * Math.exp(-k * 5) : 0;
     at(b[0], b[1], ba, () => { const e = -sn / DRAW, tx = -10 - e * 6 + vib; line([[tx, -30 + e * 3], [REACH - ALEN + sn + vib, 0], [tx, 30 - e * 3]], "#17171b", 1.1); c.strokeStyle = "#17171b"; c.lineWidth = 4.2; c.beginPath(); c.moveTo(tx, -30 + e * 3); c.quadraticCurveTo(6 - e * 2, -22, 1, 0); c.quadraticCurveTo(6 - e * 2, 22, tx, 30 - e * 3); c.stroke(); c.strokeStyle = "#34333a"; c.lineWidth = 1.2; c.stroke(); line([[1, -5], [1, 5]], "#c2301c", 5.5); const tw = L.turns && (L.two ? (ph === "aim" ? sstep(0, 0.8, k) : 0) : ph === "wind" ? k * Math.abs(L.turns) : ph === "pull" || ph === "aim" ? Math.abs(L.turns) : 0); if (tw) { const col = Math.abs(L.turns) > 1 ? "214,110,50" : "96,128,150", side = L.turns > 1 ? [-1, 1] : [L.turns > 0 ? 1 : -1]; side.forEach(q => glow(tx, q * 30, 13, col, Math.min(1, tw))); } });
     // 화살
-    if (!(kind === "drop" && hit > 0.05 && false)) { let [ax, ay] = o.tip, ar = Math.atan2(o.ad[1], o.ad[0]), al = 1; if (hit >= 0) { al = 1 - sstep(0.9, 1.5, h); if (o.sr) { const q = ALEN * 0; ax += o.sx + q; ay += o.sy; ar += o.sr; } if (kind === "pierce" || kind === "lanternLight" || kind === "moving" || kind === "drop") al = 1 - sstep(0.05, 0.35, h); }
+    if (!(kind === "drop" && hit > 0.05 && false)) { let [ax, ay] = o.tip, ar = Math.atan2(o.ad[1], o.ad[0]), al = 1; if (hit >= 0) { al = 1 - sstep(0.9, 1.5, h); if (o.sr) { const q = ALEN * 0; ax += o.sx + q; ay += o.sy; ar += o.sr; } if (kind === "pierce" || kind === "lanternLight" || kind === "moving" || kind === "sway" || kind === "drop") al = 1 - sstep(0.05, 0.35, h); }
       if (ph === "fly" && o.s > 0) { const n = 14, tr = []; for (let i = 0; i <= n; i++) tr.push(o.path.at(Math.max(0, o.s - ALEN * o.sc - (n - i) * 3.4)).p); line(tr, Math.abs(L.turns || 0) > 1 ? "rgba(186,66,28,0.5)" : "rgba(90,86,80,0.6)", 1.6); }
       c.globalAlpha = al; at(ax, ay, ar, () => { c.scale(o.sc, o.sc); line([[-ALEN, 0], [-6, 0]], "#17171b", 1.9); poly([[0, 0], [-8, -3], [-8, 3]], "#3f7a6c"); poly([[-ALEN + 1, 0], [-ALEN - 2, -4], [-ALEN + 9, -4], [-ALEN + 12, 0]], "#8a8578"); poly([[-ALEN + 1, 0], [-ALEN - 2, 4], [-ALEN + 9, 4], [-ALEN + 12, 0]], "#c4554a"); }); c.globalAlpha = 1; }
     if (o.miss) glow(o.tip[0], 150, 14 + k * 12, "110,102,90", 0.6 * (1 - k)); if (hit >= 0 && hit < 0.25) glow(tgt[0], tgt[1], 26, "226,120,50", 0.9 * (1 - hit * 4));
@@ -5956,7 +5967,7 @@
     if (L.two) { const w = ph === "aim" ? sstep(0.1, 0.9, k) : 0, hx = 16 + 7 * w, hy = 86 - 7 * w; if (on) { disc(hx, hy, 5.5, "#26231f"); c.strokeStyle = "rgba(38,35,31,.5)"; c.lineWidth = 1.2; c.beginPath(); c.arc(hx, hy, 9, 0, 7); c.stroke(); } c.fillStyle = "#26231f"; c.font = "700 9px sans-serif"; c.fillText("활 손", 7, 73); c.fillStyle = "#c2301c"; c.fillText("시위 손", 28, 98); }
     if (on) { disc(px, py, 6, "#c2301c"); c.strokeStyle = "rgba(194,48,28,0.5)"; c.lineWidth = 1.2; c.beginPath(); c.arc(px, py, 9.5, 0, 7); c.stroke(); } else if (ph === "fly" && k < 0.4) { c.strokeStyle = `rgba(194,48,28,${1 - k * 2.5})`; c.beginPath(); c.arc(px, py, 7 + k * 26, 0, 7); c.stroke(); }
     // 지금 하는 동작
-    const steps = L.two ? [["pull", "시위 당기기"], ["aim", "옆으로 빼면 휜다"], ["fly", "놓기"]] : [L.turns && ["wind", L.turns > 1 ? "두 바퀴 감기" : L.turns > 0 ? "오른쪽 감기" : "왼쪽 감기"], ["pull", "당기기"], ["aim", kind === "drop" ? (o.shot ? "위를 겨누기" : "똑바로 겨누기") : kind === "wind" ? "바람 쪽 겨누기" : kind === "moving" ? "앞길 겨누기" : "겨누기"], ["fly", "놓기"]].filter(Boolean); c.font = "700 10.5px sans-serif"; let sx = 8; steps.forEach(s => { const cur = s[0] === ph || (s[0] === "fly" && ph === "end"), w = c.measureText(s[1]).width + 10; c.fillStyle = cur ? "#26231f" : "rgba(247,242,229,0.85)"; c.fillRect(sx, 6, w, 16); c.fillStyle = cur ? "#f7f2e5" : "#6b665c"; c.fillText(s[1], sx + 5, 17.6); sx += w + 4; });
+    const steps = L.two ? [["pull", "시위 당기기"], ["aim", "옆으로 빼면 휜다"], ["fly", "놓기"]] : [L.turns && ["wind", L.turns > 1 ? "두 바퀴 감기" : L.turns > 0 ? "오른쪽 감기" : "왼쪽 감기"], ["pull", "당기기"], ["aim", kind === "drop" ? (o.shot ? "위를 겨누기" : "똑바로 겨누기") : kind === "wind" ? "바람 쪽 겨누기" : kind === "moving" ? "앞길 겨누기" : kind === "sway" ? "멎는 자리 겨누기" : "겨누기"], ["fly", "놓기"]].filter(Boolean); c.font = "700 10.5px sans-serif"; let sx = 8; steps.forEach(s => { const cur = s[0] === ph || (s[0] === "fly" && ph === "end"), w = c.measureText(s[1]).width + 10; c.fillStyle = cur ? "#26231f" : "rgba(247,242,229,0.85)"; c.fillRect(sx, 6, w, 16); c.fillStyle = cur ? "#f7f2e5" : "#6b665c"; c.fillText(s[1], sx + 5, 17.6); sx += w + 4; });
     if (o.miss) { c.fillStyle = "#a8321c"; c.font = "700 12px sans-serif"; c.fillText("가라앉아 못 미친다", 150, 138); }
   };
   // 검수용: 시범 화살이 활에서 이어지는지, 진행 방향을 보는지, 표적에서 끝나는지
@@ -6021,7 +6032,7 @@
   }
   const GD = { a: 0, len: 0, pts: [], gold: 0, end: "", ea: 0, phase: 0 };
   function updateGuide(dt) {
-    const on = state.phase === "drawing" && (state.pullStarted || state.isPreWinding), wound = Math.min(1, Math.abs(state.bendV) / 0.35), pi = Math.abs(state.shape) >= 2, strong = pi ? 1 : wound, k = r => 1 - Math.exp(-dt / r);
+    const on = state.phase === "drawing" && (state.pullStarted || state.isPreWinding), wound = Math.min(1, Math.abs(state.bendV) / 0.35), pi = Math.abs(state.shape) >= 2, strong = pi || window.__LEARN && state.stageId <= 5 ? 1 : wound, k = r => 1 - Math.exp(-dt / r);
     GD.a += ((on ? (state.pullStarted ? 0.5 + 0.42 * strong : 0.62 * Math.max(strong, 0.15)) : 0) - GD.a) * k(on ? 0.12 : 0.09); GD.len += ((strong > 0.3 ? 1 : 0.36 + 0.64 * strong) - GD.len) * k(0.14); GD.gold += ((pi ? 1 : 0) - GD.gold) * k(0.1); GD.phase += dt * 34; if (!on) { if (GD.a < 0.01) GD.pts.length = 0; return; }
     const T = trace(state.aimX, state.aimY, state.shape, state.simTime), P = T.P, tip0 = nockTip(), nz = nockedArrowMesh.position.z; nockedArrowMesh.position.z = 0.03; nockedArrowMesh.updateMatrixWorld(true); const tip = nockTip(); nockedArrowMesh.position.z = nz; nockedArrowMesh.updateMatrixWorld(true); const ox = tip.x - P[0], oy = tip.y - P[1], oz = tip.z - P[2], pts = []; let last = null; { const c = projectToScreen(tip0); pts.push([c.x, c.y, 0]); }
     for (let i = 0; i < T.n; i += i < 24 ? 2 : 4) { const j = Math.min(i, T.n - 1), s = T.speed * j * BALLISTIC.DT, f = 1 - sstep(0, 18, s); _tq.set(P[j * 3] + ox * f, P[j * 3 + 1] + oy * f, P[j * 3 + 2] + oz * f); const c = projectToScreen(_tq); last = [c.x, c.y, s]; pts.push(last); }
@@ -6031,12 +6042,12 @@
   const _ov6 = drawOverlayUI;
   drawOverlayUI = function () {
     _ov6(); if (GD.a < 0.012 || GD.pts.length < 3 || state.phase === "cinematic" && state.cine.t > 0.3) return; const c = uiCtx, P = GD.pts, dpr = state.dpr; c.save(); c.scale(dpr, dpr); c.lineCap = "round";
-    const S = P[P.length - 1][2], stop = S * GD.len, col = `${Math.round(mixN(40, 176, GD.gold))},${Math.round(mixN(42, 60, GD.gold))},${Math.round(mixN(52, 34, GD.gold))}`;
+    const EZ = window.__LEARN && state.stageId <= 5; /* 처음 다섯 관문은 점선을 굵게, 닿는 곳에 점 */ const S = P[P.length - 1][2], stop = S * GD.len, col = `${Math.round(mixN(40, 176, GD.gold))},${Math.round(mixN(42, 60, GD.gold))},${Math.round(mixN(52, 34, GD.gold))}`;
     let acc = -(GD.phase % 15), px = P[0][0], py = P[0][1];
-    for (let i = 1; i < P.length; i++) { const [x, y, s] = P[i], l = Math.hypot(x - px, y - py); if (l < 0.01) continue; if (s > stop) break; const fade = (0.4 + 0.6 * Math.min(1, s / 1.2)) * (GD.len > 0.93 ? 1 - 0.35 * s / S : Math.max(0, 1 - s / stop)), w = mixN(3.1, 1.5, sstep(0, 26, s));
-      c.strokeStyle = `rgba(${col},${(GD.a * fade * 0.3).toFixed(3)})`; c.lineWidth = w * 0.8; c.beginPath(); c.moveTo(px, py); c.lineTo(x, y); c.stroke();
-      for (; acc < l; acc += 15) { if (acc < 0) continue; const a0 = acc / l, a1 = Math.min(1, (acc + 6) / l); c.strokeStyle = `rgba(${col},${(GD.a * fade).toFixed(3)})`; c.lineWidth = w; c.beginPath(); c.moveTo(px + (x - px) * a0, py + (y - py) * a0); c.lineTo(px + (x - px) * a1, py + (y - py) * a1); c.stroke(); } acc -= l; px = x; py = y; }
-    if (GD.ea > 0.03) { const e = P[P.length - 1], hit = GD.end === "hit", r = hit ? 17 : 10, q = hit ? col : "255,132,104", g = c.createRadialGradient(e[0], e[1], 0, e[0], e[1], r); g.addColorStop(0, `rgba(${q},${(0.75 * GD.ea * GD.a).toFixed(3)})`); g.addColorStop(1, `rgba(${q},0)`); c.fillStyle = g; c.beginPath(); c.arc(e[0], e[1], r, 0, 7); c.fill(); if (!hit) { c.strokeStyle = `rgba(${q},${(0.9 * GD.ea * GD.a).toFixed(3)})`; c.lineWidth = 1.8; c.beginPath(); c.moveTo(e[0] - 4, e[1] - 4); c.lineTo(e[0] + 4, e[1] + 4); c.moveTo(e[0] + 4, e[1] - 4); c.lineTo(e[0] - 4, e[1] + 4); c.stroke(); } }
+    for (let i = 1; i < P.length; i++) { const [x, y, s] = P[i], l = Math.hypot(x - px, y - py); if (l < 0.01) continue; if (s > stop) break; const fade = (0.4 + 0.6 * Math.min(1, s / 1.2)) * (GD.len > 0.93 ? 1 - 0.35 * s / S : Math.max(0, 1 - s / stop)), w = mixN(3.1, 1.5, sstep(0, 26, s)) * (EZ ? 1.9 : 1), al = EZ ? Math.min(1, GD.a * 1.1) * Math.max(0.9 * Math.min(1, fade * 3), fade) : GD.a * fade;
+      c.strokeStyle = `rgba(${col},${(al * 0.3).toFixed(3)})`; c.lineWidth = w * 0.8; c.beginPath(); c.moveTo(px, py); c.lineTo(x, y); c.stroke();
+      for (; acc < l; acc += 15) { if (acc < 0) continue; const a0 = acc / l, a1 = Math.min(1, (acc + 6) / l); c.strokeStyle = `rgba(${col},${al.toFixed(3)})`; c.lineWidth = w; c.beginPath(); c.moveTo(px + (x - px) * a0, py + (y - py) * a0); c.lineTo(px + (x - px) * a1, py + (y - py) * a1); c.stroke(); } acc -= l; px = x; py = y; }
+    if (GD.ea > 0.03) { const e = P[P.length - 1], hit = GD.end === "hit", r = hit ? 17 : 10, q = hit ? col : "255,132,104", g = c.createRadialGradient(e[0], e[1], 0, e[0], e[1], r); g.addColorStop(0, `rgba(${q},${(0.75 * GD.ea * GD.a).toFixed(3)})`); g.addColorStop(1, `rgba(${q},0)`); c.fillStyle = g; c.beginPath(); c.arc(e[0], e[1], r, 0, 7); c.fill(); if (hit && EZ) { c.fillStyle = `rgba(176,48,28,${(GD.ea * Math.min(1, GD.a * 1.2)).toFixed(3)})`; c.beginPath(); c.arc(e[0], e[1], 5.5, 0, 7); c.fill(); } if (!hit) { c.strokeStyle = `rgba(${q},${(0.9 * GD.ea * GD.a).toFixed(3)})`; c.lineWidth = 1.8; c.beginPath(); c.moveTo(e[0] - 4, e[1] - 4); c.lineTo(e[0] + 4, e[1] + 4); c.moveTo(e[0] + 4, e[1] - 4); c.lineTo(e[0] - 4, e[1] + 4); c.stroke(); } }
     c.restore();
   };
 
@@ -6146,68 +6157,68 @@
     const lan = (x, y, z) => T("lantern", x, y, z), gd = (x, y, z) => T("gourd", x, y, z), orb = (x, y, z) => T("orb", x, y, z), wb = (x, y, z) => T("windbell", x, y, z), ice = (x, y, z, s) => T("iceBell", x, y, z, { swayX: s === undefined ? 0.16 : s, swaySpd: 0.65, phase: 0.4 }), kt = (x, y, z, p) => T("kite", x, y, z, { swayX: 0.08, swayY: 0.06, swaySpd: 0.56, phase: p || 0 }), dm = (x, y, z) => T("woodenDummy", x, y, z);
     // [이름, 노인의 말, [표적, 그 앞의 장애물들…]…, 옵션]
     const S = [
-      ["첫 등불", "마음의 흔들림을 끄고, 세 등불을 밝히거라.", { lesson: 1 }, [lan(0, 2.1, -16)], [lan(-2.2, 1.95, -19)], [lan(2.4, 2.35, -23)]],
-      ["흔들리는 통나무", "통나무가 비켜서는 순간을 기다려라.", {}, [lan(0, 2.3, -22), log(0.52, 0.62, 1.25)], [lan(-2.7, 2.6, -27)]],
-      ["먼 등불", "멀수록 가라앉으니 살선이 끊긴 뒤는 네가 헤아려라.", { lesson: 2 }, [lan(-1.9, 2.3, -27), log(0.5, 0.6, 1.4)], [lan(2.3, 3, -40)]],
-      ["물레 사이로", "도는 날개 사이에도 길은 있다.", {}, [lan(0.2, 2.5, -26), wheel(0.5, 1.35, 0.75)], [lan(-3, 2.9, -33)]],
-      ["엇갈린 박자", "두 통나무의 박자가 겹치는 때를 읽어라.", {}, [lan(-2.1, 2.3, -25), log(0.5, 0.6, 1.5)], [lan(2.2, 2.6, -31), log(0.42, 0.55, 1.2), log(0.66, 0.55, 1.75, { ph: 1.4, r: 0.5 })]],
+      ["첫 등불", "당겨서 겨누고, 세 등불을 맞히게.", { lesson: 1 }, [lan(0, 2.1, -16)], [lan(-2.2, 1.95, -19)], [lan(2.4, 2.35, -23)]],
+      ["흔들리는 통나무", "통나무가 비켜서는 때를 기다리게.", {}, [lan(0, 2.3, -22), log(0.52, 0.62, 1.25)], [lan(-2.7, 2.6, -27)]],
+      ["먼 등불", "멀수록 가라앉네. 위쪽을 더 겨누게.", { lesson: 2 }, [lan(-1.9, 2.3, -27), log(0.5, 0.6, 1.4)], [lan(2.3, 3, -40)]],
+      ["물레 사이로", "날개 사이가 빌 때 쏘게.", {}, [lan(0.2, 2.5, -26), wheel(0.5, 1.35, 0.75)], [lan(-3, 2.9, -33)]],
+      ["엇갈린 박자", "두 통나무가 함께 비키는 때를 보게.", {}, [lan(-2.1, 2.3, -25), log(0.5, 0.6, 1.5)], [lan(2.2, 2.6, -31), log(0.42, 0.55, 1.2), log(0.66, 0.55, 1.75, { ph: 1.4, r: 0.5 })]],
 
-      ["휘는 화살", "감은 쪽으로 휜다. 살선을 보며 돌아 치거라.", { lesson: 5 }, [gd(-0.6, 2.7, -32), pillar(0.5, 0.86, -0.12)], [gd(2.6, 2.8, -28)]],
-      ["좌우의 기둥", "막은 것이 왼쪽에 치우쳤으면 오른쪽으로 돌아라.", {}, [gd(-2.4, 2.6, -31), pillar(0.52, 0.9, -0.25)], [gd(2.6, 3, -39), pillar(0.5, 0.95, 0.3)]],
-      ["얕게, 깊게", "얇은 것은 조금, 두꺼운 것은 많이 감아라.", {}, [gd(-1.9, 2.6, -29), pillar(0.55, 0.62, 0)], [gd(1.9, 3, -43), pillar(0.42, 1.35, 0)]],
-      ["숲의 문지기", "휘는 길목에 통나무가 드나든다.", {}, [gd(0, 2.8, -36), pillar(0.5, 0.9, 0), log(0.68, 0.7, 1.2, { dx: 0 })], [wb(3.3, 3.6, -45)]],
-      ["대숲의 끝", "세 가지 길을 모두 써 보거라.", {}, [gd(-2.8, 2.5, -30), pillar(0.5, 0.95, 0.1)], [gd(0.2, 3.2, -42), wheel(0.45, 1.3, 0.9)], [wb(3.3, 3.8, -49), pillar(0.45, 1.05, -0.1)]],
+      ["휘는 화살", "감은 쪽으로 휘네. 점선을 보며 돌아 치게.", { lesson: 5 }, [gd(-0.6, 2.7, -32), pillar(0.5, 0.86, -0.12)], [gd(2.6, 2.8, -28)]],
+      ["좌우의 기둥", "왼쪽이 막혔으면 오른쪽으로 돌아 치게.", {}, [gd(-2.4, 2.6, -31), pillar(0.52, 0.9, -0.25)], [gd(2.6, 3, -39), pillar(0.5, 0.95, 0.3)]],
+      ["얕게, 깊게", "얇은 것은 조금, 두꺼운 것은 많이 감게.", {}, [gd(-1.9, 2.6, -29), pillar(0.55, 0.62, 0)], [gd(1.9, 3, -43), pillar(0.42, 1.35, 0)]],
+      ["숲의 문지기", "기둥을 돌아 치되, 통나무가 비킬 때 쏘게.", {}, [gd(0, 2.8, -36), pillar(0.5, 0.9, 0), log(0.68, 0.7, 1.2, { dx: 0 })], [wb(3.3, 3.6, -45)]],
+      ["대숲의 끝", "기둥은 돌아 치고, 물레는 틈을 노리게.", {}, [gd(-2.8, 2.5, -30), pillar(0.5, 0.95, 0.1)], [gd(0.2, 3.2, -42), wheel(0.45, 1.3, 0.9)], [wb(3.3, 3.8, -49), pillar(0.45, 1.05, -0.1)]],
 
-      ["금빛 살선", "두 바퀴 감아 금빛이 되면 나무를 뚫는다.", { lesson: 3 }, [dm(-2.25, 1.55, -29), screen(0.62, 2.5, 2.3)], [dm(2.7, 2.05, -45), screen(0.45, 2.7, 2.5), shield(0.82, 0.96)]],
-      ["오가는 방패", "기다리면 비키고, 감으면 뚫린다. 네가 정하여라.", {}, [dm(-2.25, 1.55, -29), shield(0.7, 0.8, { ax: 0.95, spd: 0.9 })], [lan(2.2, 2.7, -33), shield(0.55, 0.75, { ax: 0.9, spd: 1.15, ph: 1 })]],
-      ["물레방아", "뚫는 화살도 물레는 뚫지 못한다. 사이를 노려라.", {}, [dm(-2.25, 1.55, -29), wheel(0.48, 1.3, 0.7), shield(0.8, 0.72)], [dm(2.7, 2.05, -45), wheel(0.5, 1.45, -0.8)]],
-      ["겹방패", "한 살로 둘, 셋도 꿰뚫어라.", {}, [dm(-2.25, 1.55, -29), screen(0.42, 2.4, 2.3), shield(0.64, 0.75), shield(0.82, 0.72)], [dm(2.7, 2.05, -45), log(0.45, 0.6, 1.3), shield(0.8, 0.96)]],
-      ["폭포의 시험", "휘고, 뚫고, 기다려라.", {}, [dm(-2.25, 1.55, -29), log(0.45, 0.6, 1.5), shield(0.78, 0.75)], [lan(0.1, 3, -38), wheel(0.45, 1.35, 0.85)], [dm(2.7, 2.05, -45), pillar(0.5, 0.95, 0.1)]],
+      ["붉은 점선", "두 바퀴 감아 점선이 붉어지면 나무를 뚫네.", { lesson: 3 }, [dm(-2.25, 1.55, -29), screen(0.62, 2.5, 2.3)], [dm(2.7, 2.05, -45), screen(0.45, 2.7, 2.5), shield(0.82, 0.96)]],
+      ["오가는 방패", "기다려도 되고, 감아 뚫어도 되네.", {}, [dm(-2.25, 1.55, -29), shield(0.7, 0.8, { ax: 0.95, spd: 0.9 })], [lan(2.2, 2.7, -33), shield(0.55, 0.75, { ax: 0.9, spd: 1.15, ph: 1 })]],
+      ["물레방아", "물레는 못 뚫네. 날개 사이를 노리게.", {}, [dm(-2.25, 1.55, -29), wheel(0.48, 1.3, 0.7), shield(0.8, 0.72)], [dm(2.7, 2.05, -45), wheel(0.5, 1.45, -0.8)]],
+      ["겹방패", "두 바퀴를 감으면 겹친 방패도 한 번에 뚫네.", {}, [dm(-2.25, 1.55, -29), screen(0.42, 2.4, 2.3), shield(0.64, 0.75), shield(0.82, 0.72)], [dm(2.7, 2.05, -45), log(0.45, 0.6, 1.3), shield(0.8, 0.96)]],
+      ["폭포의 시험", "휘고, 뚫고, 비킬 때를 기다리게.", {}, [dm(-2.25, 1.55, -29), log(0.45, 0.6, 1.5), shield(0.78, 0.75)], [lan(0.1, 3, -38), wheel(0.45, 1.35, 0.85)], [dm(2.7, 2.05, -45), pillar(0.5, 0.95, 0.1)]],
 
-      ["바람의 결", "깃발을 보아라. 살선도 바람을 탄다.", { lesson: 4 }, [kt(0.2, 3.55, -29)], [kt(-2.4, 3.15, -39, 1.5)], [kt(3.1, 4.85, -53, 2.9)]],
-      ["풍차 고개", "풍차의 날개가 비는 박자를 세어라.", {}, [kt(0.2, 3.4, -31), wheel(0.5, 1.5, 0.8)], [kt(-2.6, 3.6, -42, 1.5)]],
-      ["바람과 기둥", "바람을 거슬러 감으면 길이 곧아진다.", {}, [kt(-1.8, 3.2, -33), pillar(0.5, 0.95, 0)], [kt(2.4, 3.9, -44, 1), pillar(0.5, 1, 0.1)]],
-      ["거꾸로 부는 바람", "바람이 돌아섰다. 몸으로 다시 익혀라.", { wind: 4.6 }, [kt(1.9, 3.2, -31), log(0.5, 0.62, 1.4)], [kt(-2.2, 3.9, -45, 1), pillar(0.48, 1.05, 0)]],
-      ["절벽 끝 세 연", "바람, 날개, 기둥을 한 숨에 읽어라.", {}, [kt(0.1, 3.5, -34), wheel(0.42, 1.3, 1.0), log(0.7, 0.55, 1.2)], [kt(-2.7, 3.4, -41, 1.5), pillar(0.5, 1.0, 0)], [kt(3.1, 4.6, -52, 2.9), wheel(0.5, 1.7, -0.7, { n: 5, bw: 0.5 })]],
+      ["바람의 결", "깃발이 날리는 반대쪽을 겨누게.", { lesson: 4 }, [kt(0.2, 3.55, -29)], [kt(-2.4, 3.15, -39, 1.5)], [kt(3.1, 4.85, -53, 2.9)]],
+      ["풍차 고개", "바람을 보고, 풍차 날개가 비는 때 쏘게.", {}, [kt(0.2, 3.4, -31), wheel(0.5, 1.5, 0.8)], [kt(-2.6, 3.6, -42, 1.5)]],
+      ["바람과 기둥", "바람을 거슬러 감으면 화살길이 곧아지네.", {}, [kt(-1.8, 3.2, -33), pillar(0.5, 0.95, 0)], [kt(2.4, 3.9, -44, 1), pillar(0.5, 1, 0.1)]],
+      ["거꾸로 부는 바람", "바람이 돌아섰네. 깃발을 다시 보게.", { wind: 4.6 }, [kt(1.9, 3.2, -31), log(0.5, 0.62, 1.4)], [kt(-2.2, 3.9, -45, 1), pillar(0.48, 1.05, 0)]],
+      ["절벽 끝 세 연", "바람을 보며 날개와 기둥을 하나씩 넘게.", {}, [kt(0.1, 3.5, -34), wheel(0.42, 1.3, 1.0), log(0.7, 0.55, 1.2)], [kt(-2.7, 3.4, -41, 1.5), pillar(0.5, 1.0, 0)], [kt(3.1, 4.6, -52, 2.9), wheel(0.5, 1.7, -0.7, { n: 5, bw: 0.5 })]],
 
-      ["무너진 담", "담에도 숨구멍은 있다.", { lesson: 6 }, [orb(0, 2.1, -31), wall(0.5, 3.4, 2.3, [0, 0, 0.62, 0.62])], [orb(2.8, 2.4, -38), pillar(0.5, 0.95, 0)]],
-      ["비껴난 구멍", "구멍이 비껴 있으면 화살을 휘어 넣어라.", {}, [orb(-1.4, 2.1, -34), wall(0.5, 3.6, 2.4, [1.0, 0.05, 0.75, 0.8])], [orb(2.7, 2.5, -44), pillar(0.48, 1.1, 0)]],
-      ["담과 물레", "구멍 너머에서 날개가 돈다.", {}, [orb(0.2, 2.2, -38), wall(0.36, 3, 2.2, [0, 0, 0.72, 0.72]), wheel(0.68, 1.4, 0.8)], [orb(-3, 2.4, -44), wall(0.5, 2.4, 2.4, [-0.75, 0, 0.7, 0.8])]],
-      ["두 겹의 담", "두 구멍을 잇는 한 줄기 길을 찾아라.", {}, [orb(0, 2.3, -42), wall(0.32, 3.2, 2.3, [0.62, 0, 0.75, 0.8]), wall(0.7, 3.6, 2.4, [0.72, 0, 0.85, 0.85])], [orb(3, 2.2, -33), gate(0.5, 1.3, 1.8, 0.95, 1.0)]],
-      ["석탑의 눈", "보이는 길을 믿지 말고, 열린 길을 믿어라.", {}, [orb(-2.6, 2.2, -34), wall(0.5, 2.6, 2.3, [0.95, 0, 0.75, 0.8])], [orb(0.1, 2.5, -45), log(0.4, 0.6, 1.3), wall(0.62, 3, 2.4, [0, 0, 0.8, 0.8])], [orb(2.9, 2.6, -51), pillar(0.45, 1.25, 0)]],
+      ["무너진 담", "담 구멍 사이로 곧게 쏘아 넣게.", { lesson: 6 }, [orb(0, 2.1, -31), wall(0.5, 3.4, 2.3, [0, 0, 0.62, 0.62])], [orb(2.8, 2.4, -38), pillar(0.5, 0.95, 0)]],
+      ["비껴난 구멍", "구멍이 비껴 있으면 화살을 휘어 넣게.", {}, [orb(-1.4, 2.1, -34), wall(0.5, 3.6, 2.4, [1.0, 0.05, 0.75, 0.8])], [orb(2.7, 2.5, -44), pillar(0.48, 1.1, 0)]],
+      ["담과 물레", "구멍 너머 날개가 비는 순간에 쏘게.", {}, [orb(0.2, 2.2, -38), wall(0.36, 3, 2.2, [0, 0, 0.72, 0.72]), wheel(0.68, 1.4, 0.8)], [orb(-3, 2.4, -44), wall(0.5, 2.4, 2.4, [-0.75, 0, 0.7, 0.8])]],
+      ["두 겹의 담", "두 담 구멍을 휘어 잇고, 문은 열릴 때 쏘게.", {}, [orb(0, 2.3, -42), wall(0.32, 3.2, 2.3, [0.62, 0, 0.75, 0.8]), wall(0.7, 3.6, 2.4, [0.72, 0, 0.85, 0.85])], [orb(3, 2.2, -33), gate(0.5, 1.3, 1.8, 0.95, 1.0)]],
+      ["석탑의 눈", "비낀 구멍은 휘어 넣고, 통나무는 비킬 때 쏘게.", {}, [orb(-2.6, 2.2, -34), wall(0.5, 2.6, 2.3, [0.95, 0, 0.75, 0.8])], [orb(0.1, 2.5, -45), log(0.4, 0.6, 1.3), wall(0.62, 3, 2.4, [0, 0, 0.8, 0.8])], [orb(2.9, 2.6, -51), pillar(0.45, 1.25, 0)]],
 
-      ["눈 덮인 종", "흔들리는 종은 돌아오는 자리에서 맞는다.", {}, [ice(-0.2, 3.9, -46, 0.3), log(0.5, 0.6, 1.2)], [orb(2.5, 2.2, -34), pillar(0.5, 0.95, 0)]],
-      ["종이 병풍", "병풍 하나는 뚫리지만, 그 뒤가 문제다.", {}, [dm(-3.0, 1.85, -42), screen(0.42, 2.6, 2.4), log(0.7, 0.6, 1.2)], [ice(1.8, 4.2, -50), wheel(0.5, 1.5, 0.85)]],
-      ["얼어붙은 담", "낮은 구멍, 높은 종.", {}, [orb(0, 2.1, -35), wall(0.45, 3.2, 2.3, [-0.95, 0, 0.75, 0.8])], [ice(2.9, 4.6, -56, 0.35)], [dm(-3.3, 1.85, -47), shield(0.8, 0.94)]],
-      ["여닫는 산문", "문이 열리는 숨에 맞추어라.", {}, [orb(0, 2.2, -36), gate(0.5, 1.6, 2.1, 1.05, 0.95)], [orb(-3, 2.4, -44), gate(0.45, 1.3, 1.9, 0.95, 1.2), pillar(0.7, 0.9, 0)]],
-      ["눈보라 결가", "세 표적, 세 가지 손.", {}, [orb(2.6, 2.2, -36), pillar(0.5, 1.2, 0), log(0.72, 0.6, 1.4)], [ice(-0.2, 4.5, -58, 0.3), wheel(0.42, 1.35, -0.9)], [dm(-3.2, 1.85, -47), screen(0.4, 1.6, 1.9), shield(0.8, 0.94)]],
+      ["눈 덮인 종", "종은 끝까지 흔들려 멈칫할 때 맞히게.", {}, [ice(-0.2, 3.9, -46, 0.3), log(0.5, 0.6, 1.2)], [orb(2.5, 2.2, -34), pillar(0.5, 0.95, 0)]],
+      ["종이 병풍", "병풍을 감아 뚫되 뒤 통나무를 피하게.", {}, [dm(-3.0, 1.85, -42), screen(0.42, 2.6, 2.4), log(0.7, 0.6, 1.2)], [ice(1.8, 4.2, -50), wheel(0.5, 1.5, 0.85)]],
+      ["얼어붙은 담", "구멍은 휘어 넣고, 방패는 감아 뚫게.", {}, [orb(0, 2.1, -35), wall(0.45, 3.2, 2.3, [-0.95, 0, 0.75, 0.8])], [ice(2.9, 4.6, -56, 0.35)], [dm(-3.3, 1.85, -47), shield(0.8, 0.94)]],
+      ["여닫는 산문", "문이 열리는 때에 맞추어 쏘게.", {}, [orb(0, 2.2, -36), gate(0.5, 1.6, 2.1, 1.05, 0.95)], [orb(-3, 2.4, -44), gate(0.45, 1.3, 1.9, 0.95, 1.2), pillar(0.7, 0.9, 0)]],
+      ["눈보라 결가", "기둥은 돌고, 물레는 기다리고, 병풍은 뚫게.", {}, [orb(2.6, 2.2, -36), pillar(0.5, 1.2, 0), log(0.72, 0.6, 1.4)], [ice(-0.2, 4.5, -58, 0.3), wheel(0.42, 1.35, -0.9)], [dm(-3.2, 1.85, -47), screen(0.4, 1.6, 1.9), shield(0.8, 0.94)]],
 
-      ["손등불의 시선", "빛 밖에 선 순라병부터 끊거라.", { lesson: 7 }, [G(-2.75, -35)], [G(2.85, -45), gate(0.45, 1.3, 2.0, 0.95, 0.9)]],
-      ["장지문 그림자", "종이문은 뚫린다. 기다릴지 뚫을지 정하여라.", {}, [G(0, -36), gate(0.55, 1.6, 2.2, 1.0, 0.9, { pierceable: true })], [G(2.9, -46), pillar(0.5, 0.95, 0)]],
-      ["좁은 골목", "담 구멍 하나가 골목의 전부다.", {}, [G(-1.2, -38), wall(0.5, 3.4, 2.2, [0.95, 0, 0.75, 0.9])], [G(2.7, -50), log(0.5, 0.6, 1.4)]],
-      ["저자의 물레", "문과 물레, 두 박자를 겹쳐 보거라.", {}, [G(0, -40), wheel(0.42, 1.35, 0.8), gate(0.66, 1.5, 2.2, 1.0, 0.7, { pierceable: true })], [G(-2.9, -48), pillar(0.5, 1.1, 0)]],
-      ["불 꺼진 저자", "세 그림자를 소리 없이 지워라.", {}, [G(-2.6, -34), screen(0.55, 2.5, 2.3)], [G(0.1, -44), wall(0.45, 3.2, 2.2, [-0.95, 0, 0.75, 0.9])], [G(2.8, -52), gate(0.5, 1.4, 2.1, 0.95, 1.05)]],
+      ["손등불의 시선", "앞이 트인 자부터 쏘고, 문은 열릴 때 쏘게.", { lesson: 7 }, [G(-2.75, -35)], [G(2.85, -45), gate(0.45, 1.3, 2.0, 0.95, 0.9)]],
+      ["장지문 그림자", "종이문은 뚫리네. 기다릴지 뚫을지 정하게.", {}, [G(0, -36), gate(0.55, 1.6, 2.2, 1.0, 0.9, { pierceable: true })], [G(2.9, -46), pillar(0.5, 0.95, 0)]],
+      ["좁은 골목", "담 구멍은 휘어 넣고, 통나무는 지나간 뒤 쏘게.", {}, [G(-1.2, -38), wall(0.5, 3.4, 2.2, [0.95, 0, 0.75, 0.9])], [G(2.7, -50), log(0.5, 0.6, 1.4)]],
+      ["저자의 물레", "물레 사이로 종이문을 뚫거나 열릴 때 쏘게.", {}, [G(0, -40), wheel(0.42, 1.35, 0.8), gate(0.66, 1.5, 2.2, 1.0, 0.7, { pierceable: true })], [G(-2.9, -48), pillar(0.5, 1.1, 0)]],
+      ["불 꺼진 저자", "병풍은 뚫고, 구멍은 휘어 넣고, 문은 기다리게.", {}, [G(-2.6, -34), screen(0.55, 2.5, 2.3)], [G(0.1, -44), wall(0.45, 3.2, 2.2, [-0.95, 0, 0.75, 0.9])], [G(2.8, -52), gate(0.5, 1.4, 2.1, 0.95, 1.05)]],
 
-      ["움직이는 배", "배가 갈 앞길을 겨누어라.", { lesson: 8 }, [T("wuxiaEnemy", 3.1, 0.36, -53, { role: "guard", onBoat: true, patrolAmp: 2.1, patrolSpd: 0.42, facing: 3.1, fov: 0.6, range: 3.6 })], [lan(-2.6, 2.6, -30), log(0.5, 0.6, 1.3)]],
-      ["나루의 짐짝", "매듭을 끊으면 짐이 떨어진다.", { rope: 1 }, [T("ropeTarget", -2.75, 4.65, -35, { swayX: 0.58, swaySpd: 0.56, dropTargetIdx: 1 })], [T("wuxiaEnemy", -2.75, 0.76, -35, { role: "guard", facing: 0.15, rotSpd: 0.11, fov: 0.6, range: 3.6 }), shield(0.6, 0.8)], [lan(2.3, 2.8, -38), wheel(0.5, 1.4, 0.8)]],
-      ["안개 속 물레", "안개가 짙을수록 살선을 믿어라.", {}, [T("wuxiaEnemy", -2.75, 0.76, -35, { role: "guard", facing: 0.15, rotSpd: 0.11, fov: 0.6, range: 3.6 }), wheel(0.5, 1.35, 0.75)], [lan(0.6, 2.9, -42), pillar(0.5, 1.0, 0)], [lan(3.2, 2.6, -34)]],
-      ["배와 통나무", "움직이는 둘이 어긋나는 때를 찾아라.", {}, [T("wuxiaEnemy", 3.1, 0.36, -53, { role: "guard", onBoat: true, patrolAmp: 1.8, patrolSpd: 0.42, facing: 3.1, fov: 0.6, range: 3.6 }), log(0.4, 0.55, 1.1)], [lan(-2.4, 2.8, -36), pillar(0.5, 1.1, 0), log(0.75, 0.5, 1.5)]],
-      ["마지막 나룻배", "숨을 고르고 셋을 이어라.", {}, [lan(0, 2.9, -36), gate(0.5, 1.5, 2.0, 1.0, 1.0)], [T("wuxiaEnemy", -2.75, 0.76, -35, { role: "guard", facing: 0.15, rotSpd: 0.11, fov: 0.6, range: 3.6 }), pillar(0.5, 1.0, 0)], [T("wuxiaEnemy", 3.1, 0.36, -53, { role: "guard", onBoat: true, patrolAmp: 2.1, patrolSpd: 0.45, facing: 3.1, fov: 0.6, range: 3.6 }), shield(0.42, 0.7, { ax: 0.8, spd: 0.9 })]],
+      ["움직이는 배", "배가 갈 앞길을 미리 겨누게.", { lesson: 8 }, [T("wuxiaEnemy", 3.1, 0.36, -53, { role: "guard", onBoat: true, patrolAmp: 2.1, patrolSpd: 0.42, facing: 3.1, fov: 0.6, range: 3.6 })], [lan(-2.6, 2.6, -30), log(0.5, 0.6, 1.3)]],
+      ["나루의 짐짝", "줄 매듭을 끊으면 짐짝이 떨어지네.", { rope: 1 }, [T("ropeTarget", -2.75, 4.65, -35, { swayX: 0.58, swaySpd: 0.56, dropTargetIdx: 1 })], [T("wuxiaEnemy", -2.75, 0.76, -35, { role: "guard", facing: 0.15, rotSpd: 0.11, fov: 0.6, range: 3.6 }), shield(0.6, 0.8)], [lan(2.3, 2.8, -38), wheel(0.5, 1.4, 0.8)]],
+      ["안개 속 물레", "안개가 짙으니 점선을 보고 쏘게.", {}, [T("wuxiaEnemy", -2.75, 0.76, -35, { role: "guard", facing: 0.15, rotSpd: 0.11, fov: 0.6, range: 3.6 }), wheel(0.5, 1.35, 0.75)], [lan(0.6, 2.9, -42), pillar(0.5, 1.0, 0)], [lan(3.2, 2.6, -34)]],
+      ["배와 통나무", "배와 통나무가 어긋나는 때를 보게.", {}, [T("wuxiaEnemy", 3.1, 0.36, -53, { role: "guard", onBoat: true, patrolAmp: 1.8, patrolSpd: 0.42, facing: 3.1, fov: 0.6, range: 3.6 }), log(0.4, 0.55, 1.1)], [lan(-2.4, 2.8, -36), pillar(0.5, 1.1, 0), log(0.75, 0.5, 1.5)]],
+      ["마지막 나룻배", "문과 기둥을 넘고, 배 위 방패를 뚫게.", {}, [lan(0, 2.9, -36), gate(0.5, 1.5, 2.0, 1.0, 1.0)], [T("wuxiaEnemy", -2.75, 0.76, -35, { role: "guard", facing: 0.15, rotSpd: 0.11, fov: 0.6, range: 3.6 }), pillar(0.5, 1.0, 0)], [T("wuxiaEnemy", 3.1, 0.36, -53, { role: "guard", onBoat: true, patrolAmp: 2.1, patrolSpd: 0.45, facing: 3.1, fov: 0.6, range: 3.6 }), shield(0.42, 0.7, { ax: 0.8, spd: 0.9 })]],
 
-      ["산채의 문", "종을 쳐 시선을 돌리고 문틈을 노려라.", { bell: 1 }, [G(-3.2, -44), gate(0.55, 1.5, 2.2, 1.0, 0.85)], [G(1.4, -36), pillar(0.5, 0.95, 0)]],
-      ["망루의 눈", "망루 위 순찰의 박자를 읽어라.", { bell: 1 }, [T("wuxiaEnemy", 3.75, 2.65, -67, { role: "guard", onTower: true, patrolAmp: 1.5, patrolSpd: 0.5, facing: 2.95, rotSpd: 0.09, fov: 0.6, range: 4 }), wheel(0.35, 1.3, 0.7)], [G(-3.2, -45, { role: "shield" }), shield(0.8, 0.95)]],
-      ["목책 너머", "목책의 구멍은 엇갈려 있다.", { bell: 1 }, [G(-1.6, -42), wall(0.45, 3.4, 2.2, [0.95, 0, 0.75, 0.9]), log(0.72, 0.6, 1.2)], [G(2.6, -38), gate(0.5, 1.3, 2.1, 0.95, 1.1)]],
-      ["방패의 숲", "방패는 뚫되, 물레는 피하여라.", { bell: 1 }, [G(-2.9, -43, { role: "shield" }), shield(0.45, 0.75, { ax: 0.8, spd: 1.0 }), shield(0.78, 0.9)], [G(1.2, -40), shield(0.4, 0.8), wheel(0.62, 1.35, 0.8)]],
-      ["산채 함락", "배운 것을 아낌없이 쓰거라.", { bell: 1 }, [G(-3.1, -44), pillar(0.4, 1.1, 0), log(0.65, 0.6, 1.4)], [G(0.3, -38), screen(0.4, 1.6, 2.1), gate(0.62, 1.4, 2.1, 1.0, 0.9)], [T("wuxiaEnemy", 3.75, 2.65, -67, { role: "guard", onTower: true, patrolAmp: 1.3, patrolSpd: 0.5, facing: 2.95, rotSpd: 0.09, fov: 0.6, range: 4 }), pillar(0.4, 0.9, 0)]],
+      ["산채의 문", "종을 쳐 시선을 돌리고 문틈을 노리게.", { bell: 1 }, [G(-3.2, -44), gate(0.55, 1.5, 2.2, 1.0, 0.85)], [G(1.4, -36), pillar(0.5, 0.95, 0)]],
+      ["망루의 눈", "망루 위 움직임을 보고 물레 사이로 쏘게.", { bell: 1 }, [T("wuxiaEnemy", 3.75, 2.65, -67, { role: "guard", onTower: true, patrolAmp: 1.5, patrolSpd: 0.5, facing: 2.95, rotSpd: 0.09, fov: 0.6, range: 4 }), wheel(0.35, 1.3, 0.7)], [G(-3.2, -45, { role: "shield" }), shield(0.8, 0.95)]],
+      ["목책 너머", "비낀 구멍 뒤 통나무를 피해 쏘게.", { bell: 1 }, [G(-1.6, -42), wall(0.45, 3.4, 2.2, [0.95, 0, 0.75, 0.9]), log(0.72, 0.6, 1.2)], [G(2.6, -38), gate(0.5, 1.3, 2.1, 0.95, 1.1)]],
+      ["방패의 숲", "방패는 감아 뚫되, 물레는 피하게.", { bell: 1 }, [G(-2.9, -43, { role: "shield" }), shield(0.45, 0.75, { ax: 0.8, spd: 1.0 }), shield(0.78, 0.9)], [G(1.2, -40), shield(0.4, 0.8), wheel(0.62, 1.35, 0.8)]],
+      ["산채 함락", "종으로 시선을 돌리고 하나씩 치게.", { bell: 1 }, [G(-3.1, -44), pillar(0.4, 1.1, 0), log(0.65, 0.6, 1.4)], [G(0.3, -38), screen(0.4, 1.6, 2.1), gate(0.62, 1.4, 2.1, 1.0, 0.9)], [T("wuxiaEnemy", 3.75, 2.65, -67, { role: "guard", onTower: true, patrolAmp: 1.3, patrolSpd: 0.5, facing: 2.95, rotSpd: 0.09, fov: 0.6, range: 4 }), pillar(0.4, 0.9, 0)]],
 
-      ["흑루의 계단", "붉은 달 아래서도 손은 고요해야 한다.", {}, [G(-4.1, -52, { y: 1.5 }), pillar(0.62, 0.95, 0.1)], [G(4.1, -58, { y: 1.5, role: "shield" }), shield(0.74, 1.05, { baseY: 1.5 })]],
-      ["붉은 회전문", "문이 돌고, 그림자가 돈다.", {}, [G(0, -52, { y: 1.5 }), wheel(0.45, 1.5, 0.95, { n: 5, bw: 0.46 })], [G(-4, -56, { y: 1.5 }), gate(0.5, 1.6, 2.2, 1.05, 1.05), pillar(0.36, 0.7, 0)]],
-      ["겹겹의 병풍", "셋을 꿰뚫어도 박자를 잃지 마라.", {}, [G(-3.4, -50, { y: 1.5 }), screen(0.35, 2.6, 2.4), shield(0.55, 0.85, { ax: 0.8, spd: 1 }), screen(0.76, 1.8, 2.1, { baseY: 1.5 })], [G(3.6, -55, { y: 1.5 }), wall(0.42, 3, 2.3, [-0.98, 0, 0.75, 0.85])]],
-      ["대주의 호위", "호위가 쓰러지면 대주가 보인다.", {}, [G(-3.8, -52, { y: 1.5 }), pillar(0.4, 1.1, 0), log(0.6, 0.6, 1.3)], [G(3.8, -56, { y: 1.5 }), wheel(0.4, 1.4, -0.9), shield(0.74, 1.0, { baseY: 1.5 })], [G(0, -60, { y: 1.5 }), gate(0.45, 1.6, 2.2, 1.05, 1.0)]],
-      ["흑루를 끄다", "아흔 보 너머 대주까지, 한 숨에 이어라!", {}, [G(-4.1, -52, { y: 1.5 }), wall(0.45, 3, 2.4, [1.0, 0, 0.78, 0.85])], [G(4.1, -58, { y: 1.5, role: "shield" }), log(0.4, 0.6, 1.2), shield(0.74, 1.05, { baseY: 1.5 })], [T("wuxiaEnemy", 0, 3.35, -79, { role: "boss", isBoss: true, facing: 1.57, rotSpd: 0.07, fov: 0.5, range: 5 }), wheel(0.3, 1.25, 0.8), gate(0.5, 1.7, 2.4, 1.1, 0.8)]]
+      ["흑루의 계단", "왼쪽은 기둥을 돌고, 오른쪽은 방패를 뚫게.", {}, [G(-4.1, -52, { y: 1.5 }), pillar(0.62, 0.95, 0.1)], [G(4.1, -58, { y: 1.5, role: "shield" }), shield(0.74, 1.05, { baseY: 1.5 })]],
+      ["붉은 회전문", "다섯 날개 틈을 보고, 문 뒤 기둥을 돌게.", {}, [G(0, -52, { y: 1.5 }), wheel(0.45, 1.5, 0.95, { n: 5, bw: 0.46 })], [G(-4, -56, { y: 1.5 }), gate(0.5, 1.6, 2.2, 1.05, 1.05), pillar(0.36, 0.7, 0)]],
+      ["겹겹의 병풍", "겹친 병풍과 방패를 한 번에 꿰뚫게.", {}, [G(-3.4, -50, { y: 1.5 }), screen(0.35, 2.6, 2.4), shield(0.55, 0.85, { ax: 0.8, spd: 1 }), screen(0.76, 1.8, 2.1, { baseY: 1.5 })], [G(3.6, -55, { y: 1.5 }), wall(0.42, 3, 2.3, [-0.98, 0, 0.75, 0.85])]],
+      ["대주의 호위", "기둥은 돌고, 물레는 틈을 보고, 문은 기다리게.", {}, [G(-3.8, -52, { y: 1.5 }), pillar(0.4, 1.1, 0), log(0.6, 0.6, 1.3)], [G(3.8, -56, { y: 1.5 }), wheel(0.4, 1.4, -0.9), shield(0.74, 1.0, { baseY: 1.5 })], [G(0, -60, { y: 1.5 }), gate(0.45, 1.6, 2.2, 1.05, 1.0)]],
+      ["흑루를 끄다", "끝 표적은 아흔 보 너머네. 높게 겨누게.", {}, [G(-4.1, -52, { y: 1.5 }), wall(0.45, 3, 2.4, [1.0, 0, 0.78, 0.85])], [G(4.1, -58, { y: 1.5, role: "shield" }), log(0.4, 0.6, 1.2), shield(0.74, 1.05, { baseY: 1.5 })], [T("wuxiaEnemy", 0, 3.35, -79, { role: "boss", isBoss: true, facing: 1.57, rotSpd: 0.07, fov: 0.5, range: 5 }), wheel(0.3, 1.25, 0.8), gate(0.5, 1.7, 2.4, 1.1, 0.8)]]
     ];
     // 배움 30관문(window.__LEARN): 한 번에 새것 하나, 다음 관문에서 익히고, 다섯째에서 섞는다. 앞을 막는 것은 16관문에서야 처음 나온다
-    const boat = (z, amp, spd) => T("wuxiaEnemy", 3.1, 0.36, z, { role: "guard", onBoat: true, patrolAmp: amp, patrolSpd: spd, facing: 3.1, fov: 0.6, range: 3.6 }), sw = (t, a, s) => Object.assign(t, { swayX: a, swaySpd: s });
+    const boat = (z, amp, spd) => T("lantern", 3.1, 2.15, z, { onBoat: true, patrolAmp: amp, patrolSpd: spd }), sw = (t, a, s) => Object.assign(t, { swayX: a, swaySpd: s });
     const CHL = [["lake", "dusk", 0, "일장 · 달빛 호수"], ["bamboo", "bamboo", 0, "이장 · 대나무 숲"], ["cliff", "wind", 0, "삼장 · 바람 절벽"], ["ruin", "longmoon", 0, "사장 · 석탑 유적"], ["snow", "snow", 0, "오장 · 설산 사찰"], ["ferry", "drizzle", 0, "육장 · 안개 나루"]];
     const SL = [
       ["첫 등불", "당기고, 겨누고, 놓게.", { lesson: 1 }, [lan(0, 2.1, -12)]],
@@ -6219,11 +6230,11 @@
       ["흔들리는 박", "끝에서 잠시 멎네. 그때일세.", { lesson: 10 }, [sw(gd(0, 2.5, -19), 0.22, 0.5)]],
       ["두 개의 흔들림", "빠른 것을 쫓지 말고 멎는 자리를 겨누게.", {}, [sw(gd(-1.8, 2.5, -23), 0.3, 0.6)], [sw(gd(2.1, 2.8, -27), 0.24, 0.8)]],
       ["높은 바람종", "높은 것은 더 높이.", {}, [sw(wb(1.9, 4, -32), 0.2, 0.7)], [gd(-1.9, 2.5, -27)]],
-      ["지나가는 통나무", "지나간 뒤가 빈 자리일세.", {}, [gd(0, 2.7, -27), log(0.52, 0.6, 1.0)], [gd(2.8, 2.7, -31)]],
+      ["지나가는 통나무", "붉은 빗금은 가려졌다는 뜻일세. 지나가면 쏘게.", {}, [gd(0, 2.7, -27), log(0.52, 0.6, 1.0)], [gd(2.8, 2.7, -31)]],
       ["대숲의 끝", "흔들리는 것, 먼 것, 지나가는 것.", {}, [sw(gd(-2.5, 2.6, -26), 0.3, 0.7)], [gd(0.3, 3, -36), log(0.5, 0.62, 1.2)], [wb(3, 3.9, -42)]],
 
       ["바람의 결", "깃발이 눕는 반대쪽을 겨누게.", { lesson: 4, wind: -2 }, [kt(0.2, 3.3, -25)]],
-      ["조금 센 바람", "살선도 바람을 타네. 믿게.", { wind: -3.2 }, [kt(-1.8, 3.2, -29)], [kt(2.2, 3.8, -35, 1.5)]],
+      ["조금 센 바람", "점선도 바람을 타네. 그대로 믿게.", { wind: -3.2 }, [kt(-1.8, 3.2, -29)], [kt(2.2, 3.8, -35, 1.5)]],
       ["돌아선 바람", "바람이 돌아섰네. 몸으로 다시 익히게.", { wind: 3.2 }, [kt(1.8, 3.2, -30)], [kt(-2.3, 3.9, -40, 1)]],
       ["먼 연", "멀리 갈수록 바람은 오래 부네.", { wind: -4 }, [kt(-0.4, 3.6, -36)], [kt(3, 4.4, -50, 2)]],
       ["절벽 끝 세 연", "바람과 거리를 한 숨에 읽게.", { wind: 4.4 }, [kt(-0.3, 3.4, -32)], [kt(-2.9, 3.6, -43, 1.5)], [kt(2.9, 4.6, -53, 2.9)]],
@@ -6238,13 +6249,13 @@
       ["물레 사이로", "도는 날개 사이에도 길은 있네.", {}, [orb(0.1, 2.3, -33), wheel(0.5, 1.4, 0.55)], [orb(-2.8, 2.3, -40)]],
       ["여닫는 산문", "문이 열리는 숨에 맞추게.", {}, [orb(0, 2.2, -36), gate(0.5, 1.6, 2.1, 1.05, 0.8)], [ice(2.7, 4.1, -48, 0.25)]],
       ["종과 물레", "두 박자를 따로 듣게.", {}, [ice(-0.3, 4.1, -50, 0.3), wheel(0.45, 1.4, 0.75)], [orb(-2.9, 2.3, -42)]],
-      ["눈보라 결가", "문, 날개, 그리고 빈 하늘.", {}, [orb(2.6, 2.2, -38), gate(0.5, 1.4, 1.9, 1.0, 1.0)], [orb(-2.6, 2.4, -44), wheel(0.5, 1.45, 0.85)], [ice(0, 4.5, -56, 0.32)]],
+      ["눈보라 속 셋", "문, 날개, 그리고 높은 종.", {}, [orb(2.6, 2.2, -38), gate(0.5, 1.4, 1.9, 1.0, 1.0)], [orb(-2.6, 2.4, -44), wheel(0.5, 1.45, 0.85)], [ice(0.2, 7.7, -56, 0.32)]],
 
       ["움직이는 배", "배가 갈 앞길을 겨누게.", { lesson: 8 }, [boat(-53, 1.4, 0.34)], [lan(-2.4, 2.5, -32)]],
-      ["꿰뚫는 화살", "한 바퀴 반을 감으면 종이와 나무를 뚫네.", { lesson: 3 }, [lan(-0.2, 2.5, -34), screen(0.55, 2.2, 2.2)], [lan(2.8, 2.7, -44)]],
-      ["안개 속 기둥", "안개가 짙을수록 살선을 믿게.", {}, [lan(0.4, 2.9, -42), pillar(0.5, 1.0, 0)], [boat(-53, 1.8, 0.4)]],
+      ["꿰뚫는 화살", "두 바퀴를 감으면 종이와 나무를 뚫네.", { lesson: 3 }, [lan(-0.2, 2.5, -34), screen(0.55, 2.2, 2.2)], [lan(2.8, 2.7, -44)]],
+      ["안개 속 기둥", "점선을 믿게.", {}, [lan(0.4, 2.9, -42), pillar(0.5, 1.0, 0)], [boat(-53, 1.8, 0.4)]],
       ["바람 부는 나루", "바람과 통나무와 먼 등. 배운 대로.", { wind: -3 }, [lan(0, 2.9, -40), log(0.5, 0.6, 1.2)], [lan(-3, 2.8, -50)], [lan(2.9, 2.6, -36)]],
-      ["노인의 배웅", "더 알려 줄 것이 없네. 숨을 고르고 셋을 잇게.", {}, [lan(-2.5, 2.7, -38), pillar(0.5, 1.05, 0.1)], [lan(0.2, 3, -48), wheel(0.45, 1.4, 0.85)], [boat(-53, 2.1, 0.44)]]
+      ["노인의 배웅", "숨을 고르고 셋을 잇게.", {}, [lan(-2.5, 2.7, -38), pillar(0.5, 1.05, 0.1)], [lan(0.2, 3, -48), wheel(0.45, 1.4, 0.85)], [boat(-53, 2.1, 0.44)]]
     ];
     const LIM = { lake: -72, bamboo: -58, waterfall: -52, cliff: -78, ruin: -62, snow: -56, market: -70, ferry: -68, fortress: -46.5, heukru: -61 };
     const place = (t, free, E, i) => { // 넓고 멀게: 앞이 트인 표적일수록 더 멀리 둔다
@@ -6265,7 +6276,7 @@
   const halo = []; const _ov8 = drawOverlayUI;
   drawOverlayUI = function () {
     _ov8(); if (state.phase === "cinematic" || state.phase === "roundOver") return; const c = uiCtx; c.save(); c.scale(state.dpr, state.dpr);
-    state.targets.forEach((t, i) => { let b = 0; if (!t.done && !t.optional) { const w = getTargetWorldPos(t), a = camera.position; for (const ob of state.obstacles) if (!ob.broken && ob.kind !== "wheel" && ob.kind !== "log" && obsHit(ob, a, w, state.simTime)) { b = 1; break; } halo[i] = (halo[i] || 0) + (b - (halo[i] || 0)) * 0.1; { const m = ghostOf(t), v = Math.max(0, halo[i]) * (0.5 + 0.1 * Math.sin(state.simTime * 2.2 + i)); m.opacity = v; m.visible = v > 0.02; }
+    state.targets.forEach((t, i) => { let b = 0; if (!t.hz) { t.hz = 1; halo[i] = 0; } /* 앞 관문의 빗금이 남지 않게 */ if (!t.done && !t.optional) { const w = getTargetWorldPos(t), a = camera.position; for (const ob of state.obstacles) if (!ob.broken && ob.kind !== "wheel" && ob.kind !== "log" && obsHit(ob, a, w, state.simTime)) { b = 1; break; } halo[i] = (halo[i] || 0) + (b - (halo[i] || 0)) * 0.1; { const m = ghostOf(t), v = Math.max(0, halo[i]) * (0.5 + 0.1 * Math.sin(state.simTime * 2.2 + i)); m.opacity = v; m.visible = v > 0.02; }
       if (halo[i] > 0.03) { const p = projectToScreen(w), A = halo[i] * (0.3 + 0.1 * Math.sin(state.simTime * 2.4 + i)), g = c.createRadialGradient(p.x, p.y, 2, p.x, p.y, 20); g.addColorStop(0, `rgba(226,120,60,${A * 0.7})`); g.addColorStop(1, "rgba(226,120,60,0)"); c.fillStyle = g; c.beginPath(); c.arc(p.x, p.y, 20, 0, 7); c.fill(); } } }); c.restore();
   };
   // ============================================================================
@@ -6333,17 +6344,18 @@
   // ============================================================================
   // 달로 건너가기: 성적표 없이, 시선이 달로 오르고 달빛 속에서 다음 자리로 바뀐 뒤 같은 달에서 내려온다(한 호흡)
   // ============================================================================
-  const WORDS = ["숨을 들이쉬고,\n천천히 내쉰다.", "방금 떠난 화살은\n이미 잊어도 좋다.", "마음이 고요하면\n달도 흔들리지 않는다.", "잘 쏘려 하지 말고\n그저 놓아라.", "바람이 지나간 자리에\n아무것도 남지 않았다.", "서두를 것 없다.\n밤은 길다.", "한 번의 숨,\n한 번의 화살.", "생각은 물결 같아서\n두면 가라앉는다.", "어깨를 내려놓거라.\n거기 하루가 얹혀 있다.", "멀리 보고,\n가까이 숨 쉬어라.", "소리가 멎은 뒤의\n고요를 들어라.", "손을 펴면\n놓지 못할 것이 없다."];
+  const WORDS = ["숨을 들이쉬고,\n천천히 내쉰다.", "방금 떠난 화살은\n이미 잊어도 좋다.", "마음이 고요하면\n달도 흔들리지 않는다.", "잘 쏘려 하지 말고\n그저 놓게.", "바람이 지나간 자리에\n아무것도 남지 않았다.", "서두를 것 없다.\n밤은 길다.", "한 번의 숨,\n한 번의 화살.", "생각은 물결 같아서\n두면 가라앉는다.", "어깨를 내려놓게.\n거기 하루가 얹혀 있네.", "멀리 보고,\n가까이 숨 쉬게.", "소리가 멎은 뒤의\n고요를 듣게.", "손을 펴면\n놓지 못할 것이 없다."];
   let cross = null; const SWAP = 2.0, DOWN = 4.0, DONE = 5.7; // 글이 두 줄이라 읽을 틈을 준다. 누르면 빨리 지나간다
   // 그 장의 글을 한 번씩 다 꺼낸 뒤에 다시 섞는다(껐다 켜도 이어진다). 네 번에 한 번은 어디서나 어울리는 글
   const wordBag = (() => { let B = {}; try { B = JSON.parse(localStorage.getItem("singung_words") || "{}"); } catch (e) { } return (key, list) => { let b = B[key]; if (!Array.isArray(b) || !b.length || b.some(i => i >= list.length)) { b = list.map((_, i) => i); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } } const r = list[b.pop()]; B[key] = b; try { localStorage.setItem("singung_words", JSON.stringify(B)); } catch (e) { } return r; }; })();
   const chOf = () => ["lake", "bamboo", "waterfall", "cliff", "ruin", "snow", "market", "ferry", "fortress", "heukru"].indexOf(getStageCfg(state.stageId).env); // 글은 관문 번호가 아니라 장소를 따른다
+  const LEARN_NO = /부서진 담|어제의 나를|돌아갈 집이|돌아오지 못한|조롱박 하나/; if (window.__LEARN) WORDS_CH.forEach((a, i) => { WORDS_CH[i] = a.filter(s => !LEARN_NO.test(s)); }); // 이야기와 부딪치는 글은 배움에서 뺀다
   const pickWord = again => again ? wordBag("again", WORDS_AGAIN) : Math.random() < 0.25 ? wordBag("any", WORDS) : wordBag("c" + chOf(), WORDS_CH[chOf()] || WORDS);
   document.head.insertAdjacentHTML("beforeend", "<style>#stageNote,#hintLine,#skipHint,.hud-top{transition:opacity .5s} .crossing #stageNote,.crossing #hintLine,.crossing #skipHint,.crossing .hud-top{opacity:0!important;pointer-events:none}</style>");
   function bowl(f, vol, len) { try { const a = audio.ctx; if (!a || a.state !== "running" || audio.muted) return; [1, 2.71, 5.2].forEach((k, i) => { const o = a.createOscillator(), g = a.createGain(), n = a.currentTime; o.frequency.value = f * k; g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(vol / Math.pow(3, i), n + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, n + len / (1 + i * 0.7)); o.connect(g); g.connect(audio.master || a.destination); o.start(); o.stop(n + len); }); } catch (e) { } } // 싱잉볼 한 번
   function startCross(next, again) {
-    const N = getStageCfg(next), last = state.stageId === STAGES.length && !again;
-    cross = { t: 0, next, built: false, rate: 1, p: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov, word: again ? pickWord(true) : last ? "밤이 고요해졌다.\n언제든 다시 오거라." : pickWord(), sub: !again && (N.chapter !== getStageCfg(state.stageId).chapter) ? N.chapter.split(" · ")[1] : "", lesson: 0 };
+    const due = !again && window.__epDue && window.__epDue(next, state.stageId), N = getStageCfg(next), last = state.stageId === STAGES.length && !again;
+    cross = { t: 0, next, built: false, rate: 1, p: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov, word: due ? "" : again ? pickWord(true) : last ? "밤이 고요해졌네.\n언제든 다시 오게." : pickWord(), sub: !due && !again && (N.chapter !== getStageCfg(state.stageId).chapter) ? N.chapter.split(" · ")[1] : "", lesson: 0 };
     endPanel.classList.remove("show"); document.body.classList.add("crossing"); bowl(196, 0.09, 5);
   }
   const _end9 = checkRoundEnd;
@@ -6352,8 +6364,14 @@
   buildStage = function (id) { if (cross && !cross.building) { cross = null; document.body.classList.remove("crossing"); } _build9(id); };
   window.addEventListener("pointerdown", e => { if (cross && e.target === uiCanvas) { cross.rate = 3; e.stopImmediatePropagation(); e.preventDefault(); } }, true); // 건너가는 중에 누르면 빨리 지나간다
   const _step9 = stepSim;
+  let missN = 0, shotAt = -1, doneAt = 0, missSt = 0;
+  const helpAgain = () => { // 두 번 빗나가면 노인의 말과 조작 안내를 다시 보여 준다
+    if (missSt !== state.stageId || state.shotsFired < shotAt) { missSt = state.stageId; missN = 0; shotAt = state.shotsFired; doneAt = 0; }
+    if (state.phase !== "ready" || state.shotsFired === shotAt) return; const d = state.targets.filter(t => t.done).length; missN = d > doneAt ? 0 : missN + state.shotsFired - shotAt; shotAt = state.shotsFired; doneAt = d;
+    if (missN >= 2) { stageNote.classList.remove("fade"); hintLine.classList.remove("fade"); }
+  };
   stepSim = function (dt) {
-    _step9(dt); const x = cross; if (!x) return; x.t += dt * x.rate;
+    _step9(dt); helpAgain(); const x = cross; if (!x) return; x.t += dt * x.rate;
     if (!x.built && x.t >= SWAP) { x.built = true; x.t = SWAP; x.building = true; buildStage(x.next); x.building = false; if (lessonPanel.classList.contains("show")) { lessonPanel.classList.remove("show"); x.lesson = getStageCfg(x.next).lesson; } }
     if (x.t >= DONE) { cross = null; document.body.classList.remove("crossing"); if (x.lesson) openLesson(x.lesson); }
   };
@@ -10287,7 +10305,8 @@ pole([FX[0], FY[0] - 34], [FX[0] + 2, FY[1] + 36], 17); pole([FX[1], FY[0] - 36]
       if (ep.titleOnly) { S.i = 0; S.t = 0; S.j = 0; S.lt = 0; S.title = 1; bowl(294, 0.08, 6); return; }
       play(0);
     };
-    const finish = () => { restoreLit(); const b = S.back; S = null; document.body.classList.remove("crossing"); buildStage(b); };
+    const finish = () => { restoreLit(); const b = S.back, at = S.ep.at; if (at === "끝" && window.__LEARN) { begin({ at: "card", titleOnly: 1, shots: [] }, b); return; } S = null; document.body.classList.remove("crossing"); buildStage(b); if (at === "card") { delete seen.card; stageSelectBtn.click(); } };
+    window.__epDue = (id, from) => window.__noEp || window.__OBJ || window.__HUNT ? false : (id === 2 && from === 1 && !seen.title) || EP.some(q => (q.at === "끝" ? id === 1 && from === STAGES.length : q.at === id && id > from) && !seen[q.at]);
     const next = () => {
       if (S.title) return finish();
       const sh = S.ep.shots[S.i];
@@ -10304,7 +10323,7 @@ pole([FX[0], FY[0] - 34], [FX[0] + 2, FY[1] + 36], 17); pole([FX[1], FY[0] - 36]
         if (id === 2 && from === 1 && !seen.title) { want = [{ at: "title", titleOnly: 1, shots: [] }, id]; }
         else {
           const e = EP.find(q => (q.at === "끝" ? id === 1 && from === STAGES.length : q.at === id && id > from) && !seen[q.at]);
-          if (e) want = [e, id];
+          if (e) want = [e, id]; else if (window.__LEARN && id === 1 && from === STAGES.length) want = [{ at: "card", titleOnly: 1, shots: [] }, id];
         }
       }
       return r;
@@ -10340,8 +10359,8 @@ pole([FX[0], FY[0] - 34], [FX[0] + 2, FY[1] + 36], 17); pole([FX[1], FY[0] - 36]
         if (S.g) S.g.visible = false;
         const a = ez((t - 0.5) / 0.9);
         x.globalAlpha = a * 0.5; x.fillStyle = `rgb(${BG})`; x.fillRect(0, 0, VW, VH);
-        x.globalAlpha = a; x.fillStyle = "#1c1a19"; x.font = "500 58px " + F; x.fillText("Stillbow", 270, 610);
-        x.font = "500 25px " + F; x.fillStyle = "#a5301f"; x.fillText("止  弓", 270, 662);
+        x.globalAlpha = a; x.fillStyle = "#1c1a19"; if (S.ep.at === "card") { x.font = "500 27px " + F; x.fillText("다음 이야기로 이어집니다.", 270, 610); } else { x.font = "500 58px " + F; x.fillText("Stillbow", 270, 610); }
+        if (S.ep.at !== "card") x.font = "500 25px " + F; x.fillStyle = "#a5301f"; if (S.ep.at !== "card") x.fillText("止  弓", 270, 662);
         if (t > 2.9) e = Math.max(e, (t - 2.9) / 0.6);
       } else {
         const sh = S.ep.shots[S.i], q = sh.say[S.j], last = S.j === sh.say.length - 1;
@@ -10352,7 +10371,7 @@ pole([FX[0], FY[0] - 34], [FX[0] + 2, FY[1] + 36], 17); pole([FX[1], FY[0] - 36]
         if (q[0]) { x.font = "500 19px " + F; x.fillStyle = q[0] === O ? "#a5301f" : "#40566a"; x.fillText(q[0], 270, 778 + dy); }
         x.fillStyle = "#1c1a19"; x.font = "500 27px " + F;
         L.forEach((s, i) => { x.globalAlpha = q[0] ? a : ez((S.lt - 0.1 - i * 0.5) / 0.6); x.fillText(s, 270, 822 + dy + i * 43); });
-        if (S.lt > 1.2) { x.globalAlpha = 0.35 + 0.25 * Math.sin(t * 3); x.beginPath(); x.moveTo(263, 916); x.lineTo(277, 916); x.lineTo(270, 925); x.fill(); }
+        if (S.lt > 1.2) { x.globalAlpha = 0.35 + 0.25 * Math.sin(t * 3); x.beginPath(); x.moveTo(263, 916); x.lineTo(277, 916); x.lineTo(270, 925); x.fill(); if (S.ep.at === 1 && !S.i && !S.j) { x.globalAlpha = 0.75; x.font = "17px " + F; x.fillText("누르면 다음으로 넘어갑니다", 270, 950); } }
         if (last) e = Math.max(e, 1 - (dur(q) - S.lt) / 0.45);
       }
       if (e > 0) {
@@ -10421,7 +10440,7 @@ pole([FX[0], FY[0] - 34], [FX[0] + 2, FY[1] + 36], 17); pole([FX[1], FY[0] - 36]
   // [한지단추] 위쪽 단추와 안내 글, 관문 창을 한지와 먹색으로 맞춘다
   document.head.insertAdjacentHTML("beforeend", `<style>
     .pill,.stage-note{background:rgba(246,241,229,.86);border:1px solid rgba(40,36,32,.38);color:#26231f;backdrop-filter:none}
-    .hint-line{color:#3a3631;text-shadow:0 0 5px #f4efe2,0 0 5px #f4efe2,0 0 9px #f4efe2}
+    .hint-line{background:rgba(246,241,229,.9);border:1px solid rgba(40,36,32,.3);color:#26231f;text-shadow:0 0 5px #f4efe2,0 0 5px #f4efe2,0 0 9px #f4efe2}
     .skip-hint{background:rgba(246,241,229,.88);border-color:rgba(40,36,32,.38);color:#26231f}
     .panel-overlay{background:rgba(240,234,219,.72)}
     .select-card{background:#f5f0e3;border:1px solid #3a3631;box-shadow:0 14px 34px rgba(40,34,26,.28)}
