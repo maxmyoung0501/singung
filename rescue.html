@@ -3933,8 +3933,6 @@
         tipShockArc.scale.setScalar(0.85 + 0.40 * k);
         cineHelices.forEach((h, hi) => { h.material.opacity = 0.45 + 0.40 * k; h.rotation.z = tSec * (26 + 18 * k) + hi; });
         trailMat1.opacity = 0.35 + 0.55 * k;
-        waterUniforms.uSplitPos.value.set(arrowPos.x, arrowPos.z);
-        waterUniforms.uSplitStrength.value = 0.95 * k;
 
         cineRushGroup.visible = true;
         for (const it of cineRushItems) {
@@ -4024,7 +4022,6 @@
         const u = dtAfter / 0.67;
         c.log.push({ t: Number(tSec.toFixed(3)), p: Number(c.p.toFixed(3)), speed: Number(postSpd.toFixed(2)), camType });
 
-        waterUniforms.uSplitStrength.value = 0.95 * Math.max(0, 1 - dtAfter / 0.55);
         const trailStretch = (targetObj && (targetObj.kind === "wuxiaEnemy" || targetObj.kind === "orb" || targetObj.kind === "iceBell")) ? Math.min(1.0, 0.26 + dtAfter * 2.5) : 1.0;
         arrowTrailA.scale.z = trailStretch; arrowTrailB.scale.z = trailStretch;
 
@@ -5979,7 +5976,10 @@
   // ============================================================================
   const BEND_MAX = 1.5, PIERCE_DEG = 500;
   state.shape = 0; state.bendV = 0; // shape: -1.5~1.5 휨, ±2 관통
-  function bendOf(deg) { const a = Math.abs(deg), s = Math.sign(deg); return a < 30 ? 0 : a <= 330 ? s * BEND_MAX * (a - 30) / 300 : a <= 400 ? s * BEND_MAX : s * BEND_MAX * (1 - sstep(400, PIERCE_DEG, a)); }
+  // 완충 구간: BEND0 도까지는 곧게 난다(손이 자연스레 흔들리는 폭). 넘으면 0에서 천천히 휘기 시작해 330도에서 다 휜다
+  const BEND0 = 65, KNEE = 0.3, bendU = u => u <= 0 ? 0 : (u < KNEE ? u * u / (2 * KNEE) : u - KNEE / 2) / (1 - KNEE / 2);
+  window.__bend0 = BEND0; // 자동 시험이 감을 각도를 셈할 때 쓴다
+  function bendOf(deg) { const a = Math.abs(deg), s = Math.sign(deg); return a < BEND0 ? 0 : a <= 330 ? s * BEND_MAX * bendU((a - BEND0) / (330 - BEND0)) : a <= 400 ? s * BEND_MAX : s * BEND_MAX * (1 - sstep(400, PIERCE_DEG, a)); }
   techToTurnsInt = t => typeof t === "number" ? t : t === "gwanilsi" ? 2 : t === "uhoepung1" ? 1 : t === "jwahoewol1" ? -1 : 0;
   const bendN = q => Math.abs(q) >= 2 ? 0 : q;
   stepBallistic = function (pos, vel, dt, wind, q) { vel.y -= BALLISTIC.G * dt; vel.x += wind * BALLISTIC.WK * dt; if (vel.arc) vel.addScaledVector(vel.arc, dt); pos.addScaledVector(vel, dt); };
@@ -5999,9 +5999,9 @@
     const wound = Math.abs(wp.deg) > 40, need = wound ? 42 : 22; let i = L.length - 1; while (i > 0 && wp.arc - L[i].arc < need) i--;
     const a = L[i], run = Math.hypot(pt.x - a.x, pt.y - a.y), down = pt.y - a.y;
     if (wp.arc - a.arc >= need && down > run * 0.8 && run > (wp.arc - a.arc) * 0.985 && Math.abs(wp.deg - a.deg) < (wound ? 17 : 13)) {
-      state.windDegTotal = Math.abs(a.deg) > 30 ? a.deg : 0; windTurns(); state.pullStarted = true; state.isPreWinding = false; state.rawDragDown = Math.min(CONFIG.drawPullFullPx, down); state.fullDrawn = state.rawDragDown >= CONFIG.drawPullFullPx; state.rawDragSide = 0; state.settled = false; state.overPull = 0; state.lastCreakPull = 0; updateAimFromRaw(); return true;
+      state.windDegTotal = Math.abs(a.deg) > BEND0 ? a.deg : 0; windTurns(); state.pullStarted = true; state.isPreWinding = false; state.rawDragDown = Math.min(CONFIG.drawPullFullPx, down); state.fullDrawn = state.rawDragDown >= CONFIG.drawPullFullPx; state.rawDragSide = 0; state.settled = false; state.overPull = 0; state.lastCreakPull = 0; updateAimFromRaw(); return true;
     }
-    if (Math.abs(wp.deg) > 30) { state.isPreWinding = true; state.windDegTotal = wp.deg; } else if (state.isPreWinding) state.windDegTotal = 0; windTurns(); return false;
+    if (Math.abs(wp.deg) > BEND0) { state.isPreWinding = true; state.windDegTotal = wp.deg; } else if (state.isPreWinding) state.windDegTotal = 0; windTurns(); return false;
   }
   function windTurns() { const b = bendOf(state.windDegTotal), t = Math.abs(state.windDegTotal) >= PIERCE_DEG - (Math.abs(state.turns) === 2 ? 25 : 0) ? 2 * Math.sign(state.windDegTotal) : Math.abs(b) > 0.12 ? Math.sign(b) : 0; setTurns(t); }
 
@@ -6009,7 +6009,7 @@
   updateAimFromRaw = function () { const r = calcAimFromRaw(state.rawDragDown, state.rawDragSide, !!state.fullDrawn); state.aimT = r; if (state.stringPtr === null || state.phase !== "drawing") { state.pull = r.pull; state.aimX = r.aimX; state.aimY = r.aimY; } };
   function easeAim(dt) {
     if (state.phase === "drawing") { const T = state.aimT; if (T && state.stringPtr !== null) { const k = 1 - Math.exp(-dt / 0.035); state.pull += (T.pull - state.pull) * k; state.aimX += (T.aimX - state.aimX) * k; state.aimY += (T.aimY - state.aimY) * k; }
-      const pi = Math.abs(state.turns) === 2, want = pi ? 0 : bendOf(state.windDegTotal); state.bendV += (want - state.bendV) * (1 - Math.exp(-dt / 0.06)); state.shape = pi && Math.abs(state.bendV) < 0.12 ? state.turns : Math.abs(state.bendV) < 0.004 ? 0 : state.bendV; }
+      const pi = Math.abs(state.turns) === 2, want = pi ? 0 : bendOf(state.windDegTotal); state.bendV += (want - state.bendV) * (1 - Math.exp(-dt / 0.085)); state.shape = pi && Math.abs(state.bendV) < 0.12 ? state.turns : Math.abs(state.bendV) < 0.004 ? 0 : state.bendV; }
   }
   const _rel6 = releaseShot;
   releaseShot = function () {
@@ -8211,9 +8211,9 @@
   // [두손] 진짜 활처럼 두 손이 일을 나눈다. 시위 손가락: 당기고, 옆으로 빼면 그쪽으로 휜다 / 다른 손가락: 활 쥔 손이라 겨눔을 맡는다
   // 한 손가락만 쓰면 예전 그대로다(당긴 손으로 겨누고, 감아서 휜다)
   {
-    let A = null, bx = 0; const DEAD = 10, SPAN = 85, cl = (v, a, b) => Math.max(a, Math.min(b, v));
+    let A = null, bx = 0; const DEAD = 30, SPAN = 95, /* 시위 손가락이 DEAD 만큼 옆으로 밀려도 곧게 난다 */ cl = (v, a, b) => Math.max(a, Math.min(b, v));
     const two = () => A && state.phase === "drawing" && state.stringPtr !== null && state.pullStarted, eat = e => { e.stopImmediatePropagation(); e.preventDefault(); };
-    const begin = () => { if (A.on) return; A.on = 1; const d = state.windDegTotal, a = Math.abs(d); bx = a > 30 && a <= 330 ? Math.sign(d) * (DEAD + (a - 30) / 300 * SPAN) : 0; };
+    const begin = () => { if (A.on) return; A.on = 1; const d = state.windDegTotal, a = Math.abs(d); bx = a > BEND0 && a <= 330 ? Math.sign(d) * (DEAD + (a - BEND0) / (330 - BEND0) * SPAN) : 0; };
     uiCanvas.addEventListener("pointerdown", e => {
       if (lessonPanel.classList.contains("show")) return; const p = toLogicalPt(e);
       if (state.stringPtr !== null && state.phase === "drawing" && e.pointerId !== state.stringPtr) { if (!A) A = { id: e.pointerId, x: p.x, y: p.y, t: performance.now(), on: 0 }; try { uiCanvas.setPointerCapture(e.pointerId); } catch (_) { } return eat(e); }
@@ -8224,9 +8224,9 @@
       if (aim) { const dx = p.x - A.x, dy = p.y - A.y, dt = Math.max(1, now - A.t); A.x = p.x; A.y = p.y; A.t = now; eat(e); if (!two()) return; begin();
         const g = (0.72 + 0.6 * Math.min(1, Math.hypot(dx, dy) / dt / 0.9)) / Math.pow(VZ.z, 0.75), F = CONFIG.drawPullFullPx; state.rawDragSide = cl(state.rawDragSide + dx * g, -CONFIG.maxDragSidePx, CONFIG.maxDragSidePx);
         if (state.fullDrawn) { state.settled = true; state.rawDragDown = cl(state.rawDragDown + dy * g, F - (CONFIG.aimBaseY - CONFIG.aimYTop) / CONFIG.aimRatio, F + (CONFIG.aimYBottom - CONFIG.aimBaseY) / CONFIG.aimRatio); } updateAimFromRaw(); return; }
-      if (!two()) return; begin(); const dx = p.x - state.lastPtr.x, dy = p.y - state.lastPtr.y; state.lastPtr = p; state.moveT = now; eat(e);
+      if (!two()) return; begin(); const dy = p.y - state.lastPtr.y, rx = p.x - state.lastPtr.x, dx = Math.sign(rx) * Math.max(0, Math.abs(rx) - Math.abs(dy) * 0.5) /* 비스듬히 당긴 것은 휨으로 치지 않는다 */; if (Math.abs(bx) < DEAD) bx *= Math.exp(-Math.max(0, now - (state.moveT || now)) / 700); /* 천천히 밀린 것은 잊는다 */ state.lastPtr = p; state.moveT = now; eat(e);
       if (!state.fullDrawn) { state.rawDragDown = cl(state.rawDragDown + dy, 0, CONFIG.drawPullFullPx); if (state.rawDragDown >= CONFIG.drawPullFullPx) state.fullDrawn = true; updateAimFromRaw(); if (state.pull - state.lastCreakPull >= CONFIG.creakStepPull) { state.lastCreakPull = state.pull; audio.playCreak(state.pull); } }
-      if (Math.abs(state.turns) === 2) return; bx = cl(bx + dx, -DEAD - SPAN, DEAD + SPAN); const b = Math.max(0, Math.abs(bx) - DEAD) / SPAN; state.windDegTotal = b > 0 ? Math.sign(bx) * (30 + b * 300) : 0; windTurns();
+      if (Math.abs(state.turns) === 2) return; bx = cl(bx + dx, -DEAD - SPAN, DEAD + SPAN); const b = Math.max(0, Math.abs(bx) - DEAD) / SPAN; state.windDegTotal = b > 0 ? Math.sign(bx) * (BEND0 + b * (330 - BEND0)) : 0; windTurns();
     }, true);
     ["pointerup", "pointercancel"].forEach(n => uiCanvas.addEventListener(n, e => { if (A && e.pointerId === A.id) { A = null; eat(e); } }, true)); // 활 쥔 손을 떼도 휨은 남고, 시위 손이 다시 겨눈다
     window.__two = () => ({ on: !!two(), bx, deg: state.windDegTotal });
@@ -8266,6 +8266,7 @@
     };
     const keep = (o, bow) => { if (!o.visible) return; if (o === bowGroup) bow = true; const r = o.isMesh && rec.get(o); if (r && r.next === fno) { r.m.copy(o.matrixWorld); r.f = fno; if (bow) snap(r, o.geometry); } for (const c of o.children) keep(c, bow); };
     moonTrailLine.material.visible = false; // 옛 꼬리선은 화살 번짐과 겹치므로 끈다
+    [...cineHelices, tipShockArc, arrowTrailA, ...cineRushItems.map(q => q.mesh)].forEach(m => { m.material.visible = false; }); // 화살을 감던 흰 빛줄기도 먹 그림에서는 흰 낙서처럼 보이고 물에 비쳐 Y자로 갈라져 보여 끈다
     const rb = renderer.render, col = new THREE.Color();
     renderer.render = (s, c) => {
       if (s !== postScene || window.__MB === 0) return rb(s, c);
@@ -8635,12 +8636,12 @@ DRESS.bandit = {
 
     // ===== 1. 짙은 숯색 무명 저고리 (CLOTH.body + 매끈한 목깃 + 손목까지 길게 늘어지는 CLOTH.sleeve) =====
     const topPt = CLOTH.body(D, {
-      ease: isFlat ? 0.018 : 0.028,
-      puff: isFlat ? 0.004 : 0.014,
+      ease: isFlat ? 0.010 : 0.028,
+      puff: isFlat ? 0.0 : 0.014,
       waist: waistY,
       open: 0,
       hang: 0,
-      y0: waistY - 0.055,
+      y0: isFlat ? waistY - 0.010 : waistY - 0.055,
       neck: th => neckY(th) + 0.004
     }, W.top);
 
@@ -8682,19 +8683,20 @@ DRESS.bandit = {
       return 0.010 + 0.0025 * Math.abs(Math.sin(t * Math.PI * 3.0));
     }, W.wrap), 0.012);
 
-    // 2-0b. 통 넓은 어두운 바지 (누웠을 때는 겉옷에 가려지는 부피를 줄여 칼 옆 바지 관통 방지)
+    // 2-0b. 통 넓은 어두운 바지 (누웠을 때는 겉옷에 완전히 가려지는 골반·윗허벅지 면을 그리지 않아 손목 위 남색 관통 제거)
     const wrapTopY = kneeY - 0.055;
     clampFloor(shell((x, y, z, b) => {
       if (!/^(pelvis|thigh|calf)/.test(b)) return null;
+      if (isFlat && (/^pelvis/.test(b) || (/^thigh/.test(b) && y > kneeY + 0.04))) return null;
       if (/^calf/.test(b) && y < wrapTopY - 0.012) return null;
-      if (/^pelvis/.test(b)) return isFlat ? 0.010 : 0.022;
+      if (/^pelvis/.test(b)) return 0.022;
       if (/^calf/.test(b)) {
         const t = clamp((y - (wrapTopY - 0.010)) / Math.max(0.02, kneeY - (wrapTopY - 0.010)), 0, 1);
-        return isFlat ? (0.010 + 0.014 * Math.pow(t, 0.55)) : (0.014 + 0.032 * Math.pow(t, 0.55));
+        return isFlat ? (0.010 + 0.012 * Math.pow(t, 0.55)) : (0.014 + 0.032 * Math.pow(t, 0.55));
       }
       const u = clamp((0.88 - y) / Math.max(0.05, 0.88 - kneeY), 0, 1);
       const fold = 0.004 * Math.sin(y * 38);
-      return isFlat ? (0.014 + 0.012 * Math.pow(u, 0.85)) : (0.028 + 0.018 * Math.pow(u, 0.85) + fold);
+      return isFlat ? 0.012 : (0.028 + 0.018 * Math.pow(u, 0.85) + fold);
     }, W.pants), 0.012);
 
     // 2-0c. 무릎 밑~발목 종아리 감개
@@ -8736,59 +8738,82 @@ DRESS.bandit = {
       clampFloor(wrap(loft3(sPts, sRs, v(0, 1, 0), 8, 8, 0, flatSole), W.shoe, "foot_" + sd), 0.004);
     });
 
-    // ===== 3. 소매 없는 짐승털 겉옷: 깔끔한 목선·어깨선(갈색 톱니·어깨 덩어리 제거) + 무릎 아래까지 앞섶이 겹치는 긴 자락 =====
+    // ===== 3. 소매 없는 짐승털 겉옷: 가슴 높이의 매끈한 선에서 끝내고 옅은 털 띠(W.fur)로 경계를 덮어 회색 어깨와 톱니 관통 제거 =====
     const openHalf = 0.24;
-    const vestNeck = th => 1.388 - 0.022 * Math.max(0, Math.cos(th)) - 0.012 * Math.pow(Math.sin(th), 2);
-    const vestPt = CLOTH.body(D, {
-      ease: isFlat ? 0.060 : 0.052,
-      waist: waistY,
-      open: openHalf,
-      hang: 1,
-      y0: waistY - 0.045,
-      neck: vestNeck, nk: 1.418
-    }, W.furD);
+    const vestEase = isFlat ? 0.062 : 0.054;
+    const vestNeck = th => 1.328 - 0.016 * Math.max(0, Math.cos(th));
+    const vestPt = (th, y) => {
+      const yy = clamp(y, 0.88, 1.42);
+      const up1 = clamp((yy - waistY) / 0.16, 0, 1);
+      const fold = 0.005 * Math.sin(th * 9 + yy * 14) * (1 - 0.5 * up1);
+      let p = torsoPt(yy, th, vestEase + fold);
+      if (yy < 1.24) {
+        const q = torsoPt(1.24, th, vestEase + fold);
+        const f = 1 + 0.10 * (1.24 - yy) / 0.24;
+        const r0 = Math.hypot(p.x, p.z), r1 = Math.hypot(q.x, q.z) * f;
+        if (r1 > r0 && r0 > 1e-4) { p.x *= r1 / r0; p.z *= r1 / r0; }
+      }
+      p.y = y;
+      return p;
+    };
+    wrap(surf(30, 12, (u, w) => {
+      const th = openHalf + u * (Math.PI * 2 - 2 * openHalf);
+      const y0 = waistY - 0.045;
+      return vestPt(th, y0 + w * (vestNeck(th) - y0));
+    }, false, false), W.furD);
 
-    // 3-1. 소매 뿌리 덮개(어깨 바깥 절반·위팔 쪽만 낮게, W.top) + 조끼 어깨 끝단(그 위를 깔끔한 한 줄로 덮음, W.furD)
+    // 3-1. 회색 저고리 어깨 덮개 + 양쪽 조끼 어깨끈(폭 0.07, 앞판 윗단->어깨 위->등판 한 장 연결, 저고리·덮개보다 0.012+ 바깥)
     {
       const nkP0 = bone("neck_01");
       [1, -1].forEach(s => {
         const a = s > 0 ? aL : aR;
         const bias = up.clone().multiplyScalar(0.68).addScaledVector(rt, s * 0.73).normalize();
-        const mkCap = (pts, rOut0, rSide0, span0, span1, col) => {
-          const cv = new THREE.CatmullRomCurve3(pts, false, "centripetal");
-          const f0 = (() => {
-            const td = cv.getTangent(0.5).normalize();
-            const od = bias.clone().addScaledVector(td, -bias.dot(td));
-            if (od.lengthSq() < 1e-4) od.copy(up); else od.normalize();
-            const fd = od.clone().cross(td).normalize();
-            return fd.dot(fw) < 0 ? fd.negate() : fd;
-          })();
-          put(surf(8, 4, (u, v0) => {
-            const t = v0;
-            const c = cv.getPoint(t), td = cv.getTangent(t).normalize();
-            const od = bias.clone().addScaledVector(td, -bias.dot(td));
-            if (od.lengthSq() < 1e-4) od.copy(up); else od.normalize();
-            const fd = od.clone().cross(td).normalize();
-            if (fd.dot(f0) < 0) fd.negate();
-            const ang = (u - 0.5) * (span0 + (span1 - span0) * t);
-            const taper = 1 - 0.14 * t * t;
-            return c.clone()
-              .addScaledVector(od, Math.cos(ang) * rOut0 * taper)
-              .addScaledVector(fd, Math.sin(ang) * rSide0 * taper);
-          }, false, false), col);
-        };
-        // 소매 뿌리(W.top): 어깨 바깥 절반(위팔 쪽)만 낮은 부피로 이어 조끼 위로 번지지 않게 함
-        mkCap([
-          a.A.clone().lerp(nkP0, 0.05).addScaledVector(up, -0.012),
-          a.A.clone().lerp(a.E, 0.06).addScaledVector(up, -0.006),
-          a.A.clone().lerp(a.E, 0.18)
-        ], 0.072, 0.076, 2.20, 1.95, W.top);
-        // 조끼 어깨(W.furD): 목 쪽에서 소매 뿌리 위까지 깔끔한 한 줄로 낮게 덮음
-        mkCap([
-          a.A.clone().lerp(nkP0, 0.46).addScaledVector(up, -0.014),
-          a.A.clone().lerp(nkP0, 0.22).addScaledVector(up, -0.011),
-          a.A.clone().lerp(nkP0, 0.02).addScaledVector(up, -0.010)
-        ], 0.078, 0.082, 2.35, 2.15, W.top);
+        const cv = new THREE.CatmullRomCurve3([
+          a.A.clone().lerp(nkP0, 0.44).addScaledVector(up, -0.014),
+          a.A.clone().lerp(nkP0, 0.10).addScaledVector(up, -0.009),
+          a.A.clone().lerp(a.E, 0.16)
+        ], false, "centripetal");
+        const f0 = (() => {
+          const td = cv.getTangent(0.5).normalize();
+          const od = bias.clone().addScaledVector(td, -bias.dot(td));
+          if (od.lengthSq() < 1e-4) od.copy(up); else od.normalize();
+          const fd = od.clone().cross(td).normalize();
+          return fd.dot(fw) < 0 ? fd.negate() : fd;
+        })();
+        put(surf(8, 5, (u, v0) => {
+          const t = v0;
+          const c = cv.getPoint(t), td = cv.getTangent(t).normalize();
+          const od = bias.clone().addScaledVector(td, -bias.dot(td));
+          if (od.lengthSq() < 1e-4) od.copy(up); else od.normalize();
+          const fd = od.clone().cross(td).normalize();
+          if (fd.dot(f0) < 0) fd.negate();
+          const ang = (u - 0.5) * (2.35 - 0.40 * t);
+          const taper = 1 - 0.14 * t * t;
+          return c.clone()
+            .addScaledVector(od, Math.cos(ang) * 0.074 * taper)
+            .addScaledVector(fd, Math.sin(ang) * 0.078 * taper);
+        }, false, false), W.top);
+
+        // 조끼 어깨끈(W.furD, 폭 0.07): 앞판 윗단 -> 어깨 꼭대기(덮개보다 0.014 바깥) -> 등판 윗단 한 장으로 매끈하게 연결
+        const thF = s * 0.46, thB = Math.PI - s * 0.46;
+        const pF0 = toPose(outPt(vestPt, thF, vestNeck(thF) - 0.016, 0.004), "spine_03");
+        const pF1 = toPose(bodyPt(1.375, s * 0.56, isFlat ? 0.048 : 0.056), "spine_03");
+        const pTopS = a.A.clone().lerp(nkP0, 0.46).addScaledVector(up, isFlat ? 0.072 : 0.076);
+        const pB1 = toPose(bodyPt(1.375, Math.PI - s * 0.56, isFlat ? 0.042 : 0.056), "spine_03");
+        const pB0 = toPose(outPt(vestPt, thB, vestNeck(thB) - 0.016, isFlat ? 0.002 : 0.004), "spine_03");
+        const strapCv = new THREE.CatmullRomCurve3([pF0, pF1, pTopS, pB1, pB0], false, "centripetal");
+        put(surf(5, 14, (u, v0) => {
+          const t = v0, uC = u * 2 - 1;
+          const c = strapCv.getPoint(t), td = strapCv.getTangent(t).normalize();
+          const lat = rt.clone().addScaledVector(td, -rt.dot(td));
+          if (lat.lengthSq() < 1e-4) lat.copy(rt); else lat.normalize();
+          const nrm = lat.clone().cross(td).normalize();
+          const halfW = 0.052 + 0.030 * Math.pow(Math.abs(t * 2 - 1), 1.5); // 어깨 0.10, 앞판·등판 쪽 0.16: 앞치마 끈이 아니라 조끼 어깨로 보이게
+          const arch = 0.005 * Math.cos(uC * Math.PI * 0.5);
+          const P = c.clone().addScaledVector(lat, uC * halfW).addScaledVector(nrm, arch);
+          if (isFlat && P.y < 0.016) P.y = 0.016;
+          return P;
+        }, false, false), W.furD);
       });
     }
 
@@ -8892,15 +8917,15 @@ DRESS.bandit = {
     const avoidHandsFlat = (P, legC) => {
       if (!isFlat) return P;
       const latLeg = Math.abs(P.clone().sub(legC).dot(rt));
-      if (latLeg < 0.095) return P; // 허벅지 위 앞판은 눌러 바지가 뚫지 않게 유지하고 바깥쪽 손 위치만 피함
+      if (latLeg < 0.125) return P; // 허벅지·골반 위 앞판은 눌러 남색 조각이 드러나지 않게 유지하고 바깥쪽 손 위치만 피함
       for (let i = 0; i < handPts.length; i++) {
         const H = handPts[i];
         const dx = P.x - H.x, dz = P.z - H.z, dH = Math.hypot(dx, dz);
-        if (dH < 0.140) {
-          const k = clamp(1 - dH / 0.140, 0, 1);
+        if (dH < 0.135) {
+          const k = clamp(1 - dH / 0.135, 0, 1);
           const toCenter = legC.clone().sub(P); toCenter.y = 0;
           if (toCenter.lengthSq() > 1e-5) toCenter.normalize();
-          P.addScaledVector(toCenter, 0.055 * k);
+          P.addScaledVector(toCenter, 0.050 * k);
           const yCap = Math.max(0.018, H.y - 0.022);
           if (P.y > yCap) P.y = P.y * (1 - k) + yCap * k;
         }
@@ -8936,12 +8961,12 @@ DRESS.bandit = {
           .addScaledVector(rt, st * sideSpread);
         P.x += legShift.x * 0.45 * vv;
         P.z += legShift.z * 0.45 * vv;
-        const topW = Math.pow(Math.max(0, ct), 1.15);
-        const yLegRest = legC.y + 0.135;
-        const yTgt = 0.020 + Math.max(0, yLegRest - 0.020) * topW * (1 - 0.12 * vv);
+        const topW = Math.pow(Math.max(0, ct), 1.10);
+        const yLegRest = legC.y + 0.145;
+        const yTgt = 0.020 + Math.max(0, yLegRest - 0.020) * topW * (1 - 0.10 * vv);
         const settle = clamp(vv / 0.28, 0, 1), sm = settle * settle * (3 - 2 * settle);
         P.y = pTop.y * (1 - sm) + yTgt * sm;
-        pushOutLegs(P, 0.038, outDir.clone().add(v(0, 0.45, 0)));
+        pushOutLegs(P, 0.042, outDir.clone().add(v(0, 0.45, 0)));
         avoidHandsFlat(P, legC);
         if (P.y < 0.018) P.y = 0.018;
       } else {
@@ -8963,14 +8988,20 @@ DRESS.bandit = {
 
     put(surf(36, 13, (u, v0) => vestSkirtPt(u, 1 - v0), false, false), W.furD);
 
-    // 3-4. 조끼 앞 가장자리와 겹친 앞섶 겉단에 폭 0.028의 옅은 털 띠(W.fur)를 매끈하게 두름
+    // 3-4. 조끼 윗단 경계(가슴 높이) 둘레 + 앞 가장자리 + 겹친 앞섶 겉단에 옅은 털 띠(W.fur)를 0.008 바깥으로 매끈하게 두름
+    clampFloor(wrap(surf(28, 3, (u, v0) => {
+      const th = openHalf + u * (Math.PI * 2 - 2 * openHalf);
+      const yTop = vestNeck(th);
+      const y = (yTop - 0.026) + v0 * 0.036;
+      return outPt(vestPt, th, y, 0.008 + 0.004 * Math.sin(v0 * Math.PI));
+    }, false, false), W.fur), 0.015);
     [1, -1].forEach(s => {
       clampFloor(wrap(surf(3, 8, (u, v0) => {
         const th = s * (openHalf + (u - 0.12) * 0.17);
-        const yBot = waistY - 0.036, yTop = vestNeck(th);
+        const yBot = waistY - 0.036, yTop = vestNeck(th) + 0.006;
         const y = yBot + v0 * (yTop - yBot);
-        const ridge = 0.005 * Math.sin(u * Math.PI);
-        return outPt(vestPt, th, y, 0.005 + ridge);
+        const ridge = 0.004 * Math.sin(u * Math.PI);
+        return outPt(vestPt, th, y, 0.008 + ridge);
       }, false, false), W.fur), 0.015);
     });
     // 겹친 앞섶 겉 가장자리(왼쪽 겉섶 th = -lapOver) 털 띠
@@ -9906,40 +9937,36 @@ DRESS.girl = {
     // 뒤통수 중앙에서 묶음 자리까지 턱 없이 부드럽게 가늘어지며 합류 (끈 아래로 튀어나오지 않음)
     wrap(loft3([v(0, ey - 0.024, hz - 0.096), v(0, ey - 0.048, hz - 0.098), v(0, ey - 0.064, hz - 0.094)], [[0.032, 0.014], [0.022, 0.012], [0.012, 0.008]], v(0, 0, 1), 6, 8, 1), W.hair, "Head").castShadow = false;
 
-    // 5-3. 목 뒤 낮은 묶음 끈 하나(W.tie) + 저고리 등 바깥으로 0.012+ 띄워 옆에서 S자로 휘고 끝이 가는 3가닥 머리채
+    // 5-3. 목 뒤 낮은 묶음 끈 하나(W.tie) + 저고리 등 바깥으로 자연스럽게 S자로 휘고 끝이 가는 3가닥 머리채
     const napeTie = toPose(v(0, ey - 0.064, hz - 0.094), "Head");
     const grav = v(0, -1, 0);
-    // 실제 저고리 등 표면(outTopPt)보다 0.018~0.022+ 바깥으로 띄워 끝이 저고리로 파고들지 않게 함
-    const backClearTop = toPose(outTopPt(1.38, Math.PI, 0.020), "spine_03");
-    const backClearMid = toPose(outTopPt(1.26, Math.PI, 0.022), "spine_02");
-    const backClearLow = toPose(outTopPt(1.16, Math.PI, 0.022), "spine_02");
+    // 저고리 등 표면 기준점(y 높이를 절대 덮어쓰지 않고 뒤쪽(-fw) 방향으로만 밀어 등 관통과 순간이동 방지)
+    const neckBack = toPose(outTopPt(1.44, Math.PI, 0.016), "spine_03");
+    const backClearTop = toPose(outTopPt(1.36, Math.PI, 0.016), "spine_03");
+    const backClearMid = toPose(outTopPt(1.24, Math.PI, 0.018), "spine_02");
     const pushOutUpper = P => {
-      const seg = sp3P.clone().sub(sp1P), l2 = seg.lengthSq();
-      const t = l2 > 1e-5 ? clamp(P.clone().sub(sp1P).dot(seg) / l2, -0.1, 1.15) : 0.5;
-      if (t >= -0.05 && t <= 1.15) {
-        const c = sp1P.clone().addScaledVector(seg, clamp(t, 0, 1));
-        const rel = P.clone().sub(c);
-        const xT = rel.dot(rt), zT = rel.dot(fw);
-        const rx = 0.165, rz = 0.172;
-        const nx = xT / rx, nz = zT / rz;
-        if (nx * nx + nz * nz < 1.0) {
-          let dx = nx, dz = nz - 0.65;
-          const dl = Math.hypot(dx, dz) || 1;
-          P.copy(c).addScaledVector(rt, (dx / dl) * rx * 1.04).addScaledVector(fw, (dz / dl) * rz * 1.04);
+      const ySpan = Math.max(0.05, sp3P.y - sp1P.y);
+      const tY = (P.y - sp1P.y) / ySpan;
+      if (tY >= -0.05 && tY <= 1.65) {
+        let bRef;
+        if (tY >= 1.0) {
+          const f = clamp((tY - 1.0) / 0.55, 0, 1);
+          bRef = backClearTop.clone().lerp(neckBack, f);
+        } else {
+          const f = clamp(tY, 0, 1);
+          bRef = backClearMid.clone().lerp(backClearTop, f);
         }
-        // 저고리 등 실제 표면보다 항상 0.020+ 뒤쪽(-fw) 유지
-        const bRef = t > 0.65 ? backClearTop : (t > 0.30 ? backClearMid : backClearLow);
-        const zLim = bRef.clone().sub(c).dot(fw);
-        const curZ = P.clone().sub(c).dot(fw);
-        if (curZ > zLim) P.addScaledVector(fw, zLim - curZ);
+        // P.y는 그대로 유지하고, 저고리 등 표면보다 앞쪽(+fw)으로 들어갈 때만 뒤쪽(-fw)으로 밀어냄
+        const dz = P.clone().sub(bRef).dot(fw);
+        if (dz > 0) P.addScaledVector(fw, -dz);
       }
       const nRel = P.clone().sub(nkP), nY = nRel.dot(up);
-      if (nY >= -0.06 && nY <= 0.08) {
-        const xN = nRel.dot(rt), zN = nRel.dot(fw), rN = 0.076;
+      if (nY >= -0.05 && nY <= 0.06) {
+        const xN = nRel.dot(rt), zN = nRel.dot(fw), rN = 0.068;
         if (xN * xN + zN * zN < rN * rN) {
-          let dx = xN / rN, dz = zN / rN - 0.9;
+          const dx = xN / rN, dz = zN / rN - 0.9;
           const dl = Math.hypot(dx, dz) || 1;
-          P.copy(nkP).addScaledVector(up, nY).addScaledVector(rt, (dx / dl) * rN * 1.04).addScaledVector(fw, (dz / dl) * rN * 1.04);
+          P.copy(nkP).addScaledVector(up, nY).addScaledVector(rt, (dx / dl) * rN * 1.03).addScaledVector(fw, (dz / dl) * rN * 1.03);
         }
       }
       if (P.y < 0.025) P.y = 0.025;
@@ -9951,22 +9978,22 @@ DRESS.girl = {
     put(loft3([
       napeTie.clone().addScaledVector(tieDir, -0.010),
       napeTie.clone().addScaledVector(tieDir, 0.010)
-    ], [[0.026, 0.022], [0.024, 0.020]], fw, 2, 8, 3), W.tie);
+    ], [[0.025, 0.021], [0.023, 0.019]], fw, 2, 8, 3), W.tie);
 
     [1, -1].forEach(s => {
-      const k0 = napeTie.clone().addScaledVector(rt, s * 0.015).addScaledVector(fw, -0.018);
-      const k1 = k0.clone().addScaledVector(tieDir, 0.028).addScaledVector(rt, s * 0.005).addScaledVector(fw, -0.008);
-      const k2 = k1.clone().addScaledVector(tieDir, 0.028).addScaledVector(rt, s * 0.004).addScaledVector(fw, -0.006);
+      const k0 = napeTie.clone().addScaledVector(rt, s * 0.014).addScaledVector(fw, -0.016);
+      const k1 = k0.clone().addScaledVector(tieDir, 0.022).addScaledVector(rt, s * 0.006).addScaledVector(fw, -0.008);
+      const k2 = k1.clone().addScaledVector(tieDir, 0.022).addScaledVector(rt, s * 0.005).addScaledVector(fw, -0.006);
       if (!isFlat) { pushOutUpper(k1); pushOutUpper(k2); }
       else if (k2.y < 0.022) k2.y = 0.022;
-      put(loft3([k0, k1, k2], [[0.0055, 0.003], [0.006, 0.003], [0.002, 0.0018]], fw, 3, 4, 1), W.tie);
+      put(loft3([k0, k1, k2], [[0.005, 0.0028], [0.0052, 0.0028], [0.0018, 0.0015]], fw, 3, 4, 1), W.tie);
     });
 
-    // 묶음 끈에서 저고리 바깥으로 0.012+ 띄워 옆에서 볼 때 부드러운 S자로 휘고 끝이 가는 3가닥 머리채
+    // 묶음 끈에서 옆으로 볼 때 부드럽게 S자로 휘며 끝이 가늘게 모이는 3가닥 머리채
     const tailSpecs = [
-      [ 0.000, 0.078, 0.021, 0.013,  0.004, W.hair],
-      [ 0.010, 0.070, 0.017, 0.011,  0.006, W.hair],
-      [-0.010, 0.066, 0.017, 0.011, -0.006, W.hair2]
+      [ 0.000, 0.115, 0.019, 0.012,  0.004, W.hair],
+      [ 0.009, 0.104, 0.015, 0.010,  0.005, W.hair],
+      [-0.009, 0.098, 0.015, 0.010, -0.005, W.hair2]
     ];
     const flatDir = v(up.x, 0, up.z);
     if (flatDir.lengthSq() < 1e-4) flatDir.set(0, 0, -1);
@@ -9975,7 +10002,7 @@ DRESS.girl = {
 
     tailSpecs.forEach(([lat0, len, wMax, tMax, fan, col], idx) => {
       const P = [napeTie.clone().addScaledVector(rt, lat0 * 0.30)];
-      const steps = 6;
+      const steps = 7;
       for (let k = 1; k <= steps; k++) {
         const u = k / steps;
         let p;
@@ -9985,9 +10012,9 @@ DRESS.girl = {
             .addScaledVector(flatRt, (lat0 + fan * u) + 0.008 * Math.sin(u * Math.PI + idx));
           p.y = clamp(P[0].y * (1 - u) + 0.016 * u, 0.014, 0.032);
         } else {
-          // 옆에서 볼 때 부드러운 S자 곡선 (위쪽 바깥 호 -> 중간 살짝 안쪽 -> 가는 끝 바깥 뻗침)
-          const zS = -0.022 * Math.sin(u * Math.PI * 0.55) - 0.012 * Math.sin(u * Math.PI * 2.0) - 0.014 * u * u;
-          const wave = 0.006 * Math.sin(u * Math.PI * 1.4 + idx * 1.7);
+          // 옆에서 볼 때 부드러운 S자 휘어짐 (끈 아래 바깥 호 -> 중간 살짝 안쪽 -> 가는 끝 바깥 뻗침)
+          const zS = -0.018 * Math.sin(u * Math.PI * 0.60) - 0.014 * Math.sin(u * Math.PI * 2.0) - 0.032 * Math.pow(u, 2.4);
+          const wave = 0.005 * Math.sin(u * Math.PI * 1.4 + idx * 1.7);
           p = P[0].clone()
             .addScaledVector(grav, len * u)
             .addScaledVector(rt, lat0 * (0.55 + 0.45 * u) + fan * u * u + wave)
@@ -9998,11 +10025,11 @@ DRESS.girl = {
       }
       const rs = P.map((_, k) => {
         const u = k / steps;
-        if (k === 0) return [wMax * 0.72, tMax * 0.72];
-        const env = u <= 0.20 ? (0.72 + 0.28 * (u / 0.20)) : Math.pow(Math.max(0, 1 - (u - 0.20) / 0.80), 1.45);
-        return [Math.max(0.0012, wMax * env), Math.max(0.0010, tMax * env)];
+        if (k === 0) return [wMax * 0.68, tMax * 0.68];
+        const env = u <= 0.18 ? (0.68 + 0.32 * (u / 0.18)) : Math.pow(Math.max(0, 1 - (u - 0.18) / 0.82), 1.55);
+        return [Math.max(0.0010, wMax * env), Math.max(0.0008, tMax * env)];
       });
-      put(loft3(P, rs, isFlat ? v(0, 1, 0) : fw, 10, 5, 1), col);
+      put(loft3(P, rs, isFlat ? v(0, 1, 0) : fw, 12, 5, 1), col);
     });
   }
 };
@@ -10288,13 +10315,13 @@ DRESS.man = {
       });
     }
 
-    // 2-2. 오른어깨(-X)에만 얹힌 둥근 3단 어깨 가리개 (어느 자세에서나 겉옷·덮개보다 0.02+ 바깥, 세 단 두께와 W.armorHi 가는 띠 뚜렷)
+    // 2-2. 오른어깨(-X)에만 얹힌 둥근 3단 어깨 가리개 (맨 위 판 윗단을 겉옷 어깨에 닿게 내리고 안쪽을 막아 틈 제거)
     {
       const nkP = bone("neck_01");
       const isArmUp = pose === "draw" || pose === "after";
       const shTopRef = toPose(torsoPt(1.40, -Math.PI * 0.5, 0.035), "spine_03");
       const armCv = new THREE.CatmullRomCurve3([
-        aR.A.clone().lerp(nkP, isArmUp ? 0.10 : 0.14).addScaledVector(up, -0.016),
+        aR.A.clone().lerp(nkP, isArmUp ? 0.12 : 0.24).addScaledVector(up, -0.014),
         aR.A.clone().lerp(aR.E, 0.24),
         aR.A.clone().lerp(aR.E, 0.74)
       ], false, "centripetal");
@@ -10312,8 +10339,9 @@ DRESS.man = {
       };
       const fRef = frameAt(0.45).fd;
       if (fRef.dot(fw) < 0) fRef.negate();
-      const maxUpProj = shTopRef.dot(up) + 0.028; // 꼭대기가 어깨선 위로 0.03m 넘게 솟지 않도록 제한하되 바깥으로 밀어 겉옷에 묻히지 않게
-      const mkTier = (t0, t1, rOut0, rOut1, rSide0, rSide1, spanTop, spanBot, thick) => {
+      const maxUpProj = shTopRef.dot(up) + 0.024;
+      const sitAdj = isSit ? -0.016 : 0;
+      const mkTier = (t0, t1, rOut0, rOut1, rSide0, rSide1, spanTop, spanBot, thick, sealTop) => {
         const pt = (u, v0, dr) => {
           const uC = u * 2 - 1;
           const vEff = v0 * (1 - 0.30 * uC * uC);
@@ -10323,8 +10351,8 @@ DRESS.man = {
           const span = spanTop + (spanBot - spanTop) * v0;
           const ang = uC * 0.5 * span;
           const arch = 0.005 * Math.sin(v0 * Math.PI);
-          const rOut = rOut0 + (rOut1 - rOut0) * v0 + arch + dr;
-          const rSide = rSide0 + (rSide1 - rSide0) * v0 + arch + dr;
+          const rOut = Math.max(0.045, rOut0 + (rOut1 - rOut0) * v0 + arch + dr);
+          const rSide = Math.max(0.045, rSide0 + (rSide1 - rSide0) * v0 + arch + dr);
           const P = fr.c.clone()
             .addScaledVector(fr.od, Math.cos(ang) * rOut)
             .addScaledVector(fr.fd, Math.sin(ang) * rSide);
@@ -10335,17 +10363,18 @@ DRESS.man = {
         // 본체(W.armorDark): 바깥 면 + 안쪽 면 + 사방 두께 테두리
         put(surf(9, 4, (u, v0) => pt(u, v0, thick), false, false), W.armorDark);
         put(surf(9, 4, (u, v0) => pt(u, v0, 0), false, false), W.armorDark);
-        put(surf(9, 1, (u, w) => pt(u, 0, w * thick), false, false), W.armorDark);
+        // 맨 위 판(sealTop)은 윗단과 안쪽을 어깨 속(-0.028)까지 막아 틈이 절대 보이지 않게 함
+        put(surf(9, 1, (u, w) => pt(u, 0, sealTop ? (-0.028 + w * (thick + 0.028)) : (w * thick)), false, false), W.armorDark);
         put(surf(9, 1, (u, w) => pt(u, 1, w * thick), false, false), W.armorDark);
-        put(surf(1, 4, (w, v0) => pt(0, v0, w * thick), false, false), W.armorDark);
-        put(surf(1, 4, (w, v0) => pt(1, v0, w * thick), false, false), W.armorDark);
+        put(surf(1, 4, (w, v0) => pt(0, v0, sealTop ? (-0.024 * (1 - v0) + w * (thick + 0.024 * (1 - v0))) : (w * thick)), false, false), W.armorDark);
+        put(surf(1, 4, (w, v0) => pt(1, v0, sealTop ? (-0.024 * (1 - v0) + w * (thick + 0.024 * (1 - v0))) : (w * thick)), false, false), W.armorDark);
         // 판마다 아래 가장자리에 W.armorHi 가는 띠
         put(surf(9, 2, (u, w) => pt(u, 0.88 + w * 0.12, thick + 0.0025), false, false), W.armorHi);
       };
-      // 아래판(3단) -> 중간판(2단) -> 위판(1단): 어느 자세에서나 겉옷·소매·덮개보다 0.022+ 바깥에 3단 단차로 얹힘
-      mkTier(0.58, 0.98, 0.104, 0.110, 0.102, 0.108, 1.72, 1.48, 0.009);
-      mkTier(0.30, 0.68, 0.108, 0.118, 0.106, 0.116, 1.94, 1.70, 0.010);
-      mkTier(0.02, 0.42, 0.104, 0.122, 0.106, 0.120, 2.16, 1.92, 0.011);
+      // 아래판(3단) -> 중간판(2단) -> 위판(1단: 윗단은 겉옷 어깨에 닿게 0.076으로 내리고 안쪽을 막아 밀착)
+      mkTier(0.58, 0.98, 0.102 + sitAdj, 0.108 + sitAdj, 0.100 + sitAdj, 0.106 + sitAdj, 1.72, 1.48, 0.009, false);
+      mkTier(0.30, 0.68, 0.106 + sitAdj, 0.116 + sitAdj, 0.104 + sitAdj, 0.114 + sitAdj, 1.94, 1.70, 0.010, false);
+      mkTier(0.02, 0.42, 0.076 + sitAdj, 0.118 + sitAdj, 0.080 + sitAdj, 0.118 + sitAdj, 2.16, 1.92, 0.011, true);
     }
 
     // 2-3. 왼 아래팔 가죽 감개 (부푼 소매 끝 안쪽에서 시작해 손목 앞 0.045m까지 단단히 묶음)
@@ -10514,7 +10543,7 @@ DRESS.man = {
     // 4-1. 두 겹 자락 생성기: 안자락(닫힘, W.top) + 겉자락(앞이 크게 트임, 안자락보다 0.035+ 바깥, W.skirt, 발목 가까이·해진 아랫단)
     const kLRel = legL.K.clone().sub(hipP), kRRel = legR.K.clone().sub(hipP);
     const kneeFwd = Math.max(legL.K.clone().sub(legL.A).dot(fw), legR.K.clone().sub(legR.A).dot(fw));
-    const isOffer = pose === "offer" || (!isSit && !isFlat && !isCross && (up.y < 0.94 || kneeFwd > 0.09));
+    const isOffer = pose === "offer"; // 걷기에는 쓰지 않는다(다리가 자락에 비침)
     const makeSkirtPt = cfg => {
       const { isOuter, baseLen, ragAmp, flareAmt, pleatAmp, legPad, backWind, open0, open1 } = cfg;
       const topAt = th => isOuter ? waistOuterBase(th) : waistInnerBase(th);
@@ -10574,7 +10603,7 @@ DRESS.man = {
         const st = Math.sin(th), ct = Math.cos(th);
         const pTop = topAt(th);
         if (vv < 1e-4) return pTop;
-        const ragScale = isSit ? 0.0 : (isFlat ? 0.45 : 1.0);
+        const ragScale = isSit ? 0.0 : (isFlat ? 0.45 : (isOffer ? (1 - 0.85 * clamp((ct + 0.15) / 0.85, 0, 1)) : 1.0));
         const rag = ragAmp * ragScale * (0.58 * Math.sin(7 * th + 0.6) + 0.42 * Math.cos(13 * th - 0.4));
         const len = baseLen + rag;
         const drop = len * vv;
@@ -10585,14 +10614,11 @@ DRESS.man = {
         const legC = legAxisAt(legL, clamp(vv * (len / 0.84), 0, 1)).multiplyScalar(wL).addScaledVector(legAxisAt(legR, clamp(vv * (len / 0.84), 0, 1)), 1 - wL);
         const hipC = legL.A.clone().multiplyScalar(wL).addScaledVector(legR.A, 1 - wL);
         const legShift = legC.clone().sub(hipC);
-        // 깊은 세로 주름 골 (0.03~0.05m): offer(허리·무릎 굽힘)에서는 앞쪽 주름 깊이를 줄여 무릎 위에서 한 장으로 매끈히 넘어가게 함
+        // 깊은 세로 주름 골 (0.03~0.05m): 안·겉자락 주름 위상을 맞춰 겉자락이 안자락을 침범하지 않게 유지
         const thSym = Math.abs(Math.atan2(st, ct));
         const pleatMask = 0.85 + 0.15 * Math.abs(st);
-        const pleatWave = (isOffer && ct > -0.1)
-          ? Math.cos(10 * thSym)
-          : (1 - 2 * Math.pow(Math.abs(Math.sin(5 * thSym + 0.35)), 0.7));
-        const offerScale = isOffer ? (0.16 + 0.64 * clamp((-ct + 0.25) / 1.0, 0, 1)) : 1.0;
-        const fold = (0.5 + 0.5 * pleatWave) * ((isSit ? pleatAmp * 0.35 : isFlat ? pleatAmp * 0.50 : pleatAmp * offerScale) * Math.pow(vv, 1.12)) * pleatMask;
+        const pleatWave = 1 - 2 * Math.pow(Math.abs(Math.sin(5 * thSym + 0.35)), 0.7);
+        const fold = (0.5 + 0.5 * pleatWave) * ((isSit ? pleatAmp * 0.35 : isFlat ? pleatAmp * 0.50 : pleatAmp) * Math.pow(vv, 1.12)) * pleatMask;
         const outDir = rt.clone().multiplyScalar(st).addScaledVector(fw, ct).normalize();
         let P;
         if (isFlat) {
@@ -10653,6 +10679,39 @@ DRESS.man = {
             pushOutLegs(P, legPad, outDir.clone().add(v(0, 0.55, 0)));
             if (P.y < yMin) P.y = yMin;
           }
+        } else if (isOffer) {
+          // offer(허리·무릎 굽힘): 앞자락은 허리에서 무릎 앞까지 한 장으로 매끈히 넘어가 무릎 아래로 곧게 떨어짐
+          const frontW = clamp((ct + 0.18) / 0.82, 0, 1);
+          const kFwdMax = Math.max(kLRel.dot(fw), kRRel.dot(fw), 0.10);
+          const zKnee = kFwdMax + (isOuter ? 0.148 : 0.108);
+          const yKneeC = clamp(Math.max(legL.K.y, legR.K.y) + (isOuter ? 0.036 : 0.024), yMin + 0.15, pTop.y - 0.12);
+          const latTop = pTop.clone().sub(hipP).dot(rt);
+          const latKnee = latTop + st * (isOuter ? 0.105 : 0.072);
+          const pKnee = hipP.clone().addScaledVector(rt, latKnee).addScaledVector(fw, Math.max(0, ct) * zKnee);
+          pKnee.y = yKneeC;
+          const vKnee = 0.50;
+          let pFront;
+          if (vv <= vKnee) {
+            const s = vv / vKnee;
+            pFront = pTop.clone().lerp(pKnee, s)
+              .addScaledVector(fw, 0.014 * Math.sin(s * Math.PI))
+              .add(v(0, 0.014 * Math.sin(s * Math.PI), 0));
+          } else {
+            const s2 = (vv - vKnee) / (1 - vKnee);
+            const dropRem = Math.min(len * 0.52, Math.max(0.08, pKnee.y - yMin));
+            pFront = pKnee.clone()
+              .add(v(0, -dropRem * s2, 0))
+              .addScaledVector(rt, st * (isOuter ? 0.085 : 0.055) * s2)
+              .addScaledVector(fw, 0.018 * s2);
+          }
+          const backFlare = (isOuter ? flareAmt * 0.85 * Math.pow(vv, 1.35) : flareAmt * 0.85 * Math.pow(vvBelow, 1.50)) + fold * (1 - frontW);
+          const backF = 0.5 - 0.5 * ct;
+          const pBack = pTop.clone().add(v(0, -drop, 0)).addScaledVector(hipExp, hipEase)
+            .addScaledVector(outDir, backFlare)
+            .addScaledVector(fw, -backWind * (0.4 + 0.6 * backF) * vvBelow * vvBelow);
+          P = pBack.lerp(pFront, frontW);
+          pushOutLegs(P, legPad, outDir.clone().add(v(0, 0.25 * frontW, 0)).normalize());
+          if (P.y < yMin) P.y = yMin;
         } else {
           // 서기·걷기·활쏘기: 허리 가벼운 조임 뒤 아랫단이 넓게(0.135~0.175) 퍼지고 깊은 세로 주름과 해진 끝으로 낙하
           const waistPinch = isOuter ? -0.014 * Math.exp(-Math.pow((vv - 0.06) / 0.07, 2)) : 0;
@@ -10663,8 +10722,7 @@ DRESS.man = {
           P.z += legShift.z * 0.58 * vvBelow;
           P.addScaledVector(outDir, flare);
           P.addScaledVector(fw, -backWind * (0.4 + 0.6 * backF) * vvBelow * vvBelow);
-          const legHint = isOffer ? outDir.clone().add(v(0, 0.32 * Math.max(0, ct), 0)).normalize() : outDir;
-          pushOutLegs(P, legPad, legHint);
+          pushOutLegs(P, legPad, outDir);
           if (P.y < yMin) P.y = yMin;
         }
         return P;
@@ -10720,29 +10778,30 @@ DRESS.man = {
       });
     }
 
-    // 4-2. 허리에서 무릎까지 늘어지는 긴 붉은 끈 두 가닥 (앉을 때는 숨기고, 자락보다 0.015+ 바깥에 두어 끊김 방지)
+    // 4-2. 허리에서 무릎까지 늘어지는 긴 붉은 끈 두 가닥 (앉을 때는 숨기고, 자락 바깥 0.02에 이어진 한 줄로)
     if (!isSit) {
       const buildRedCord = (th0, lenFrac, w0, drift) => {
-        put(surf(3, 12, (u, v0) => {
+        put(surf(3, 14, (u, v0) => {
           const vv = 1 - v0;
-          const th = th0 + drift * vv + (isOffer ? 0.014 : 0.030) * Math.sin(vv * Math.PI * 1.4);
+          const th = th0 + drift * vv + (isOffer ? 0.008 : 0.030) * Math.sin(vv * Math.PI * 1.4);
           const pGuide = innerSkirtPt(0, 1 - vv * lenFrac, th);
-          const w = (u - 0.5) * (w0 + 0.009 * vv);
+          const w = (u - 0.5) * (w0 + 0.008 * vv);
           const outC = rt.clone().multiplyScalar(Math.sin(th)).addScaledVector(fw, Math.cos(th)).normalize();
           const liftDir = isCross ? fw.clone().multiplyScalar(0.50).add(v(0, 0.86, 0)).normalize()
             : isFlat ? v(0, 1, 0)
-            : outC.clone().add(v(0, isOffer ? 0.18 : 0.04, 0)).normalize();
-          const offDist = isOffer ? (0.024 + 0.008 * vv) : (0.020 + 0.006 * vv);
+            : isOffer ? outC.clone().add(v(0, vv < 0.55 ? 0.22 * (1 - vv / 0.55) : 0, 0)).normalize()
+            : outC.clone().add(v(0, 0.04, 0)).normalize();
+          const offDist = isOffer ? 0.022 : (0.020 + 0.006 * vv);
           const p = pGuide.clone()
             .addScaledVector(liftDir, offDist)
             .addScaledVector(rt, w);
-          pushOutLegs(p, 0.044, liftDir);
+          if (!isOffer) pushOutLegs(p, 0.044, liftDir);
           if (p.y < 0.026) p.y = 0.026;
           return p;
         }, false, false), W.red);
       };
-      buildRedCord(isOffer ? -0.10 : -0.14, 0.70, 0.018, isOffer ? -0.045 : -0.075);
-      buildRedCord(isOffer ? 0.01 : -0.04, 0.60, 0.015, isOffer ? 0.035 : 0.055);
+      buildRedCord(isOffer ? -0.10 : -0.14, 0.70, 0.018, isOffer ? -0.025 : -0.075);
+      buildRedCord(isOffer ? 0.02 : -0.04, 0.60, 0.015, isOffer ? 0.020 : 0.055);
     }
 
     // 4-4. 허리 뒤 화살통과 깃 5개 (D.o.bow일 때만, 넉넉한 겉옷 등 뒤 바깥에 위치)
@@ -11077,6 +11136,7 @@ DRESS.man = {
       };
 
       // ===== 1. 안포: 넉넉한 먹빛 포(W.top) + 흰 속깃(W.collar) + 여밈 깃(W.lapel) =====
+      const innerMeshIdx = D.G ? D.G.children.length : -1;
       const innerPt = CLOTH.body(D, {
         ease: 0.036,
         puff: 0.026,
@@ -11086,6 +11146,7 @@ DRESS.man = {
         y0: waistY - 0.045,
         neck: innerNeckY
       }, W.top);
+      const innerBodyMesh = (D.G && innerMeshIdx >= 0) ? D.G.children[innerMeshIdx] : null;
 
       // 안포 목둘레 깃 (W.lapel, 뒷목은 목덜미까지 올려 덮음)
       wrap(surf(24, 2, (u, v0) => {
@@ -11271,6 +11332,7 @@ DRESS.man = {
       }
 
       // ===== 3. 앞이 트인 긴 겉옷 윗부분 (CLOTH.body hang: 1) + 목에서 아랫단까지 이어지는 넓은 깃 띠(W.lapel) =====
+      const coatMeshIdx = D.G ? D.G.children.length : -1;
       const coatPtOut = CLOTH.body(D, {
         ease: 0.052,
         waist: waistY,
@@ -11279,6 +11341,7 @@ DRESS.man = {
         y0: waistY - 0.060,
         neck: outerNeckY
       }, W.coat);
+      const coatBodyMesh = (D.G && coatMeshIdx >= 0) ? D.G.children[coatMeshIdx] : null;
 
       // 겉옷 뒷목 깃 띠 (W.lapel, 목덜미까지 높여 고개를 숙여도 목 뒤 살이 드러나지 않음)
       wrap(surf(22, 3, (u, v0) => {
@@ -11312,16 +11375,17 @@ DRESS.man = {
         return outPt(coatPtOut, th, y, 0.007 + 0.005 * Math.sin(v0 * Math.PI));
       }, false, false), W.sash);
 
-      // 등(날개뼈 아래~허리띠) 세로 주름 5줄 (어두운 색 가는 띠 면)
+      // 등(날개뼈 아래~허리띠) 세로 주름 (가운데 줄은 땋은 머리 밑이라 생략하고, 세분화를 높여 숙였을 때 등 뒤 점선 방지)
       const backFoldThs = [Math.PI - 0.86, Math.PI - 0.43, Math.PI, Math.PI + 0.43, Math.PI + 0.86];
       backFoldThs.forEach((thBase, idx) => {
-        wrap(surf(2, 5, (u, v0) => {
+        if (idx === 2) return;
+        wrap(surf(2, 10, (u, v0) => {
           const yTop = 1.33 - (idx === 0 || idx === 4 ? 0.03 : 0);
           const yBot = waistY + 0.030;
           const y = yBot + v0 * (yTop - yBot);
           const wAng = 0.044 * (1 - 0.72 * v0);
           const th = thBase + (u - 0.5) * wAng;
-          return outPt(coatPtOut, th, y, 0.0055);
+          return outPt(coatPtOut, th, y, 0.0085);
         }, false, false), W.sash);
       });
 
@@ -11598,7 +11662,7 @@ DRESS.man = {
         }, false, false), W.sash);
       });
 
-      // ===== 7. 뒤로 빗어 넘긴 긴 백발 (기존 머리카락 코드 그대로 유지) =====
+      // ===== 7. 뒤로 빗어 넘긴 긴 백발 (귀 뒤 아랫단 투구 턱 없이 목덜미 땋은 머리로 매끈하게 수렴) =====
       const hcY = bHd.y + 0.068;
       const rootZ = bHd.z - 0.104, rootY = ey - 0.048;
       part("Hair_Buzzed", W.hair, (x, y, z) => {
@@ -11608,14 +11672,20 @@ DRESS.man = {
         const topW = clamp((ny + 0.20) / 1.0, 0, 1);
         const sideW = clamp(Math.abs(nx), 0, 1);
         const backW = clamp((-nz + 0.35) / 1.1, 0, 1);
-        const puff = 0.014 + 0.018 * topW + 0.012 * sideW + 0.008 * backW;
+        // 귀 뒤·목덜미 아랫단은 부풀림을 줄이고 안쪽으로 모아 투구처럼 턱지지 않게 함
+        const lowerBackW = dz < 0.025 ? clamp((ey + 0.014 - y) / 0.072, 0, 1) : 0;
+        const lowerSm = lowerBackW * lowerBackW * (3 - 2 * lowerBackW);
+        const puff = (0.013 + 0.017 * topW + 0.007 * sideW + 0.008 * backW) * (1 - 0.72 * lowerSm);
         const dRoot = Math.hypot(x, y - rootY, z - rootZ);
         const flowPhi = Math.atan2(x, Math.max(0.012, y - (rootY - 0.018)));
-        const napeFade = dz < -0.01 ? clamp((y - (rootY - 0.008)) / 0.042, 0, 1) : 1;
+        const napeFade = dz < 0.02 ? clamp((y - (rootY - 0.012)) / 0.056, 0, 1) : 1;
         const ridge = 0.0017 * Math.cos(flowPhi * 14) * clamp(dRoot / 0.045, 0, 1) * clamp((0.85 - Math.max(0, nz)) / 0.85, 0, 1) * napeFade;
         const sweepBack = dz > 0.02 ? -0.008 * clamp((dz - 0.02) / 0.06, 0, 1) : -0.008 * backW * napeFade;
         const out = puff * napeFade + ridge;
-        return [x + nx * out, y + ny * out, z + nz * out + sweepBack];
+        const tx = (x + nx * out) * (1 - 0.34 * lowerSm * clamp((0.025 - dz) / 0.08, 0, 1));
+        const ty = y + ny * out;
+        const tz = z + nz * out + sweepBack - 0.006 * lowerSm * backW;
+        return [tx, ty, tz];
       });
 
       [
@@ -11624,34 +11694,35 @@ DRESS.man = {
         [-0.026, 0.110, 0.023],
         [ 0.052, 0.095, 0.022],
         [-0.052, 0.095, 0.022],
-        [ 0.074, 0.066, 0.021],
-        [-0.074, 0.066, 0.021]
+        [ 0.070, 0.066, 0.019],
+        [-0.070, 0.066, 0.019]
       ].forEach(([fx0, topOff, w0]) => {
         const ax0 = Math.abs(fx0);
         const p0 = v(fx0, ey + 0.066 - ax0 * 0.28, bHd.z + 0.052 - ax0 * 0.42);
-        const p1 = v(fx0 * 1.08, ey + topOff, bHd.z + 0.008 - ax0 * 0.12);
-        const p2 = v(fx0 * 0.88, ey + topOff * 0.60, bHd.z - 0.062);
-        const p3 = v(fx0 * 0.34, rootY + 0.036 + (1 - ax0 / 0.08) * 0.014, rootZ + 0.002);
-        const p4 = v(0, rootY + 0.006, rootZ + 0.012);
+        const p1 = v(fx0 * 1.04, ey + topOff, bHd.z + 0.008 - ax0 * 0.12);
+        const p2 = v(fx0 * 0.78, ey + topOff * 0.56, bHd.z - 0.062);
+        const p3 = v(fx0 * 0.28, rootY + 0.030 + (1 - ax0 / 0.08) * 0.012, rootZ + 0.004);
+        const p4 = v(fx0 * 0.14, rootY - 0.006, rootZ + 0.006);
         wrap(loft3([p0, p1, p2, p3, p4], [
           [w0 * 0.45, 0.0035],
-          [w0 * 1.12, 0.008],
-          [w0 * 1.15, 0.009],
-          [w0 * 0.95, 0.0085],
-          [0.004, 0.003]
+          [w0 * 1.08, 0.0075],
+          [w0 * 1.06, 0.0085],
+          [w0 * 0.86, 0.0080],
+          [0.008, 0.004]
         ], v(0, 1, 0), 7, 5, 1), W.hair, "Head");
       });
 
+      // 귀 뒤 옆머리: 옆으로 튀지 않고 귀 뒤에서 목덜미 땋은 머리 꼭대기로 비스듬히 매끈하게 모임
       [1, -1].forEach(s => {
         wrap(loft3([
-          v(s * 0.082, ey + 0.024, bHd.z + 0.020),
-          v(s * 0.095, ey + 0.010, bHd.z - 0.022),
-          v(s * 0.068, ey - 0.022, bHd.z - 0.076),
-          v(0, rootY + 0.004, rootZ + 0.012)
-        ], [[0.006, 0.004], [0.018, 0.0085], [0.020, 0.009], [0.004, 0.003]], v(0, 1, 0), 6, 5, 1), W.hair, "Head");
+          v(s * 0.078, ey + 0.024, bHd.z + 0.018),
+          v(s * 0.084, ey + 0.006, bHd.z - 0.024),
+          v(s * 0.052, ey - 0.026, bHd.z - 0.076),
+          v(s * 0.016, rootY - 0.008, rootZ + 0.004)
+        ], [[0.006, 0.004], [0.015, 0.007], [0.016, 0.0075], [0.009, 0.005]], v(0, 1, 0), 6, 5, 1), W.hair, "Head");
       });
 
-      // ===== 8. 짧고 뾰족한 흰 턱수염과 콧수염 + 목덜미 뒷머리 (그대로 유지) =====
+      // ===== 8. 짧고 뾰족한 흰 턱수염과 콧수염 + 목덜미 뒷머리 (양옆으로 뻗치지 않게 가운데만 깔끔히 덮음) =====
       const chinY = ey - 0.105;
       const beardMinY = chinY - 0.070;
       part("Hair_Beard", W.hair, (x, y, z) => {
@@ -11662,12 +11733,50 @@ DRESS.man = {
         return [x * (1 - 0.32 * pt), ny, z + 0.008 * pt];
       });
 
-      shell((x, y, z, b) => /^(neck_01|Head|spine_03)$/.test(b) && y > 1.410 && y < 1.60 && z < bNk.z + 0.014 ? 0.012 : null, W.hair2);
+      shell((x, y, z, b) => /^(neck_01|Head|spine_03)$/.test(b) && y > 1.435 && y < 1.59 && z < bNk.z + 0.008 && Math.abs(x) < 0.054 ? 0.009 : null, W.hair2);
 
-      // ===== 9. 목덜미에서 허리띠 바로 위까지 내려오는 굵은 뒤 땋은 머리 하나 (앞 가닥 제거, 폭 0.075->0.03, 마디 8개, V자 결, 붉은 끈) =====
+      // ===== 9. 등 뒤 굵은 땋은 머리 하나(9-1: 숙인 자세에서도 실제 겉옷 등 표면보다 늘 0.02 바깥) + 양쪽 귀 뒤에서 어깨 앞으로 흘러내리는 납작한 긴 옆머리 3가닥씩(9-2) =====
       const flatDir = v(up.x, 0, up.z);
       if (flatDir.lengthSq() < 1e-4) flatDir.set(0, 0, -1);
       flatDir.normalize();
+
+      // 실제 자세가 잡힌 겉옷·안포 몸통 정점 목록을 읽어 등·가슴 관통을 정확히 막는다
+      const torsoVerts = [];
+      [coatBodyMesh, innerBodyMesh].forEach(m => {
+        if (!m || !m.geometry || !m.geometry.attributes.position) return;
+        const pos = m.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i++) torsoVerts.push(v(pos.getX(i), pos.getY(i), pos.getZ(i)));
+      });
+      const coatBackVerts = [];
+      if (coatBodyMesh && coatBodyMesh.geometry && coatBodyMesh.geometry.attributes.position) {
+        const pos = coatBodyMesh.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i++) coatBackVerts.push(v(pos.getX(i), pos.getY(i), pos.getZ(i)));
+      }
+
+      // 척추 방향(spTan)에 수직인 진짜 등 바깥 법선(숙인 자세에서도 등 표면 법선 방향을 정확히 가리킴)
+      const spTan = sp3P.clone().sub(sp1P);
+      if (spTan.lengthSq() < 1e-5) spTan.copy(up);
+      spTan.normalize();
+      const backNorm = rt.clone().cross(spTan).normalize();
+      if (backNorm.dot(fw) > 0) backNorm.multiplyScalar(-1);
+      const frontNorm = backNorm.clone().multiplyScalar(-1);
+
+      // 실제 겉옷 등 표면 정점보다 항상 minClear 바깥(backNorm 방향)으로 밀어 숙여도 끊기거나 점선이 생기지 않게 함
+      const pushOutBackCoat = (P, minClear) => {
+        if (isFlat || !coatBackVerts.length) return P;
+        let maxOut = -1e9;
+        for (let i = 0; i < coatBackVerts.length; i++) {
+          const q = coatBackVerts[i];
+          const dx = Math.abs((q.x - P.x) * rt.x + (q.y - P.y) * rt.y + (q.z - P.z) * rt.z);
+          if (dx > 0.085) continue;
+          const ds = Math.abs((q.x - P.x) * spTan.x + (q.y - P.y) * spTan.y + (q.z - P.z) * spTan.z);
+          if (ds > 0.075) continue;
+          const dOut = (q.x - P.x) * backNorm.x + (q.y - P.y) * backNorm.y + (q.z - P.z) * backNorm.z;
+          if (dOut > maxOut) maxOut = dOut;
+        }
+        if (maxOut > -minClear) P.addScaledVector(backNorm, maxOut + minClear);
+        return P;
+      };
 
       const coatBackPose = (th, y, extra) => {
         const pB = outPt(coatPtOut, th, y, extra);
@@ -11677,13 +11786,15 @@ DRESS.man = {
         return toPose(pB, "spine_02").lerp(toPose(pB, "spine_03"), sm);
       };
 
+      // 9-1. 등 뒤 굵은 땋은 머리 하나 (폭 0.075->0.03, 마디 8개, V자 결, 허리띠 바로 위 붉은 끈)
       const yBackTie = waistY + 0.068; // 겉옷 허리띠 바로 위
       const nNodes = 8;
-      // 폭 0.075(반폭 0.0375)에서 끝 0.03(반폭 0.015)으로 가늘어지고, 8개 마디가 둥글게 잘록함
+      // 폭 0.075(반폭 0.0375)에서 끝 0.03(반폭 0.015)으로 가늘어지고, 맨 위(w<0.12)는 귀 뒤 뒷머리와 매끈히 이어지며 8개 마디가 둥글게 잘록함
       const braidHalfW = w => {
-        const base = 0.0375 * (1 - w) + 0.015 * w;
+        const topGather = 0.012 * Math.pow(clamp(1 - w / 0.14, 0, 1), 1.6);
+        const base = 0.0375 * (1 - w) + 0.015 * w + topGather;
         const m = clamp((w - 0.06) / 0.94, 0, 1);
-        const nodeEnv = clamp(w / 0.10, 0, 1);
+        const nodeEnv = clamp(w / 0.12, 0, 1);
         const pinch = 1 - nodeEnv * 0.20 * (1 - Math.pow(Math.abs(Math.sin(m * nNodes * Math.PI)), 0.72));
         return base * pinch;
       };
@@ -11691,7 +11802,7 @@ DRESS.man = {
 
       const backPts = [];
       if (isFlat) {
-        const p0 = toPose(v(0, ey - 0.036, bHd.z - 0.098), "Head");
+        const p0 = toPose(v(0, ey - 0.026, bHd.z - 0.094), "Head");
         for (let k = 0; k <= 6; k++) {
           const u = k / 6;
           const p = p0.clone().addScaledVector(flatDir, 0.44 * u);
@@ -11699,16 +11810,18 @@ DRESS.man = {
           backPts.push(p);
         }
       } else {
-        // 뒤통수·옆머리가 모이는 자리(rootY, rootZ)에서 목덜미를 매끈하게 지나 겉옷 등보다 0.02 바깥으로 내려옴
-        const pHead0 = toPose(v(0, ey - 0.034, bHd.z - 0.096), "Head");
-        const pNape1 = toPose(v(0, ey - 0.072, bHd.z - 0.106), "Head");
+        // 뒤통수·귀 뒤 옆머리가 모이는 자리에서 목덜미를 매끈하게 지나 겉옷 등 표면보다 늘 0.02 바깥으로 내려옴
+        const pHead0 = toPose(v(0, ey - 0.022, bHd.z - 0.090), "Head");
+        const pNape1 = toPose(v(0, ey - 0.068, bHd.z - 0.104), "Head");
+        pushOutBackCoat(pNape1, 0.022 + braidHalfZ(0.10));
         backPts.push(pHead0, pNape1);
-        for (let k = 0; k <= 4; k++) {
-          const f = k / 4;
-          const wEst = 0.18 + f * 0.82;
+        for (let k = 0; k <= 6; k++) {
+          const f = k / 6;
+          const wEst = 0.16 + f * 0.84;
           const y = 1.445 - f * (1.445 - yBackTie);
-          // 땋은 머리 안쪽 면이 겉옷 등보다 0.02 바깥을 유지하도록 중심을 (0.022 + 반두께) 띄움
-          backPts.push(coatBackPose(Math.PI, y, 0.022 + braidHalfZ(wEst)));
+          const pB = coatBackPose(Math.PI, y, 0.024 + braidHalfZ(wEst));
+          pushOutBackCoat(pB, 0.023 + braidHalfZ(wEst));
+          backPts.push(pB);
         }
       }
 
@@ -11716,15 +11829,28 @@ DRESS.man = {
       const bN = 36, bFrames = [];
       for (let i = 0; i <= bN; i++) {
         const w = i / bN;
-        const pc = backC.getPoint(w), tan = backC.getTangent(w).normalize();
+        const pc = backC.getPoint(w);
+        if (!isFlat && w > 0.10) pushOutBackCoat(pc, 0.023 + braidHalfZ(w));
+        bFrames.push({ pc, sideB: v(0, 0, 0), normB: v(0, 0, 0) });
+      }
+      // 보정된 중심선을 1회 부드럽게 다듬어 숙인 등 곡선을 매끈하게 따름
+      if (!isFlat) {
+        for (let i = 2; i < bN; i++) {
+          bFrames[i].pc.lerp(bFrames[i - 1].pc.clone().add(bFrames[i + 1].pc).multiplyScalar(0.5), 0.35);
+          pushOutBackCoat(bFrames[i].pc, 0.022 + braidHalfZ(i / bN));
+        }
+      }
+      for (let i = 0; i <= bN; i++) {
+        const prev = bFrames[Math.max(0, i - 1)].pc, next = bFrames[Math.min(bN, i + 1)].pc;
+        const tan = next.clone().sub(prev).normalize();
         let sideB = rt.clone().addScaledVector(tan, -rt.dot(tan));
         if (sideB.lengthSq() < 1e-4) sideB.set(1, 0, 0);
         sideB.normalize();
         let normB = tan.clone().cross(sideB).normalize();
-        // normB가 항상 등 바깥(-fw, 누울 때는 +Y)을 향하도록 통일
-        const outRef = isFlat ? v(0, 1, 0) : fw.clone().multiplyScalar(-1);
+        const outRef = isFlat ? v(0, 1, 0) : backNorm;
         if (normB.dot(outRef) < 0) normB.multiplyScalar(-1);
-        bFrames.push({ pc, sideB, normB });
+        bFrames[i].sideB.copy(sideB);
+        bFrames[i].normB.copy(normB);
       }
 
       const braidPt = (th, w, extra) => {
@@ -11758,8 +11884,8 @@ DRESS.man = {
       }
 
       // 허리띠 바로 위 묶음 끝의 붉은 끈 + 짧은 붉은 끈 자락 2줄 + 부드럽게 모이는 흰 머리꼬리
-      const bTieP = backC.getPoint(1);
-      const bDown = backC.getTangent(1).normalize();
+      const bTieP = bFrames[bN].pc.clone();
+      const bDown = bFrames[bN].pc.clone().sub(bFrames[bN - 1].pc).normalize();
       const bOut = bFrames[bN].normB;
       put(loft3(
         [bTieP.clone().addScaledVector(bDown, -0.013), bTieP.clone().addScaledVector(bDown, 0.013)],
@@ -11771,15 +11897,134 @@ DRESS.man = {
         const r0 = bTieP.clone().addScaledVector(rt, s * 0.011).addScaledVector(bOut, 0.006);
         const r1 = r0.clone().addScaledVector(bDown, 0.044).addScaledVector(rt, s * 0.020).addScaledVector(bOut, 0.006);
         const r2 = r1.clone().addScaledVector(bDown, 0.044).addScaledVector(rt, s * 0.014).addScaledVector(bOut, 0.003);
-        if (isFlat) { if (r1.y < 0.032) r1.y = 0.032; if (r2.y < 0.032) r2.y = 0.032; }
+        if (!isFlat) { pushOutBackCoat(r1, 0.022); pushOutBackCoat(r2, 0.022); }
+        else { if (r1.y < 0.032) r1.y = 0.032; if (r2.y < 0.032) r2.y = 0.032; }
         put(loft3([r0, r1, r2], [[0.007, 0.003], [0.008, 0.003], [0.0028, 0.0018]], bOut, 4, 4, 1), W.red);
       });
 
       const bt0 = bTieP.clone().addScaledVector(bDown, 0.008);
       const bt1 = bTieP.clone().addScaledVector(bDown, 0.052).addScaledVector(bOut, 0.004);
       const bt2 = bTieP.clone().addScaledVector(bDown, 0.100).addScaledVector(bOut, 0.002);
-      if (isFlat) { if (bt1.y < 0.032) bt1.y = 0.032; if (bt2.y < 0.032) bt2.y = 0.032; }
+      if (!isFlat) { pushOutBackCoat(bt1, 0.022); pushOutBackCoat(bt2, 0.020); }
+      else { if (bt1.y < 0.032) bt1.y = 0.032; if (bt2.y < 0.032) bt2.y = 0.032; }
       put(loft3([bt0, bt1, bt2], [[0.016, 0.011], [0.022, 0.013], [0.004, 0.003]], rt, 5, 6, 1), W.hair);
+
+      // 9-2. 양쪽 귀 뒤에서 이어져 어깨 앞으로 흘러내리는 납작한 긴 옆머리 (한쪽 3가닥, 0.30/0.26/0.20 양쪽 약간 다르게, 폭 0.030->0.004, W.hair/W.hair2 혼합)
+      const leanFwd = clamp(spTan.dot(fw), 0, 1);
+      const dropW = (isSit || isCross || o.bow) ? 1 : clamp((leanFwd - 0.14) / 0.28, 0, 1);
+      const armCaps = [
+        [aL.A, aL.E, 0.078],
+        [aL.E, aL.W, 0.092],
+        [aR.A, aR.E, 0.078],
+        [aR.E, aR.W, 0.092]
+      ];
+      // 가슴 옷(겉옷·안포) 위 0.012 바깥 유지 + 팔 캡슐 회피 (앉거나 몸을 숙여도 가슴·팔을 뚫지 않음)
+      const pushOutFrontAndArms = (P, sSide, clear) => {
+        if (isFlat) { if (P.y < 0.030) P.y = 0.030; return P; }
+        // 1) 실제 가슴 옷(겉옷·안포) 정점보다 앞쪽(frontNorm)으로 clear(0.012+) 띄움
+        if (torsoVerts.length) {
+          let maxFwd = -1e9;
+          for (let i = 0; i < torsoVerts.length; i++) {
+            const q = torsoVerts[i];
+            const dx = Math.abs((q.x - P.x) * rt.x + (q.y - P.y) * rt.y + (q.z - P.z) * rt.z);
+            if (dx > 0.060) continue;
+            const dy = Math.abs(q.y - P.y);
+            if (dy > 0.065) continue;
+            const dF = (q.x - P.x) * frontNorm.x + (q.y - P.y) * frontNorm.y + (q.z - P.z) * frontNorm.z;
+            if (dF > maxFwd) maxFwd = dF;
+          }
+          if (maxFwd > -clear) P.addScaledVector(frontNorm, maxFwd + clear);
+        }
+        // 2) 양쪽 위팔·아래팔 캡슐 회피 (앞으로 뻗거나 모은 팔 속으로 파고들지 않게)
+        const outBias = frontNorm.clone().multiplyScalar(0.65).addScaledVector(rt, sSide * 0.45).add(v(0, 0.35, 0)).normalize();
+        for (let i = 0; i < armCaps.length; i++) {
+          const [C0, C1, R] = armCaps[i];
+          const seg = C1.clone().sub(C0), l2 = seg.lengthSq();
+          const tS = l2 > 1e-6 ? clamp(P.clone().sub(C0).dot(seg) / l2, 0, 1) : 0;
+          const near = C0.clone().addScaledVector(seg, tS);
+          const diff = P.clone().sub(near), dist = diff.length();
+          if (dist < R) {
+            const dir = dist > 1e-4 ? diff.divideScalar(dist).lerp(outBias, 0.45).normalize() : outBias;
+            P.copy(near).addScaledVector(dir, R);
+          }
+        }
+        if (P.y < 0.032) P.y = 0.032;
+        return P;
+      };
+
+      const sideLockSets = {
+        // [길이, 가슴가로각도, 귀뒤Z오프셋, 폭배율, 물결위상, 색]
+        1: [
+          [0.31,  0.54, -0.016, 1.00, 0.3, W.hair],
+          [0.26,  0.40, -0.008, 0.88, 2.0, W.hair2],
+          [0.20,  0.70, -0.024, 0.78, 3.7, W.hair]
+        ],
+        "-1": [
+          [0.29,  0.52, -0.016, 1.00, 1.2, W.hair],
+          [0.24,  0.38, -0.008, 0.86, 2.9, W.hair2],
+          [0.19,  0.68, -0.024, 0.76, 4.4, W.hair]
+        ]
+      };
+
+      [1, -1].forEach(s => {
+        sideLockSets[String(s)].forEach(([len, thChest, zOff, wSc, phase, col], idx) => {
+          // 귀 뒤 머리 속(p0) -> 귀 바로 뒤(p1)에서 끊김 없이 이어져 나옴
+          const p0 = toPose(v(s * (0.074 + idx * 0.002), ey + 0.014 - idx * 0.005, bHd.z + zOff), "Head");
+          const p1 = toPose(v(s * (0.086 + idx * 0.003), ey - 0.036 - idx * 0.004, bHd.z + zOff * 0.55), "Head");
+          const pSh = toPose(outPt(coatPtOut, s * (thChest + 0.08), 1.405, 0.018), "spine_03");
+          const pts = [p0, p1];
+          const steps = 8;
+
+          for (let k = 1; k <= steps; k++) {
+            const u = k / steps;
+            const waveX = 0.0085 * Math.sin(u * Math.PI * 2.1 + phase) * Math.sin(u * Math.PI * 0.85);
+            const waveZ = 0.0035 * Math.cos(u * Math.PI * 2.6 + phase);
+            let p;
+            if (isFlat) {
+              p = p1.clone()
+                .addScaledVector(flatDir, len * u * 0.82)
+                .addScaledVector(rt, s * (0.045 * u + 0.015 * idx * u) + waveX);
+              p.y = Math.max(0.032, p1.y * (1 - u * 0.75) + 0.032 * u);
+            } else {
+              // 서기: 어깨 앞(pSh)을 부드럽게 넘어 가슴 옷 위 0.012+ 바깥에 얹혀 아래로 처짐
+              let pChest;
+              if (u < 0.22) {
+                const tSh = u / 0.22;
+                pChest = p1.clone().lerp(pSh, tSh * tSh * (3 - 2 * tSh));
+              } else {
+                const uDrop = (u - 0.22) / 0.78;
+                const yBind = clamp(1.405 - Math.max(0.10, len - 0.06) * uDrop, waistY - 0.02, 1.42);
+                const thU = s * (thChest + 0.08 * (1 - uDrop) - 0.05 * uDrop);
+                const pB = outPt(coatPtOut, thU, yBind, 0.015);
+                if (yBind >= 1.34) pChest = toPose(pB, "spine_03");
+                else if (yBind <= 1.20) pChest = toPose(pB, "spine_02");
+                else {
+                  const tb = (yBind - 1.20) / 0.14;
+                  pChest = toPose(pB, "spine_02").lerp(toPose(pB, "spine_03"), tb * tb * (3 - 2 * tb));
+                }
+                pChest.addScaledVector(rt, waveX).addScaledVector(frontNorm, waveZ);
+              }
+              // 앉기·숙임: 귀 뒤에서 중력으로 곧게 처짐(어깨 앞으로 살짝 빗겨 내려옴)
+              const pGrav = p1.clone()
+                .add(v(0, -len * u, 0))
+                .addScaledVector(rt, s * (0.026 * Math.sin(u * Math.PI * 0.7) + (idx - 1) * 0.016 * u) + waveX)
+                .addScaledVector(fw, 0.038 * Math.sin(u * Math.PI * 0.65) + 0.016 * u + waveZ);
+              p = pChest.lerp(pGrav, dropW);
+              pushOutFrontAndArms(p, s, 0.013);
+            }
+            pts.push(p);
+          }
+
+          // 납작한 가닥 단면: 귀 뒤 폭 0.030(반폭 0.015)에서 끝 0.004(반폭 0.002)로 가늘어짐 (호스 형태 금지)
+          const rs = pts.map((_, k) => {
+            const u = k / (pts.length - 1);
+            const wHalf = (0.015 * Math.pow(1 - u, 0.82) + 0.002 * u) * wSc;
+            const tHalf = (0.0048 * Math.pow(1 - u, 0.85) + 0.0012 * u) * wSc;
+            return [wHalf, tHalf];
+          });
+          put(loft3(pts, rs, isFlat ? v(0, 1, 0) : frontNorm, 12, 5, 1), col);
+        });
+      });
     }
   };
   // ===== 몸 엔진: BODY(뼈대·살)를 자세대로 구부린다. 모든 계산은 "펼친 몸"(T자, 앞 +Z, 왼쪽 +X, 키 1.73) 기준이다 =====
@@ -12722,7 +12967,25 @@ DRESS.man = {
     const crisp = g => { g.traverse(m => { if (m.isMesh && !Array.isArray(m.material) && window.__bold) m.material = window.__bold(m.material); }); return g; };
     const own = (g, c) => { const m = pMat(c).clone(); m.userData = { own: c }; return new THREE.Mesh(g, window.__bold ? window.__bold(m) : m); };
     const P = (who, pose, x, y, z, ry, o) => { const p = makePerson(who, pose, o); p.position.set(x, y, z); p.rotation.y = ry; S.g.add(p); return p; };
-    const walker = (who, x, z, ry, o) => { const g = new THREE.Group(), F = []; for (let i = 0; i < 10; i++) { const p = makePerson(who, walkPose(i / 10, 1), o); p.visible = !i; g.add(p); F.push(p); } g.position.set(x, 0, z); g.rotation.y = ry; S.g.add(g); return { g, step(t, sp) { const n = Math.floor(t * 9) % 10; F.forEach((p, i) => { p.visible = i === n; }); g.position.x += Math.sin(ry) * sp; g.position.z += Math.cos(ry) * sp; } }; };
+    // 걷는 사람: 자세 10개를 한 몸으로 묶고, 매 화면마다 그 사이를 이어 준다(그래픽카드가 계산). 같은 색은 한 덩어리라 그리는 횟수도 적다
+    const walker = (who, x, z, ry, o, tired = 1, rate = 9) => {
+      const N = 10, g = new THREE.Group(), parts = new Map(), body = [];
+      const poses = Array.from({ length: N }, (_, i) => { const u = walkPose(i / N, tired), p = who.call ? who(u) : makePerson(who, u, o), L = [], sh = {}; p.updateMatrixWorld(true); p.traverse(m => { if (!m.isMesh) return; if (!m.userData.shade) return L.push(m); m.geometry.computeBoundingSphere(); sh[m.geometry.boundingSphere.center.x > 0 ? 0 : 1] = m; }); return { L, sh }; });
+      // 발밑 그늘은 발이 땅에 닿을 때만 있다. 없는 자세에서는 가장 가까운 자세의 그늘을 한 점으로 오므려 둔다
+      [0, 1].forEach(s => { if (!poses.some(p => p.sh[s])) return; const got = poses.map(p => p.sh[s]); poses.forEach((p, i) => { let d = 0; while (!got[(i + d) % N] && !got[(i - d + N) % N]) d++; const m = got[(i + d) % N] || got[(i - d + N) % N]; if (!d) return p.L.push(m); const c = m.geometry.boundingSphere.center, q = m.geometry.clone(); q.translate(-c.x, 0, -c.z).scale(0.001, 1, 0.001).translate(c.x, 0, c.z); const w = new THREE.Mesh(q, m.material); w.matrixWorld.copy(m.matrixWorld); p.L.push(w); }); });
+      poses[0].L.forEach((m, j) => { const k = m.material.uuid + m.castShadow; if (!parts.has(k)) parts.set(k, []); parts.get(k).push(j); });
+      parts.forEach(ids => {
+        const m0 = poses[0].L[ids[0]], I = [], P = [], Q = []; let n = 0;
+        ids.forEach(j => { const q = poses[0].L[j].geometry, c = q.attributes.position.count; if (q.index) for (const a of q.index.array) I.push(a + n); else for (let a = 0; a < c; a++) I.push(a + n); n += c; });
+        poses.forEach(({ L }) => { const p = new Float32Array(n * 3), q = new Float32Array(n * 3); let at = 0; ids.forEach(j => { const m = L[j], e = m.geometry.clone().applyMatrix4(m.matrixWorld); p.set(e.attributes.position.array, at); q.set(e.attributes.normal.array, at); at += e.attributes.position.array.length; }); P.push(new THREE.BufferAttribute(p, 3)); Q.push(new THREE.BufferAttribute(q, 3)); });
+        const geo = new THREE.BufferGeometry(); geo.setIndex(I); geo.setAttribute("position", P[0]); geo.setAttribute("normal", Q[0]); geo.morphAttributes.position = P; geo.morphAttributes.normal = Q;
+        const m = new THREE.Mesh(geo, m0.material); m.castShadow = m0.castShadow; m.receiveShadow = m0.receiveShadow; g.add(m); body.push(m);
+      });
+      const pose = f => { const i = Math.floor(f), k = f - i, k2 = k * k, k3 = k2 * k, w = [(-k3 + 2 * k2 - k) / 2, (3 * k3 - 5 * k2 + 2) / 2, (-3 * k3 + 4 * k2 + k) / 2, (k3 - k2) / 2]; body.forEach(m => { const u = m.morphTargetInfluences; u.fill(0); w.forEach((a, n) => { u[(i - 1 + n + N) % N] = a; }); }); };
+      pose(0); g.position.set(x, 0, z); g.rotation.y = ry; S.g.add(g);
+      return { g, step(t, sp) { pose(t * rate); g.position.x += Math.sin(ry) * sp; g.position.z += Math.cos(ry) * sp; } };
+    };
+
     const withBowl = p => { const b = new THREE.Group(), c = own(new THREE.LatheGeometry([[0.001, 0], [0.04, 0], [0.045, 0.012], [0.085, 0.05], [0.1, 0.085], [0.092, 0.085], [0.07, 0.055]].map(q => new THREE.Vector2(q[0], q[1])), 20), 0x5a4636), s = own(new THREE.CylinderGeometry(0.086, 0.08, 0.008, 20), 0xeee6d2); s.position.y = 0.066; b.add(c, s); b.position.set(0, 1.02, 0.4); p.add(b); return p; };
     const cairn = (x, z, s) => { [[0, 0.11, 0, 0.3, 0.13], [0.05, 0.3, 0.02, 0.23, 0.1], [-0.03, 0.45, 0, 0.16, 0.08], [0.01, 0.57, 0, 0.1, 0.06]].forEach((q, i) => { const m = own(new THREE.DodecahedronGeometry(1, 0), [0x77736a, 0x8a857a, 0x6d6960, 0x908b80][i]); m.position.set(x + q[0] * s, q[1] * s, z + q[2] * s); m.scale.set(q[3] * s, q[4] * s, q[3] * 0.85 * s); m.rotation.y = i * 1.3 + x; m.castShadow = true; S.g.add(m); }); };
     const smoke = (x, z) => { const L = []; for (let i = 0; i < 24; i++) { const m = own(new THREE.SphereGeometry(1, 16, 12), i % 3 ? 0x5a5550 : 0x44403c); S.g.add(m); L.push(m); } return t => L.forEach((m, i) => { const u = (i / 24 + t * 0.03) % 1, r = Math.sin(Math.PI * Math.min(1, u * 1.15 + 0.12)) * (0.4 + u * 0.8) * (0.8 + 0.25 * Math.sin(i * 5.1)); m.position.set(x + u * u * 2.6 + Math.sin(i * 2.4) * 0.3 * (0.3 + u), 0.3 + u * 8, z + Math.cos(i * 1.9) * 0.3); m.scale.set(r, r * 0.85, r); m.visible = r > 0.02; }); };
@@ -12945,12 +13208,7 @@ DRESS.man = {
 
     // 아이와 산적: 새 사람 뼈대(c_앞_사람.js 의 girl, bandit). 아이 크기는 엔진이 정한다
     const kid = (pose, x, y, z, ry, o) => P("girl", pose, x, y, z, ry, o);
-    const kidWalker = (x, z, ry, o) => {
-      const g = new THREE.Group(), F = [];
-      for (let i = 0; i < 10; i++) { const p = kid(walkPose(i / 10, 0), 0, 0, 0, 0, o); g.add(p); p.visible = !i; F.push(p); }
-      g.position.set(x, 0, z); g.rotation.y = ry; S.g.add(g);
-      return { g, step(t, sp) { const n = Math.floor(t * 10) % 10; F.forEach((p, i) => { p.visible = i === n; }); g.position.x += Math.sin(ry) * sp; g.position.z += Math.cos(ry) * sp; } };
-    };
+    const kidWalker = (x, z, ry, o) => walker(u => { const p = kid(u, 0, 0, 0, 0, o); S.g.remove(p); return p; }, x, z, ry, o, 0, 10);
     const bandit = (pose, x, y, z, ry, o) => P("bandit", pose, x, y, z, ry, o), bandit2 = (pose, x, y, z, ry, o) => P("bandit2", pose, x, y, z, ry, o);
     // 오른손을 왼 허리의 칼자루에 얹고 한쪽 다리에 무게를 싣는다
     const sword = { pose: { hip: V3(0.045, 0.885, 0), up: V3(-0.05, 1, 0.02), head: [0.06, -0.15, 0], L: V3(0.215, 1.0, 0.15), pL: V3(0.8, -0.2, -0.9), palmL: V3(-0.9, -0.4, 0), gL: 0.85, R: V3(-0.25, 0.86, 0.05), gR: 0.7, fL: V3(0.07, 0.07, -0.03), fR: V3(-0.17, 0.07, 0.10) } };
