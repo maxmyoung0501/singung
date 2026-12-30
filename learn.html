@@ -5936,7 +5936,7 @@
     // 표적: 맞은 뒤에만 달라진다
     const [x, y] = tgt, h = Math.max(0, hit), sw = hit >= 0 ? Math.sin(h * 9) * Math.exp(-h * 2) * 0.35 : 0;
     const guard = (gx, gy, lit, fall) => at(gx, gy + 24, fall * 1.45, () => { poly([[-9, 0], [-7, -26], [7, -26], [9, 0]], lit ? "#5a4636" : "#2a2a30"); disc(0, -32, 6, lit ? "#a98768" : "#3a3a42"); poly([[-10, -34], [0, -42], [10, -34]], lit ? "#3b2d22" : "#141418"); line([[11, 0], [11, -42]], lit ? "#8c7050" : "#17171b", 1.4); if (!lit) line([[-7, -26], [-9, 0]], "#8a8578", 1); });
-    const lantern = (lit) => { line([[0, -40], [0, -13]], "#4a463f", 1.2); if (lit) glow(0, 0, 40, "255,178,84", 0.7); c.fillStyle = lit ? "#e07a1e" : "#a3aecb"; c.beginPath(); c.ellipse(0, 0, 10, 13, 0, 0, 7); c.fill(); c.fillStyle = "#17171b"; c.fillRect(-7, -14, 14, 3); c.fillRect(-7, 11, 14, 3); };
+    const lantern = (hitL) => { const lit = window.__LEARN ? true : hitL; line([[0, -40], [0, -13]], "#4a463f", 1.2); if (lit) glow(0, 0, 40, "255,178,84", 0.7); c.fillStyle = lit ? "#e07a1e" : "#a3aecb"; c.beginPath(); c.ellipse(0, 0, 10, 13, 0, 0, 7); c.fill(); c.fillStyle = "#17171b"; c.fillRect(-7, -14, 14, 3); c.fillRect(-7, 11, 14, 3); if (window.__LEARN && hitL) { c.fillStyle = "#4a1f0c"; c.beginPath(); c.arc(1, 0, 4.4, 0, 7); c.fill(); c.fillStyle = "#ffe2a0"; c.beginPath(); c.arc(1, 0, 3, 0, 7); c.fill(); } };
     if (kind === "pull") { line([[x - 40, y - 40], [x + 40, y - 40]], "#1d1c20", 4); at(x, y - 40, sw, () => { c.translate(0, 40); lantern(hit >= 0); }); }
     else if (kind === "drop") { line([[x, 40], [x - 26, 40]], "#1d1c20", 4); line([[x - 26, 150], [x - 26, 36]], "#1d1c20", 5); line([[x, 40], [x, y - 12 - h * 0]], "#4a463f", 1.2); const half = s => at(x + s * h * 16, Math.min(144, y + h * h * 130), s * Math.min(1.4, h * 3), () => { c.fillStyle = "#c9a04a"; c.beginPath(); c.arc(0, 3, 9, s > 0 ? -1.57 : 1.57, s > 0 ? 1.57 : 4.71); c.fill(); c.beginPath(); c.arc(0, -7, 5, s > 0 ? -1.57 : 1.57, s > 0 ? 1.57 : 4.71); c.fill(); }); half(1); half(-1); c.fillStyle = "#26231f"; c.font = "700 10px sans-serif"; c.fillText("오십 보", 206, 166); line([[104, 158], [200, 158]], "#6b665c", 1); line([[246, 158], [276, 158]], "#6b665c", 1);
       if (o.ph === "aim" || o.ph === "fly") { c.setLineDash([3, 5]); line([L.bow, [L.bow[0] + o.dir[0] * 186, L.bow[1] + o.dir[1] * 186]], "rgba(44,38,34,0.55)", 1); c.setLineDash([]); } }
@@ -11063,6 +11063,31 @@ DRESS.man = {
     { const b = document.createElement("button"); b.className = "select-close"; b.type = "button"; b.textContent = "이야기 다시 보기"; b.style.marginLeft = "auto"; b.style.marginRight = "6px"; selectCloseBtn.before(b); b.addEventListener("click", () => { audio.ensure(); const L = EP.filter(q => seen[q.at]); begin({ at: 1, shots: L.flatMap(q => q.shots) }, state.stageId); }); }
     window.__ep = (i, j) => { if (i === undefined) return S && { at: S.ep.at, i: S.i, j: S.j, title: !!S.title, want: !!want, h: S.h }; begin(EP[i], state.stageId); play(j || 0); };
     window.__epShots = () => EP.map(e => [e.at, e.shots.length]);
+  }
+  // [켜진등] 배움 관문: 등은 처음부터 켜져 있고, 화살에 맞으면 종이에 구멍이 나고 불빛이 새어 나온다(이야기 4, 21관문 앞과 같다). 시안
+  if (window.__LEARN) {
+    const lanT = t => t.kind === "lantern" && !t.isLightSrc && t.paperMat, HOT = 1.25, DONE = 0.16;
+    const glow = (t, e, c) => { const m = t.paperMat; if (m.map !== lanternMaps.mapOn) { m.map = lanternMaps.mapOn; m.needsUpdate = true; } m.emissive.setHex(0xff6a14); m.color.setHex(c); m.emissiveIntensity = e; };
+    const ray = new THREE.Raycaster(), probe = new THREE.Mesh(sharedLanternGeo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+    const flat = c => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide });
+    // 둥근 종이에 붙는 구멍: 자리 c에서 바깥쪽 n을 보고, 원판의 점을 하나씩 등 겉면에 내려놓는다
+    const patch = (b, c, r, j, col, off) => {
+      const n = V3(c.x, c.y * 0.6, c.z).normalize(), u = V3(0, 1, 0).cross(n).normalize(), v = n.clone().cross(u), A = [], I = [], R = 5, N = 26, s = c.x * 9 + c.y * 5;
+      for (let k = 0; k <= R; k++) for (let i = 0; i < N; i++) { const a = i / N * 6.2832, w = r * k / R * (1 + j * Math.sin(a * 5 + s) + j * 0.7 * Math.sin(a * 9 + s * 2)), p = c.clone().addScaledVector(u, Math.cos(a) * w).addScaledVector(v, Math.sin(a) * w); ray.set(p.clone().addScaledVector(n, 3), n.clone().negate()); const h = ray.intersectObject(probe)[0]; (h ? p.copy(h.point) : p).addScaledVector(n, off); A.push(p.x, p.y, p.z); }
+      for (let k = 0; k < R; k++) for (let i = 0; i < N; i++) { const a = k * N + i, d = k * N + (i + 1) % N; I.push(a, a + N, d, d, a + N, d + N); }
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(A, 3)); g.setIndex(I); g.computeVertexNormals(); b.add(new THREE.Mesh(g, flat(col)));
+    };
+    const hole = (t, w, cine) => {
+      const b = t.body; b.updateWorldMatrix(true, false); const dv = cine ? lastDir.clone().normalize() : V3(lastDir.x + 0.55, lastDir.y - 0.75, lastDir.z).normalize(); // 박힌 화살은 꼬리가 들려 있다
+      [1, -1].forEach(s => { if (s < 0 && !cine) return; ray.set(w.clone().addScaledVector(dv, -4 * s), dv.clone().multiplyScalar(s)); const h = ray.intersectObject(b, false)[0]; if (!h) return; const c = b.worldToLocal(h.point.clone()); c.y = Math.max(-0.6, Math.min(0.6, c.y)); patch(b, c, 0.27, 0.07, 0x4a1f0c, 0.03); patch(b, c, 0.2, 0.09, 0xffd070, 0.05); }); // 꿰뚫고 나가면 나간 자리에도 난다
+    };
+    const _bsL = buildStage; buildStage = function (id) { const r = _bsL(id); state.targets.forEach(t => { if (lanT(t) && !t.done) glow(t, HOT, 0xffb468); }); return r; };
+    const _chL = completeTargetHit; completeTargetHit = function (t, keep) {
+      if (!t || t.done || !lanT(t)) return _chL(t, keep);
+      const w = getTargetWorldPos(t).clone(), z = w.z, p = lastTip.clone(); if (lastDir.z < -0.2) { const k = (z - p.z) / lastDir.z; if (Math.abs(k) < 3) p.addScaledVector(lastDir, k); }
+      const cine = state.phase === "cinematic"; _chL(t, keep); hole(t, p, cine);
+      glow(t, 2.4, 0xffd9a0); act(0.9, q => { const k = q / 0.9, e = 2.4 + (DONE - 2.4) * k + 0.5 * Math.sin(q * 34) * (1 - k); glow(t, Math.max(DONE, e), new THREE.Color(0xffc890).lerp(new THREE.Color(0xf4e2c2), k * k).getHex()); }, () => { const m = t.paperMat; m.map = lanternMaps.mapOff; m.color.setHex(0xffd8a4); m.emissive.setHex(0xe0823a); m.emissiveIntensity = 0.55; m.needsUpdate = true; }); // 크게 일렁였다가 조금 가라앉는다
+    };
   }
   // [토끼사냥] 시험판(window.__HUNT)에서만: 숲에 토끼 여섯. 한 마리씩 찾아 잡고, 돌아가고 싶을 때 손일로 넘어간다. 본 게임에는 아무 영향이 없다
   // 토끼마다 제 하루가 있다: 풀을 뜯고(고개 숙임) 고개를 들고, 몇 걸음 뛰어 옮긴다. 셋은 처음부터 있고 셋은 나중에 숲에서 나온다
