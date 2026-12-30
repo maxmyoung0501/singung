@@ -3,7 +3,6 @@
 <head><script>window.__LK=34;window.__OBJ=0;window.__HUNT=0;window.__LEARN=1;window.__CL=+(location.search.match(/cl=([0-5])/)||[0,4])[1]</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
   html, body {
@@ -10103,7 +10102,7 @@ pole([FX[0], FY[0] - 34], [FX[0] + 2, FY[1] + 36], 17); pole([FX[1], FY[0] - 36]
       if (patches) {
         const pos = [[0, 0.28, 0.08], [-0.42, -0.05, -0.1], [0.46, 0.14, 0.12], [-0.18, -0.34, 0.06], [0.24, -0.22, -0.08]];
         pos.slice(0, patches).forEach(([ang, yy, rot], i) => {
-          const pm = own(boxG(R * 0.42, R * 0.38, R * 0.05), i % 2 ? 0xf7f1e2 : 0xd5c9b0);
+          const pm = own(boxG(R * 0.42, R * 0.38, R * 0.05), i % 2 ? 0xd9c08c : 0xc2a670);
           const rad = R * Math.cos(yy * 0.9) * 1.01;
           pm.position.set(Math.sin(ang) * rad, yy * R * 0.95, Math.cos(ang) * rad);
           pm.rotation.set(0, ang, rot); g.add(pm);
@@ -10168,13 +10167,13 @@ pole([FX[0], FY[0] - 34], [FX[0] + 2, FY[1] + 36], 17); pole([FX[1], FY[0] - 36]
       S.g.add(g); return g;
     };
     const makeKite = () => {
-      const g = new THREE.Group();
-      const body = own(boxG(0.42, 0.56, 0.012), 0xebe0c8); g.add(body);
-      const hole = own(cylG(0.075, 0.075, 0.016, 16), 0x262422); hole.rotation.x = PI / 2; hole.position.set(0, 0.04, 0); g.add(hole);
-      const topB = own(boxG(0.42, 0.11, 0.014), 0x354a66); topB.position.set(0, 0.225, 0.002); g.add(topB);
-      const spV = own(cylG(0.007, 0.007, 0.58, 5), 0x5c4430); spV.position.z = -0.008; g.add(spV);
-      const spH = own(cylG(0.007, 0.007, 0.44, 5), 0x5c4430); spH.rotation.z = PI / 2; spH.position.set(0, 0.14, -0.008); g.add(spH);
-      [-0.12, 0.12].forEach(tx => { const tl = own(boxG(0.045, 0.34, 0.008), 0xb5301e); tl.position.set(tx, -0.44, -0.002); tl.rotation.z = tx * 0.4; g.add(tl); });
+      // 관문에 나오는 연과 같은 마름모꼴
+      const g = new THREE.Group(), q = [[0, 0.34], [0.3, 0.05], [0, -0.4], [-0.3, 0.05]];
+      g.add(own(new THREE.ExtrudeGeometry(new THREE.Shape(q.map(a => new THREE.Vector2(a[0], a[1]))), { depth: 0.01, bevelEnabled: false }), 0xf0dec0));
+      const mk = own(cylG(0.088, 0.088, 0.008, 18), 0xb5301e); mk.rotation.x = PI / 2; mk.position.z = 0.014; g.add(mk);
+      const spV = own(cylG(0.009, 0.009, 0.74, 5), 0x5c4430); spV.position.set(0, -0.03, -0.008); g.add(spV);
+      const spH = own(cylG(0.009, 0.009, 0.6, 5), 0x5c4430); spH.rotation.z = PI / 2; spH.position.set(0, 0.05, -0.008); g.add(spH);
+      [-0.06, 0.06].forEach(tx => { const tl = own(boxG(0.045, 0.34, 0.008), 0xb5301e); tl.position.set(tx, -0.54, 0); tl.rotation.z = tx * 2; g.add(tl); });
       return g;
     };
     const makeRipples = (x, z) => {
@@ -10227,13 +10226,13 @@ pole([FX[0], FY[0] - 34], [FX[0] + 2, FY[1] + 36], 17); pole([FX[1], FY[0] - 36]
         // c: 폐허 마을 + 돌로 메운 우물 + 주춧돌 네 개
         { env: "cliff", on: () => { only(false); ruined(); wellAndStones(-1.35, -5.4, 0.9, -6.4); P("man", "weary", -0.15, 0, -7.8, PI - 0.15, down); }, cam: k => [mv([0.45, 1.85, -1.1], [0.15, 1.65, -2.6], k), V3(-0.1, 0.65, -7.2), 46], say: T.c },
         // d: 그릇 든 노인 + 웅크린 사내 + 옆 땅의 활
-        { env: "cliff", on: () => { only(false); ruined(); P("man", "huddle", -0.5, 0, -7.2, 0.55); const bw = makeBowProp(); bw.position.set(-1.02, 0.04, -6.85); bw.rotation.set(PI / 2, 0.35, 0.25); S.g.add(bw); withBowl(P("old", "stand", 0.55, 0, -7.35, -0.75, { pose: { L: V3(0.1, 1.04, 0.38), R: V3(-0.1, 1.04, 0.38), pL: V3(0.6, -1, -0.3), pR: V3(-0.6, -1, -0.3) } })); }, cam: k => [mv([0.22, 1.45, -2.7], [0.08, 1.32, -3.2], k), V3(-0.08, 0.65, -7.2), 40], say: T.d },
+        { env: "cliff", on: () => { only(false); ruined(); P("man", "huddle", -0.5, 0, -7.2, 0.55); const bw = makeBowProp(); bw.position.set(-1.02, 0.04, -6.85); bw.rotation.set(PI / 2, 0.35, 0.25); S.g.add(bw); S.pA = P("old", "stand", 0.55, 0, -7.35, -0.75, BK); S.pD = withBowl(P("old", "stand", 0.55, 0, -7.35, -0.75, { pose: { L: V3(0.1, 1.04, 0.38), R: V3(-0.1, 1.04, 0.38), pL: V3(0.6, -1, -0.3), pR: V3(-0.6, -1, -0.3) } })); S.pD.visible = false; }, tick: () => { const w = S.j >= 2; S.pA.visible = !w; S.pD.visible = w; }, cam: k => [mv([0.22, 1.45, -2.7], [0.08, 1.32, -3.2], k), V3(-0.08, 0.65, -7.2), 40], say: T.d },
         // d2: 호수, 작은 한지 등을 들고 뒷모습으로 멀어지는 노인
         { env: "lake", on: () => { S.w = walker("old", 0.0, 5.4, PI); S.w.g.position.y = PY; const lt = makeLantern(0.11, 0, true); lt.position.set(-0.26, 0.68, 0.14); S.w.g.add(lt); S.lan = lt; }, cam: k => [mv([0.45, PY + 1.42, 8.6], [0.25, PY + 1.38, 8.1], k), V3(0, PY + 0.88, 2.0), 42], tick: (t, dt) => { S.w.step(t, dt * 0.42); if (S.lan) S.lan.rotation.z = Math.sin(t * 4.5) * 0.08; }, say: T.d2 },
         // e: 밤 처마, 기둥에 기댄 활과 화살통, 앞에 누운 사내
-        { env: "cliff", dim: 0.38, on: () => { only(false); makeEaves(0, -5.4); const bw = makeBowProp(); bw.position.set(1.02, 0.67, -5.22); bw.rotation.set(-0.18, -0.5, 0.16); S.g.add(bw); const qv = makeQuiver(); qv.position.set(0.86, 0, -5.18); qv.rotation.set(-0.15, 0.3, -0.18); S.g.add(qv); P("man", "lie", -0.25, 0, -4.4, -1.25); }, cam: k => [mv([0.15, 1.5, 0.5], [0.1, 1.4, 0.0], k), V3(0.05, 0.72, -4.9), 46], say: T.e },
+        { env: "cliff", dim: 0.38, night: 0.34, on: () => { only(false); makeEaves(0, -5.4); const bw = makeBowProp(); bw.position.set(1.02, 0.67, -5.22); bw.rotation.set(-0.18, -0.5, 0.16); S.g.add(bw); const qv = makeQuiver(); qv.position.set(0.86, 0, -5.18); qv.rotation.set(-0.15, 0.3, -0.18); S.g.add(qv); P("man", "lie", -0.25, 0, -4.4, -1.25); }, cam: k => [mv([0.15, 1.5, 0.5], [0.1, 1.4, 0.0], k), V3(0.05, 0.72, -4.9), 46], say: T.e },
         // f: 같은 처마, 바닥에 쓰러진 활을 허리 숙여 집는 사내 (둘째 글 시작에 북 한 번 크게)
-        { env: "cliff", dim: 0.38, on: () => { only(false); makeEaves(0, -5.4); const qv = makeQuiver(); qv.position.set(1.02, 0, -5.22); qv.rotation.set(-0.15, 0.3, -0.14); S.g.add(qv); const bw = makeBowProp(); bw.position.set(0.22, 0.2, -4.4); bw.rotation.set(PI / 2, 0.15, 0.85); S.g.add(bw); P("man", "weary", -0.05, 0, -4.85, 0.65, { pose: { hip: V3(0, 0.42, -0.12), up: V3(0, 1, 0.6), head: [0.5, 0, 0], L: V3(0.12, 0.3, 0.5), R: V3(-0.08, 0.2, 0.5) } }); }, cam: k => [mv([0.5, 1.2, -0.7], [0.4, 1.1, -1.1], k), V3(0.15, 0.4, -4.75), 40], say: T.f },
+        { env: "cliff", dim: 0.38, night: 0.34, on: () => { only(false); makeEaves(0, -5.4); const qv = makeQuiver(); qv.position.set(1.02, 0, -5.22); qv.rotation.set(-0.15, 0.3, -0.14); S.g.add(qv); const bw = makeBowProp(); bw.position.set(0.22, 0.2, -4.4); bw.rotation.set(PI / 2, 0.15, 0.85); S.g.add(bw); P("man", "weary", -0.05, 0, -4.85, 0.65, { pose: { hip: V3(0, 0.42, -0.12), up: V3(0, 1, 0.6), head: [0.5, 0, 0], L: V3(0.12, 0.3, 0.5), R: V3(-0.08, 0.2, 0.5) } }); }, cam: k => [mv([0.5, 1.2, -0.7], [0.4, 1.1, -1.1], k), V3(0.15, 0.4, -4.75), 40], say: T.f },
         // f2: 호수, 사내 draw 옆에서 가까이
         { env: "lake", on: () => { P("man", "draw", 0.0, PY, 4.6, PI / 2, { bow: 1 }); }, cam: k => [mv([-2.7, PY + 1.32, 4.1], [-2.4, PY + 1.34, 4.15], k), V3(0.0, PY + 1.12, 4.42), 36], say: T.f2 },
         // g: 호수, 사내 어깨 너머 물 건너 등불(0, 2.1, -12) — 등불 쪽으로 천천히 좁아짐
@@ -10243,7 +10242,7 @@ pole([FX[0], FY[0] - 34], [FX[0] + 2, FY[1] + 36], 17); pole([FX[1], FY[0] - 36]
       ] },
       { at: 4, shots: [
         // 4: 호수, 앉아 무릎에 등을 놓은 노인 + 옆에 선 사내
-        { env: "lake", on: () => { P("old", "sit", -0.35, PY, 4.8, PI - 0.45); const lt = makeLantern(0.15, 2, false); lt.position.set(-0.22, PY + 0.28, 4.52); lt.rotation.z = 0.28; S.g.add(lt); P("man", "stand", 0.48, PY, 4.65, PI + 0.55, down); }, cam: k => [mv([0.95, 1.55, 0.95], [0.75, 1.48, 1.3], k), V3(0.05, 0.93, 4.72), 43], say: T[4] }
+        { env: "lake", on: () => { P("old", "sit", -0.35, PY, 4.8, PI - 0.45); const lt = makeLantern(0.15, 2, false); lt.position.set(-0.22, PY + 0.28, 4.52); lt.rotation.set(0, PI + 0.45, 0.16, "YXZ"); S.g.add(lt); P("man", "stand", 0.48, PY, 4.65, PI + 0.55, down); }, cam: k => [mv([0.95, 1.55, 0.95], [0.75, 1.48, 1.3], k), V3(0.05, 0.93, 4.72), 43], say: T[4] }
       ] },
       { at: 6, shots: [
         // 6: 대숲, 노인 옆 매달린 박 + 서 있는 사내
@@ -10257,11 +10256,11 @@ pole([FX[0], FY[0] - 34], [FX[0] + 2, FY[1] + 36], 17); pole([FX[1], FY[0] - 36]
         // 16: 돌무더기 장면
         { env: "ruin", on: () => { cairn(-0.3, -5.7, 1); cairn(0.15, -6.0, 1.15); cairn(0.55, -5.7, 0.75); P("man", "weary", -0.8, 0, -4.4, PI - 0.4); P("old", "stand", 0.95, 0, -4.4, PI + 0.5, BK); }, cam: k => [mv([0.2, 1.8, 0.8], [0.1, 1.7, 0.3], k), V3(0.08, 0.75, -4.9), 42], say: T[16] },
         // 16b: 어둡게, 사내 혼자 draw 가까이
-        { env: "ruin", dim: 0.34, on: () => { P("man", "draw", 0.0, 0, -4.5, 0.35, { bow: 1 }); }, cam: k => [mv([0.55, 1.38, -2.55], [0.35, 1.36, -2.75], k), V3(0.12, 1.2, -4.5), 37], say: T["16b"] }
+        { env: "ruin", dim: 0.34, night: 0.34, on: () => { P("man", "draw", 0.0, 0, -4.5, 0.35, { bow: 1 }); }, cam: k => [mv([0.55, 1.38, -2.55], [0.35, 1.36, -2.75], k), V3(0.12, 1.2, -4.5), 37], say: T["16b"] }
       ] },
       { at: 21, shots: [
         // 21: 눈 관문, 활 없이 종이 덧댄 자국 5개 있는 걸린 등 앞에 선 사내
-        { env: "snow", on: () => { S.lp = makeLanternPost(0.35, 1.48, -4.55, 0.24, 5, true); P("man", "stand", -0.58, 0, -4.35, 1.15); }, cam: k => [mv([0.0, 1.5, 0.1], [0.05, 1.45, -0.5], k), V3(-0.05, 1.05, -4.48), 40], tick: t => { if (S.lp) S.lp.piv.rotation.z = Math.sin(t * 1.7) * 0.05; }, say: T[21] },
+        { env: "snow", night: 0.3, nightFrom: 3, snow: 1, on: () => { S.lp = makeLanternPost(0.35, 1.48, -4.55, 0.24, 5, true); P("man", "stand", -0.58, 0, -4.35, 1.15); }, cam: k => [mv([0.0, 1.5, 0.1], [0.05, 1.45, -0.5], k), V3(-0.05, 1.05, -4.48), 40], tick: t => { if (S.lp) S.lp.piv.rotation.z = Math.sin(t * 1.7) * 0.05; }, say: T[21] },
         // 21b: 밝은 아침, 누워 있는 사내
         { env: "cliff", on: () => { only(false); makeEaves(0, -5.4); P("man", "lie", -0.25, 0, -4.4, -1.25); }, cam: k => [mv([0.15, 1.5, 0.5], [0.1, 1.4, 0.0], k), V3(0.05, 0.72, -4.9), 46], say: T["21b"] }
       ] },
@@ -10305,7 +10304,7 @@ pole([FX[0], FY[0] - 34], [FX[0] + 2, FY[1] + 36], 17); pole([FX[1], FY[0] - 36]
       if (ep.titleOnly) { S.i = 0; S.t = 0; S.j = 0; S.lt = 0; S.title = 1; bowl(294, 0.08, 6); return; }
       play(0);
     };
-    const finish = () => { restoreLit(); const b = S.back, at = S.ep.at; if (at === "끝" && window.__LEARN) { begin({ at: "card", titleOnly: 1, shots: [] }, b); return; } S = null; document.body.classList.remove("crossing"); buildStage(b); if (at === "card") { delete seen.card; stageSelectBtn.click(); } };
+    const finish = () => { targetRoot.visible = true; restoreLit(); const b = S.back, at = S.ep.at; if (at === "끝" && window.__LEARN) { begin({ at: "card", titleOnly: 1, shots: [] }, b); return; } S = null; document.body.classList.remove("crossing"); buildStage(b); if (at === "card") { delete seen.card; stageSelectBtn.click(); } };
     window.__epDue = (id, from) => window.__noEp || window.__OBJ || window.__HUNT ? false : (id === 2 && from === 1 && !seen.title) || EP.some(q => (q.at === "끝" ? id === 1 && from === STAGES.length : q.at === id && id > from) && !seen[q.at]);
     const next = () => {
       if (S.title) return finish();
@@ -10315,7 +10314,7 @@ pole([FX[0], FY[0] - 34], [FX[0] + 2, FY[1] + 36], 17); pole([FX[1], FY[0] - 36]
       else finish();
     };
     const _bs = buildStage; buildStage = function (id) {
-      if (S && !inner) { restoreLit(); S = null; document.body.classList.remove("crossing"); }
+      if (S && !inner) { targetRoot.visible = true; restoreLit(); S = null; document.body.classList.remove("crossing"); }
       const from = state.stageId, over = !!cross && !!cross.building;
       if (!inner && state.frameCount > 0) pend = false;
       const r = _bs(id);
@@ -10331,11 +10330,12 @@ pole([FX[0], FY[0] - 34], [FX[0] + 2, FY[1] + 36], 17); pole([FX[1], FY[0] - 36]
     const _st = stepSim; stepSim = function (dt) {
       if (pend) { pend = false; if (!seen[1]) begin(EP[0], state.stageId); }
       if (want) begin(...want);
+      if (window.__LEARN && cross && cross.word) { cross.word = ""; cross.rate = Math.max(cross.rate, 1.7); } // 배움에서는 넘어갈 때 비유 글을 띄우지 않는다(이야기 글 규칙)
       _st(dt);
 
       if (!S) return;
       S.t += dt; S.lt += dt; state.phase = "story";
-      if (S.title) { if (S.t > 3.5) finish(); return; }
+      if (S.title) { targetRoot.visible = false; if (S.t > 3.5) finish(); return; }
       const sh = S.ep.shots[S.i];
       if (sh.tick) sh.tick(S.t, dt);
       if (S.shake && S.h) { const a = S.shake * 0.006; S.h.rotation.x = Math.sin(S.t * 31) * a * 0.6; S.h.rotation.z = Math.sin(S.t * 37 + 1) * a; }
@@ -10364,6 +10364,8 @@ pole([FX[0], FY[0] - 34], [FX[0] + 2, FY[1] + 36], 17); pole([FX[1], FY[0] - 36]
         if (t > 2.9) e = Math.max(e, (t - 2.9) / 0.6);
       } else {
         const sh = S.ep.shots[S.i], q = sh.say[S.j], last = S.j === sh.say.length - 1;
+        if (sh.snow) { x.fillStyle = "#3a3c44"; for (let i = 0; i < 70; i++) { const d = 0.5 + (i * 0.618) % 1, y = (i * 137.5 + t * 46 * d) % 800, sx = (i * 211.7 + Math.sin(t * 0.7 + i) * 16 + 540) % 540; x.globalAlpha = 0.34 + 0.3 * (d - 0.5); x.beginPath(); x.arc(sx, y, 1.6 + 2.2 * (d - 0.5), 0, 6.3); x.fill(); } x.globalAlpha = 1; } // 흰 종이에 묻히지 않게 눈을 먹빛으로
+        if (sh.night) { const f = sh.nightFrom, a = f === undefined || S.j > f ? 1 : S.j === f ? ez(S.lt / 1.2) : 0; x.fillStyle = `rgba(26,30,46,${sh.night * a})`; x.fillRect(0, 0, VW, VH); }
         const g = x.createLinearGradient(0, 660, 0, 960); g.addColorStop(0, `rgba(${BG},0)`); g.addColorStop(0.36, `rgba(${BG},.94)`); g.addColorStop(1, `rgba(${BG},.98)`);
         x.fillStyle = g; x.fillRect(0, 660, VW, 300);
         const a = ez((S.lt - 0.1) / 0.45), L = q[1].split("\n"), dy = L.length >= 3 ? -27 : 0;
