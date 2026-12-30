@@ -8465,9 +8465,9 @@ pole([FX[0], FY[0] - 34], [FX[0] + 2, FY[1] + 36], 17); pole([FX[1], FY[0] - 36]
     sit: { hip: v(0, 0.13, 0), up: v(0, 1, 0.1), head: [0.14, 0, 0], L: v(0.25, 0.3, 0.3), R: v(-0.25, 0.3, 0.3), pL: v(1, 0, -0.5), pR: v(-1, 0, -0.5), fL: v(-0.12, 0.07, 0.27), fR: v(0.12, 0.09, 0.36), kL: v(1, 0.25, 0.5), kR: v(-1, 0.25, 0.5), tL: -1.5, tR: 1.5 },
     huddle: { hip: v(0, 0.12, -0.08), up: v(0, 1, 0.34), head: [0.7, 0, 0], L: v(0.05, 0.42, 0.44), R: v(-0.05, 0.38, 0.45), pL: v(1, -0.3, 0), pR: v(-1, -0.3, 0), fL: v(0.12, 0.07, 0.36), fR: v(-0.12, 0.07, 0.36), kL: v(0.12, 1, 0.3), kR: v(-0.12, 1, 0.3) },
     carve: { hip: v(0, 0.13, 0), up: v(0, 1, 0.26), head: [0.5, 0, 0], L: v(0.17, 0.42, 0.42), R: v(-0.1, 0.44, 0.4), pL: v(1, -0.2, -0.3), pR: v(-1, -0.2, -0.3), fL: v(-0.12, 0.07, 0.27), fR: v(0.12, 0.09, 0.36), kL: v(1, 0.25, 0.5), kR: v(-1, 0.25, 0.5), tL: -1.5, tR: 1.5 },
-    lie: { hip: v(0, 0.098, 0), up: v(0, 0.06, -1), head: [-0.05, 0.5, 0], L: v(0.24, 0.1, 0.02), R: v(-0.06, 0.27, -0.2), pL: v(1, 0.2, 0), pR: v(-1, 0.3, 0), fL: v(0.12, 0.08, 0.86), fR: v(-0.1, 0.08, 0.8), kL: v(0.2, 1, 0), kR: v(-0.2, 1, 0), flat: 1 },
+    lie: { hip: v(0, 0.094, 0), up: v(0, 0.0, -1), head: [-0.12, 0.5, 0], L: v(0.24, 0.1, 0.02), R: v(-0.06, 0.27, -0.2), pL: v(1, 0.2, 0), pR: v(-1, 0.3, 0), fL: v(0.12, 0.08, 0.86), fR: v(-0.1, 0.08, 0.8), kL: v(0.2, 1, 0), kR: v(-0.2, 1, 0), flat: 1 },
     // 활쏘기: 몸은 옆으로 서고 왼팔은 곧게, 오른손은 턱 밑. 겨누는 쪽은 +X
-    draw: { hip: v(0, 0.88, 0), up: v(-0.03, 1, 0), head: [0, 1.35, 0], L: v(0.72, 1.4, 0.07), R: v(-0.07, 1.4, 0.16), pL: v(0, -1, -0.4), pR: v(-1, 0.25, -0.35), fL: v(0.25, 0.07, 0.03), fR: v(-0.25, 0.07, -0.02), kL: v(0.3, 0, 1), kR: v(-0.3, 0, 1), tL: 0.7, tR: -0.3 },
+    draw: { hip: v(0, 0.88, 0), up: v(-0.03, 1, 0), head: [0, 1.35, 0], L: v(0.72, 1.4, 0.07), R: v(-0.07, 1.4, 0.16), pL: v(0, -1, -0.4), pR: v(-1, 0.10, -0.02), fL: v(0.25, 0.07, 0.03), fR: v(-0.25, 0.07, -0.02), kL: v(0.3, 0, 1), kR: v(-0.3, 0, 1), tL: 0.7, tR: -0.3 },
     after: { hip: v(0, 0.88, 0), up: v(-0.03, 1, 0), head: [0, 1.35, 0], L: v(0.72, 1.38, 0.07), R: v(-0.62, 1.3, 0.05), pL: v(0, -1, -0.4), pR: v(-0.2, -1, -0.35), fL: v(0.25, 0.07, 0.03), fR: v(-0.25, 0.07, -0.02), kL: v(0.3, 0, 1), kR: v(-0.3, 0, 1), tL: 0.7, tR: -0.3 }
   };
   const walkPose = (u, tired) => { const S = Math.sin, a = u * Math.PI * 2, st = tired ? 0.2 : 0.27, f = q => { const s = S(q), c = Math.cos(q); return [Math.max(0, c) * (tired ? 0.05 : 0.09), s * st]; }, l = f(a), r = f(a + Math.PI), w = POSE.weary; return Object.assign({}, tired ? w : POSE.stand, { legIK: 0, clip: "walk" + (Math.round(u * 10) % 10), tired: tired ? 1 : 0, hip: v(0, 0.875 - 0.02 * Math.abs(S(a)), 0), head: [tired ? 0.5 : 0.1, 0, 0.03 * S(a)], fL: v(0.1, 0.07 + l[0], l[1]), fR: v(-0.1, 0.07 + r[0], r[1]), L: v(0.23, 0.76, (tired ? 0.16 : 0.08) - 0.13 * S(a)), R: v(-0.23, 0.76, (tired ? 0.16 : 0.08) + 0.13 * S(a)) }); };
@@ -8609,7 +8609,7 @@ DRESS.man = {
         if (ax > xElb + 0.075) return null; // 팔꿈치까지 덮어 뒤에서 볼 때 맨 팔꿈치가 드러나지 않게
       }
       const t = clamp((ax - xSh) / (xElb - xSh), 0, 1);
-      return 0.009 + 0.006 * t;
+      return (o.bow && pose === "draw" && b === "upperarm_r") ? 0.004 : 0.009 + 0.006 * t;
     }, W.top);
 
     // 2-2. 오른어깨(-X)에만 2단 어깨판 (torsoPt 어깨선에서 자연스럽게 이어져 팔에 낮게 얹힘)
@@ -8951,7 +8951,8 @@ DRESS.man = {
     }
 
     // 4-3. 허리 양옆 두정갑 치마갑(요갑) 2장: 몸에 밀착하고 아랫모서리를 둥글게 다듬음
-    [1, -1].forEach(s => {
+    // (뺌: 치마와 색이 같아 둥근 얼룩처럼 보였다. 다시 쓰려면 [1, -1])
+    [].forEach(s => {
       put(surf(8, 6, (u, v0) => {
         const vv = 1 - v0, uC = u * 2 - 1;
         // 아랫모서리가 각지지 않도록 폭과 길이를 둥글게 수렴
@@ -9358,6 +9359,14 @@ DRESS.man = {
         return sleeveThk(ax) + fray;
       }, W.top);
 
+      // 2-2. 두 손을 앞에 모을 때는 손을 맞은편 소매 속에 넣는다 (소매가 하나로 이어짐)
+      { const hL = D.bone("hand_l"), hR = D.bone("hand_r"), put = D.put, eL = D.aL.E, eR = D.aR.E, fw = D.fw, rt = D.rt, Q = D.Q, o = D.o, hv = p => p.isVector3 ? p : p.p || p.pos;
+        const HL = hv(hL), HR = hv(hR);
+        if (HL && HR && HL.distanceTo(HR) < 0.22 && Q.hip.y > 0.6 && !Q.flat && Q.gL < 0.43 && !o.bow) {
+          const a = eL.clone().lerp(HL, 0.55), b = eR.clone().lerp(HR, 0.55), m = HL.clone().add(HR).multiplyScalar(0.5).addScaledVector(fw, 0.028).add(v(0, -0.045, 0));
+          put(loft3([a, a.clone().lerp(m, 0.55), m, b.clone().lerp(m, 0.55), b], [[0.05, 0.046], [0.084, 0.066], [0.108, 0.078], [0.084, 0.066], [0.05, 0.046]], v(0, 1, 0), 14, 16, 1), W.top);
+          put(loft3([m.clone().addScaledVector(rt, 0.006), m.clone().addScaledVector(rt, -0.006)], [[0.112, 0.082], [0.112, 0.082]], v(0, 1, 0), 2, 16, 1), W.lapel);
+        } }
       // 해진 소매 끝단 띠 (팔목 바로 위, 먹회색 W.lapel)
       shell((x, y, z, b) => {
         if (!/^lowerarm/.test(b)) return null;
@@ -9686,9 +9695,9 @@ DRESS.man = {
 
       // 9. 깊은 골 땋은 머리 (목에서 0.05 더 바깥(-X)으로 돌아 어깨 끝 쪽을 넘어옴, 깊은 마디 골 10쌍 + 끝 붉은 끈)
       const torsoCaps = [
-        [sp1P, sp2P, 0.148],
-        [sp2P, sp3P, 0.158],
-        [sp3P, nkP,  0.095],
+        [sp1P, sp2P, 0.116],
+        [sp2P, sp3P, 0.124],
+        [sp3P, nkP,  0.080],
         [aR.A, aR.E, 0.068]
       ];
       const pushOutBody = (P, bias, pad) => {
@@ -9737,10 +9746,10 @@ DRESS.man = {
         const frontBias = fw.clone().multiplyScalar(0.86).addScaledVector(rt, -0.50).normalize();
         const neckHug = nkP.clone().addScaledVector(rt, -0.136).addScaledVector(fw, -0.050).addScaledVector(up, -0.012);
         const shOver = clavRP.clone().lerp(shRP, 0.88).addScaledVector(up, 0.068).addScaledVector(fw, 0.042).addScaledVector(rt, -0.015);
-        const chestU = sp3P.clone().addScaledVector(rt, -0.156).addScaledVector(fw, 0.148).add(v(0, 0.015, 0));
+        const chestU = sp3P.clone().addScaledVector(rt, -0.142).addScaledVector(fw, 0.118).add(v(0, 0.015, 0));
         const chestL = chestU.clone().add(v(0, -0.145, 0)).addScaledVector(rt, 0.008).addScaledVector(fw, 0.016);
         const belly = chestL.clone().add(v(0, -0.150, 0)).addScaledVector(rt, 0.012);
-        [chestU, chestL, belly].forEach(p => pushOutBody(p, frontBias, 0.024));
+        [chestU, chestL, belly].forEach(p => pushOutBody(p, frontBias, 0.018));
         bPts.push(napeRoot, napeTurn, neckHug, shOver, chestU, chestL, belly);
       }
 
@@ -9814,7 +9823,7 @@ DRESS.man = {
   // 몸매: 뼈마다 굵기 [좌우, 앞뒤] 배율과 뼈 사이 길이 배율
   const SHAPE = {
     man: { torso: [0.84, 0.86], arm: 0.73, fore: 0.84, hand: 0.94, waist: 1.09, thigh: 0.80, calf: 0.88, neck: 0.80, head: 0.97, shoulder: 0.87 },
-    old: { torso: [0.85, 0.86], arm: 0.69, fore: 0.80, hand: 0.98, waist: 1.15, thigh: 0.74, calf: 0.84, neck: 0.84, head: 0.98, shoulder: 0.85 }
+    old: { torso: [0.85, 0.86], arm: 0.69, fore: 0.80, hand: 0.98, waist: 1.20, thigh: 0.74, calf: 0.84, neck: 0.84, head: 0.98, shoulder: 0.80 }
   };
   const _slim = {}, slimOf = who => _slim[who] || (_slim[who] = (() => { // 굵기를 줄인 펼친 몸 + 법선
     const S = SHAPE[who] || SHAPE.man, m = meshOf("body"), P = new Float32Array(m.P.length), key = BODY.bones.map(n => /^(pelvis|spine)/.test(n) ? "torso" : /^clav/.test(n) ? "clav" : /^upperarm/.test(n) ? "arm" : /^lowerarm/.test(n) ? "fore" : /^(hand|index|middle|ring|pinky|thumb)/.test(n) ? "hand" : /^thigh/.test(n) ? "thigh" : /^(calf)/.test(n) ? "calf" : /^neck/.test(n) ? "neck" : n === "Head" ? "head" : "foot");
@@ -9888,7 +9897,7 @@ DRESS.man = {
   // 장면이 준 손발 자리를 사람다운 자세로 다듬는다
   const tune = (who, pose, Q, o) => {
     const w = Q._own, up = Q.hip.y > 0.6, own = p => { Q._own = Object.assign({}, Q._own, p); Object.assign(Q, p); };
-    if (up && w.L && w.R && Q.L.z < -0.1 && Q.R.z < -0.1) { own({ L: v(0.035, 1.06, 0.225), R: v(-0.035, 1.03, 0.2), pL: v(0.8, -1, -0.35), pR: v(-0.8, -1, -0.35) }); Object.assign(Q, { palmL: v(0, -0.2, -1), palmR: v(0, -0.2, -1), gL: 0.42, gR: 0.35, head: [0.1, Q.head[1], Q.head[2]] }); } // 두 손을 배 앞에 포갠다
+    if (up && w.L && w.R && Q.L.z < -0.1 && Q.R.z < -0.1) { own({ L: v(0.035, 1.06, 0.225), R: v(-0.035, 1.03, 0.2), pL: v(0.8, -1, -0.35), pR: v(-0.8, -1, -0.35) }); Object.assign(Q, { palmL: v(0, -0.2, -1), palmR: v(0, -0.2, -1), gL: 0.42, gR: 0.35, head: [Math.max(0.1, Q.head[0]), Q.head[1], Q.head[2]] }); } // 두 손을 배 앞에 포갠다
     else if (up && w.L && w.R && Q.L.z > 0.3 && Q.R.z > 0.3) { own({ L: v(0.1, 1.0, 0.38), R: v(-0.1, 1.0, 0.38) }); Q.head = [0.56, w.head ? w.head[1] : 0, 0]; if (!w.up) Q.up = v(0, 1, 0.12); Object.assign(Q, { palmL: v(-0.6, 1, 0), palmR: v(0.6, 1, 0), gL: 0.45, gR: 0.45 }); own({ L: w.L, R: w.R }); } // 두 손으로 건넨다: 앞으로 숙이고 앉은 이를 본다
     else if (w.hip && w.hip.y > 0.3 && w.hip.y < 0.55) Object.assign(Q, { fL: v(0.14, 0.07, 0.3), kL: v(0.25, 0.8, 1), fR: v(-0.13, 0.1, -0.44), kR: v(-0.12, -0.6, 1), tR: -0.05, gR: 0.3, gL: 0.35 }); // 한쪽 무릎을 꿇는다
     else if (pose === "stand" && who === "man" && !o.bow) { own({ L: v(0.205, 0.815, 0.045) }); Object.assign(Q, { pL: v(0.35, 0, -1), palmL: v(-1, 0, 0.1), gL: 0.5 }); }
@@ -9903,6 +9912,9 @@ DRESS.man = {
    
     const K = solve(who, Q), { up, rt, fw, aL, aR, legL, legR } = K, S = slimOf(who), B = S.m;
     const isSit = Q.hip.y < 0.55 && !Q.flat, isFlat = !!Q.flat, isCross = isSit && Q.hip.y < 0.25 && Math.abs(Q.kL.x - Q.kR.x) > 1.2;
+    // 발밑 짧은 그늘: 그림자가 발에서 떨어져 떠 보이는 것을 막는다
+    const ink = (x, z, a, b, ry) => { const g = new THREE.CircleGeometry(1, 18); g.rotateX(-Math.PI / 2); g.scale(a, 1, b); g.rotateY(ry); g.translate(x, 0.007, z); const m = new THREE.Mesh(g, pMat(0x100e0e)); m.userData.shade = 1; G.add(m); };
+    if (isFlat) ink(Q.hip.x + up.x * 0.14, Q.hip.z + up.z * 0.14, 0.19, 0.68, Math.atan2(up.x, up.z)); else if (!isCross) [[Q.fL, Q.tL], [Q.fR, Q.tR]].forEach(([f]) => { if (f.y < 0.1) ink(f.x + fw.x * 0.085, f.z + fw.z * 0.085, 0.075, 0.170, Math.atan2(fw.x, fw.z)); });
     const at = (y, x, z) => Q.hip.clone().addScaledVector(up, y).addScaledVector(rt, x || 0).addScaledVector(fw, z || 0);
     // shell(고르기, 색): 몸 겉면을 띄운 옷. 고르기(x,y,z,뼈이름) 는 띄울 두께를 돌려주거나, 옷이 없는 곳이면 null. 좌표는 펼친 몸 기준
     const main = K._main || S.main || (S.main = Array.from({ length: B.n }, (_, i) => BODY.bones[B.J[i * 3]]));
@@ -10886,7 +10898,7 @@ DRESS.man = {
         // c: 폐허 마을 + 돌로 메운 우물 + 주춧돌 네 개
         { env: "cliff", on: () => { only(false); ruined(); wellAndStones(-1.35, -5.4, 0.9, -6.4); P("man", "weary", -0.15, 0, -7.8, PI - 0.15, down); }, cam: k => [mv([0.45, 1.85, -1.1], [0.15, 1.65, -2.6], k), V3(-0.1, 0.65, -7.2), 46], say: T.c },
         // d: 그릇 든 노인 + 웅크린 사내 + 옆 땅의 활
-        { env: "cliff", on: () => { only(false); ruined(); P("man", "huddle", -0.5, 0, -7.2, 0.55); const bw = makeBowProp(); bw.position.set(-1.02, 0.04, -6.85); bw.rotation.set(PI / 2, 0.35, 0.25); S.g.add(bw); S.pA = P("old", "stand", 0.55, 0, -7.35, -0.75, BK); S.pD = withBowl(P("old", "stand", 0.55, 0, -7.35, -0.75, { pose: { L: V3(0.1, 1.04, 0.38), R: V3(-0.1, 1.04, 0.38), pL: V3(0.6, -1, -0.3), pR: V3(-0.6, -1, -0.3) } })); S.pD.visible = false; }, tick: () => { const w = S.j >= 2; S.pA.visible = !w; S.pD.visible = w; }, cam: k => [mv([0.22, 1.45, -2.7], [0.08, 1.32, -3.2], k), V3(-0.08, 0.65, -7.2), 40], say: T.d },
+        { env: "cliff", on: () => { only(false); ruined(); P("man", "huddle", -0.5, 0, -7.2, 0.55); const bw = makeBowProp(); bw.position.set(-1.02, 0.04, -6.85); bw.rotation.set(PI / 2, 0.35, 0.25); S.g.add(bw); S.pA = P("old", "stand", 0.55, 0, -7.35, -0.75, { pose: Object.assign({ head: [0.62, -0.38, 0] }, BK.pose) }); S.pD = withBowl(P("old", "stand", 0.55, 0, -7.35, -0.75, { pose: { L: V3(0.1, 1.04, 0.38), R: V3(-0.1, 1.04, 0.38), pL: V3(0.6, -1, -0.3), pR: V3(-0.6, -1, -0.3) } })); S.pD.visible = false; }, tick: () => { const w = S.j >= 2; S.pA.visible = !w; S.pD.visible = w; }, cam: k => [mv([0.22, 1.45, -2.7], [0.08, 1.32, -3.2], k), V3(-0.08, 0.65, -7.2), 40], say: T.d },
         // d2: 호수, 작은 한지 등을 들고 뒷모습으로 멀어지는 노인
         { env: "lake", on: () => { S.w = walker("old", 0.0, 5.4, PI); S.w.g.position.y = PY; const lt = makeLantern(0.11, 0, true); lt.position.set(-0.26, 0.68, 0.14); S.w.g.add(lt); S.lan = lt; }, cam: k => [mv([0.45, PY + 1.42, 8.6], [0.25, PY + 1.38, 8.1], k), V3(0, PY + 0.88, 2.0), 42], tick: (t, dt) => { S.w.step(t, dt * 0.42); if (S.lan) S.lan.rotation.z = Math.sin(t * 4.5) * 0.08; }, say: T.d2 },
         // e: 밤 처마, 기둥에 기댄 활과 화살통, 앞에 누운 사내
@@ -10896,13 +10908,13 @@ DRESS.man = {
         // f2: 호수, 사내 draw 옆에서 가까이
         { env: "lake", on: () => { P("man", "draw", 0.0, PY, 4.6, PI / 2, { bow: 1 }); }, cam: k => [mv([-2.7, PY + 1.32, 4.1], [-2.4, PY + 1.34, 4.15], k), V3(0.0, PY + 1.12, 4.42), 36], say: T.f2 },
         // g: 호수, 사내 어깨 너머 물 건너 등불(0, 2.1, -12) — 등불 쪽으로 천천히 좁아짐
-        { env: "lake", on: () => { P("man", "draw", -0.32, PY, 4.6, PI / 2, { bow: 1 }); S.lp = makeLanternPost(0, 2.1, -12, 0.42, 0, true); }, cam: k => [mv([0.12, PY + 1.62, 7.2], [0.12, PY + 1.6, 6.3], k), mv([-0.05, 1.65, -12], [0.0, 1.85, -12], k), mixN(44, 24, k)], tick: t => { if (S.lp) S.lp.piv.rotation.z = Math.sin(t * 1.9) * 0.06; }, say: T.g },
+        { env: "lake", on: () => { P("man", "draw", -0.42, PY, 4.6, 1.40, { bow: 1 }); S.lp = makeLanternPost(1.35, 2.1, -12, 0.42, 0, true); }, cam: k => [mv([0.75, PY + 1.6, 8.9], [0.7, PY + 1.58, 8.5], k), mv([-1.6, 1.3, -12], [-1.55, 1.35, -12], k), mixN(45, 43, k)], tick: t => { if (S.lp) S.lp.piv.rotation.z = Math.sin(t * 1.9) * 0.06; }, say: T.g },
         // h: 같은 호수, 화살이 못 미쳐 물에 떨어져 물결이 번지고 마지막 글에서 다시 draw
-        { env: "lake", on: () => { S.lp = makeLanternPost(0, 2.1, -12, 0.42, 0, true); S.pA = P("man", "after", -0.32, PY, 4.6, PI / 2, { bow: 1 }); S.pD = P("man", "draw", -0.32, PY, 4.6, PI / 2, { bow: 1 }); S.pD.visible = false; S.ar = makeArrowProp(); S.g.add(S.ar); S.rip = makeRipples(0.22, -6.8); }, cam: k => [mv([0.12, PY + 1.68, 7.2], [0.12, PY + 1.64, 6.9], k), V3(0.05, 1.25, -8.5), 42], tick: t => { if (S.lp) S.lp.piv.rotation.z = Math.sin(t * 1.9) * 0.06; const u = Math.min(1, t / 0.95); if (u < 1) { const z = mixN(3.2, -6.8, u), y = mixN(PY + 1.38, 0.02, u) + Math.sin(u * PI) * 0.72, x = mixN(-0.1, 0.22, u); S.ar.position.set(x, y, z); S.ar.lookAt(mixN(-0.1, 0.22, u + 0.05), mixN(PY + 1.38, 0.02, u + 0.05) + Math.sin((u + 0.05) * PI) * 0.72, mixN(3.2, -6.8, u + 0.05)); S.ar.visible = true; } else { S.ar.visible = false; S.rip(t - 0.95); } const drw = S.j >= 2; S.pA.visible = !drw; S.pD.visible = drw; }, say: T.h }
+        { env: "lake", on: () => { S.lp = makeLanternPost(1.35, 2.1, -12, 0.42, 0, true); S.pA = P("man", "after", -0.42, PY, 4.6, 1.40, { bow: 1 }); S.pD = P("man", "draw", -0.42, PY, 4.6, 1.40, { bow: 1 }); S.pD.visible = false; S.ar = makeArrowProp(); S.g.add(S.ar); S.rip = makeRipples(0.85, -6.8); }, cam: k => [mv([0.75, PY + 1.6, 8.7], [0.7, PY + 1.58, 8.5], k), V3(-1.9, 1.3, -8.5), 43], tick: t => { if (S.lp) S.lp.piv.rotation.z = Math.sin(t * 1.9) * 0.06; const u = Math.min(1, t / 0.95); if (u < 1) { const z = mixN(3.2, -6.8, u), y = mixN(PY + 1.38, 0.02, u) + Math.sin(u * PI) * 0.72, x = mixN(-0.1, 0.85, u); S.ar.position.set(x, y, z); S.ar.lookAt(mixN(-0.1, 0.85, u + 0.05), mixN(PY + 1.38, 0.02, u + 0.05) + Math.sin((u + 0.05) * PI) * 0.72, mixN(3.2, -6.8, u + 0.05)); S.ar.visible = true; } else { S.ar.visible = false; S.rip(t - 0.95); } const drw = S.j >= 2; S.pA.visible = !drw; S.pD.visible = drw; }, say: T.h }
       ] },
       { at: 4, shots: [
         // 4: 호수, 앉아 무릎에 등을 놓은 노인 + 옆에 선 사내
-        { env: "lake", on: () => { P("old", "sit", -0.35, PY, 4.8, PI - 0.45); const lt = makeLantern(0.15, 2, false); lt.position.set(-0.22, PY + 0.28, 4.52); lt.rotation.set(0, PI + 0.45, 0.16, "YXZ"); S.g.add(lt); P("man", "stand", 0.48, PY, 4.65, PI + 0.55, down); }, cam: k => [mv([0.95, 1.55, 0.95], [0.75, 1.48, 1.3], k), V3(0.05, 0.93, 4.72), 43], say: T[4] }
+        { env: "lake", on: () => { P("old", "sit", -0.35, PY, 4.8, PI - 0.45); const lt = makeLantern(0.15, 2, false); lt.position.set(-0.22, PY + 0.28, 4.52); lt.rotation.set(0, PI + 0.45, 0.16, "YXZ"); S.g.add(lt); P("man", "stand", 0.48, PY, 4.65, PI + 0.55, Object.assign({ pose: { head: [0.44, 0.5, 0] } }, down)); }, cam: k => [mv([0.95, 1.55, 0.95], [0.75, 1.48, 1.3], k), V3(0.05, 0.93, 4.72), 43], say: T[4] }
       ] },
       { at: 6, shots: [
         // 6: 대숲, 노인 옆 매달린 박 + 서 있는 사내
@@ -10926,7 +10938,7 @@ DRESS.man = {
       ] },
       { at: 26, shots: [
         // 26: 나루(ferry) 또는 호수, 둘이 서 있음
-        { env: "ferry", alt: "lake", on: () => { P("old", "stand", -0.42, PY, 4.85, PI - 0.55, BK); P("man", "stand", 0.42, PY, 4.65, PI + 0.55); }, cam: k => [mv([0.95, 1.6, 0.65], [0.75, 1.52, 1.05], k), V3(0, 0.95, 4.75), 40], say: T[26] }
+        { env: "ferry", alt: "lake", on: () => { P("old", "stand", -0.42, PY, 4.85, PI - 0.55, { pose: Object.assign({ head: [0.04, -0.5, 0] }, BK.pose) }); P("man", "stand", 0.42, PY, 4.65, PI + 0.55, { pose: { head: [0.04, 0.42, 0] } }); }, cam: k => [mv([0.95, 1.6, 0.65], [0.75, 1.52, 1.05], k), V3(0, 0.95, 4.75), 40], say: T[26] }
       ] },
       { at: "끝", shots: [
         { env: "lake", on: () => { P("man", "stand", 0.42, PY, 4.75, PI + 0.6, down); P("old", "stand", -0.42, PY, 4.8, PI - 0.6, BK); }, cam: k => [mv([-0.9, 1.6, 0.5], [-0.7, 1.5, 0.9], k), V3(0, 0.95, 4.8), 42], say: T.end },
