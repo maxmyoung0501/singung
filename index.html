@@ -6491,7 +6491,7 @@
     const snap = (r, g) => { const P = g.attributes.position; if (!r.old || r.old.length !== P.array.length) r.old = new Float32Array(P.array); else r.old.set(P.array); r.ver = P.version; r.geo = g; };
     const find = (o, bow, out, sh) => { // 바로 앞 화면과 견주어 빠르게 움직인 물체를 고른다
       if (!o.visible) return; if (o === bowGroup) bow = true;
-      if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.geometry.attributes.position && !Array.isArray(o.material) && !(o.material.transparent && !o.material.depthWrite)) {
+      if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.geometry.attributes.position && !o.geometry.morphAttributes.position && !Array.isArray(o.material) && !(o.material.transparent && !o.material.depthWrite)) {
         const g = o.geometry, P = g.attributes.position; let r = rec.get(o); if (!r) rec.set(o, r = { m: new THREE.Matrix4(), f: -9 });
         const moved = bow || !r.m.equals(o.matrixWorld), dyn = bow && r.old && (r.ver !== P.version || r.geo !== g) && r.old.length === P.array.length;
         if (moved && r.f === fno - 1 && sh > 0 && out.length < MAXM) {
