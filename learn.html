@@ -5519,9 +5519,9 @@
       void main(){ float d=texture2D(tD,v).r; vec3 p=vp(v); float dist=length(p); vec3 wp=(cW*vec4(p,1.)).xyz, dir=normalize(wp-uP); bool sky=d>.99995;
         float hr=texture2D(tC,v).a<.35?1.:0.; vec3 c=texture2D(tC,v).rgb;
         if(!sky){ vec2 e=vec2(1./540.,1./960.); vec3 r=vp(v+vec2(e.x,0.))-p,l=p-vp(v-vec2(e.x,0.)),t=vp(v+vec2(0.,e.y))-p,b=p-vp(v-vec2(0.,e.y)); vec3 N=normalize(cross(abs(r.z)<abs(l.z)?r:l,abs(t.z)<abs(b.z)?t:b));
-          vec3 wn=normalize((cW*vec4(N,0.)).xyz); vec3 alb=c/(dot(c,vec3(.33))+.12)*.5+.12; vec3 wl=vec3(0.); for(int i=0;i<10;i++){ if(L[i].w<=0.)continue; vec3 q=L[i].xyz-wp; float dd=dot(q,q),s=L[i].w; wl+=vec3(1.,.50,.18)*(.25+.75*max(dot(wn,normalize(q)),0.))*s*s/(dd+.5*s*s)*exp(-dd/(60.*s*s)); } c+=alb*wl*.42*lg*(1.-hr*.9); }
+          vec3 wn=normalize((cW*vec4(N,0.)).xyz); vec3 alb=c/(dot(c,vec3(.33))+.12)*.5+.12; vec3 wl=vec3(0.); for(int i=0;i<10;i++){ if(L[i].w<=0.)break; vec3 q=L[i].xyz-wp; float dd=dot(q,q),s=L[i].w; wl+=vec3(1.,.50,.18)*(.25+.75*max(dot(wn,normalize(q)),0.))*s*s/(dd+.5*s*s)*exp(-dd/(60.*s*s)); } c+=alb*wl*.42*lg*(1.-hr*.9); }
         float D=sky?170.:dist, y0=max(uP.y,0.), ry=dir.y; float k=abs(ry)<.0005?D*exp(-fk*y0):exp(-fk*y0)*(1.-exp(-fk*ry*D))/(fk*ry); k=max(k,0.); vec2 wq=wp.xz*.13+vec2(uT*.12,0.); float wis=sky?1.:.55+.9*(n2(wq)*.6+n2(wq*2.3+4.)*.4); float fa=1.-exp(-fd*k*wis*2.4-(sky?0.:D*fd*.22)); float mo=pow(max(dot(dir,uM),0.),7.); c=mix(c,mix(fc,mc,mo*.8),clamp(fa*(1.-hr*.62),0.,.97));
-        for(int i=0;i<10;i++){ if(L[i].w<=0.)continue; vec3 q=L[i].xyz-uP; float t=clamp(dot(q,dir),0.,D); float dd=length(q-dir*t); c+=vec3(1.,.5,.2)*(.012+fd*1.4)*lg*L[i].w*L[i].w/(dd*dd+.12*L[i].w)*(1.-fa*.7)*(1.-hr*.85)*step(length(q)-1.2,D); }
+        for(int i=0;i<10;i++){ if(L[i].w<=0.)break; vec3 q=L[i].xyz-uP; float t=clamp(dot(q,dir),0.,D); float dd=length(q-dir*t); c+=vec3(1.,.5,.2)*(.012+fd*1.4)*lg*L[i].w*L[i].w/(dd*dd+.12*L[i].w)*(1.-fa*.7)*(1.-hr*.85)*step(length(q)-1.2,D); }
         if(sh>0.&&uMs.z>0.){ vec2 q=v,st=(uMs.xy-v)/12.; float a=0.,j=h(gl_FragCoord.xy+3.); q+=st*j; for(int i=0;i<12;i++){ a+=step(.99995,texture2D(tD,clamp(q,.001,.999)).r)*(1.-float(i)/12.); q+=st; } a/=6.; float ds=length((uMs.xy-v)*vec2(.5625,1.)); c+=mc*a*sh*.42*exp(-ds*2.6); }
         float g=dot(c,vec3(.3,.59,.11)); c=mix(vec3(g),c,sat)*tint; gl_FragColor=vec4(c,texture2D(tC,v).a); }` });
     // 4) 마지막에 그림체를 바꾼다
@@ -5535,9 +5535,11 @@
       float rg(vec2 c,float f){float v=n(vec2(c.x*1.5,c.y*f)),b=n(c*vec2(.55,1.1)+7.3);return smoothstep(.63,.76,v)*smoothstep(.42,.60,b)*(.55+.45*n(c*vec2(9.,f*2.5)));} float rough(vec2 c,float z,float f){float L=log2(max(z,1.)/11.),i=floor(L),t=smoothstep(.3,.7,L-i);return mix(rg(c/exp2(i),f),rg(c/exp2(i+1.),f),t);}
       float hh(vec2 u){return smoothstep(.52,.74,1.-texture2D(tScene,clamp(u,.001,.999)).a);} vec3 P3(vec2 u){vec4 q=iP*vec4(u*2.-1.,texture2D(tD,u).r*2.-1.,1.);return q.xyz/q.w;}
       float oM(vec2 u){float a=texture2D(tScene,clamp(u,.001,.999)).a; return smoothstep(.48,.54,a)*(1.-smoothstep(.66,.72,a));}
-      void main(){ vec2 u=vUv; vec3 o;
+      void main(){ vec2 u=vUv; vec3 o=vec3(0.); float near=texelFetch(tM,ivec2(vUv*vec2(68.,120.)),0).r, ho=0.,oo=0.,hb=0.,ob=0.; // 물체 둘레(ho,oo)와 안쪽(hb,ob)
+        if(near>.5){ vec2 e=1./vec2(540.,960.); hb=hh(u)*2.; ob=oM(u)*2.; for(int i=0;i<16;i++){float a=float(i)*2.39996, r=sqrt((float(i)+.5)/16.); vec2 d=vec2(cos(a),sin(a))*r*e; ho+=hh(u+d*1.5); oo+=oM(u+d*1.25); if(i<6){hb+=hh(u+d*.9);ob+=oM(u+d*.9);} } ho/=16.; oo/=16.; hb=smoothstep(.3,.7,hb/8.); ob=smoothstep(.3,.7,ob/8.); }
+        if(hb<1.&&ob<1.)
         {
-        ivec2 px=ivec2(gl_FragCoord.xy); vec4 N1=texelFetch(tN,px,0),N2=texelFetch(tO,px,0); float near=texelFetch(tM,ivec2(vUv*vec2(68.,120.)),0).r; vec2 wb=(N1.rg-.5)*.0011; vec2 q=u+wb; float l=texture2D(tK,q).r,z=Z(q); bool s=sk(q); vec2 A=vec2(1.,1.7778); float pa=N1.b, gr=N1.a; vec3 pap=vec3(.872,.846,.790)*(.975+.035*gr)-(1.-pa)*.012; float o1=texture2D(tScene,q).a; bool gd=false; vec3 wq=vec3(0.);
+        ivec2 px=ivec2(gl_FragCoord.xy); vec4 N1=texelFetch(tN,px,0),N2=texelFetch(tO,px,0); vec2 wb=(N1.rg-.5)*.0011; vec2 q=u+wb; float l=texture2D(tK,q).r,z=Z(q); bool s=sk(q); vec2 A=vec2(1.,1.7778); float pa=N1.b, gr=N1.a; vec3 pap=vec3(.872,.846,.790)*(.975+.035*gr)-(1.-pa)*.012; float o1=texture2D(tScene,q).a; bool gd=false; vec3 wq=vec3(0.);
         float ink; if(s){ float md=length((u-uMs.xy)*vec2(1.,1.7778)); ink=.015+.26*exp(-pow(max(md-.075,0.)*6.5,1.2))*smoothstep(.069,.073,md)*(.45+.9*pa)+.05*smoothstep(.6,1.,u.y)*pa; ink*=smoothstep(.064,.069,md); float mt=1.-smoothstep(.52,.70,u.y); ink+=mt*(.30-smoothstep(.08,.26,l)*.30)*(.4+pa*.7); }
         else { float far=exp(-z*.017); ink=(1.-smoothstep(.02,.40,l))*(.34+.72*far)*(.80+.35*pa); ink=floor(ink*4.+.5+(pa-.5)*.7)/4.*.75+ink*.25; ink=ink<.30?ink*.45:mix(ink,smoothstep(.12,.88,ink),.7); ink*=1.-.55*exp(-pow((u.y-.50)*13.,2.)); vec2 e1=1./uDz,qs=(floor(q*uDz)+.5)*e1; vec3 p0=P3(qs),dx=P3(qs+vec2(e1.x,0.))-p0,dx2=p0-P3(qs-vec2(e1.x,0.)),dy=P3(qs+vec2(0.,e1.y))-p0,dy2=p0-P3(qs-vec2(0.,e1.y)); vec3 wn=normalize((cW*vec4(cross(abs(dx.z)<abs(dx2.z)?dx:dx2,abs(dy.z)<abs(dy2.z)?dy:dy2),0.)).xyz), wp=(cW*vec4(p0,1.)).xyz; float leaf=step(texture2D(tScene,q).a,.9); wq=wp; gd=abs(wn.y)>.6; float ro=abs(wn.y)>.6?rough(wp.xz,z,9.):rough(vec2(wp.y,wp.x+wp.z),z,17.)*.8; if(leaf<.5){ bool fl=abs(wn.y)>.6; float w0=fl?smoothstep(.20,.36,ink):smoothstep(.10,.30,ink); ink=mix(ink,ink*w0,fl?1.:.6); float w9=smoothstep(.2,.5,S(q).r-S(q).b), o9=texture2D(tScene,q).a; ink+=ro*(1.-w9*.85)*(1.+.7*step(.91,o9)*step(o9,.965))*(fl?.62+.3*ink:.95)*exp(-z*(fl?.016:.009)); } }
         float ed=max(edge(q,1.3),edge(q+.0012,2.2)*.7)*(.8+.45*N2.r)*exp(-z*.0045); float oa=texture2D(tScene,q).a, ob=step(.91,oa)*step(oa,.965), ik=step(.84,oa)*step(oa,.905), wt=step(.978,oa)*step(oa,.992); ink*=1.-wt*.5; if(ik>0.)ink=max(ink,ik*(.95-lu(S(q))*1.3)*(.55+.45*exp(-z*.012))*(.8+.35*N2.g)); ink=max(ink,ob*(.07+.05*pa)); if(ob>0.)ed=max(ed,ob*max(edge(q,1.5),edge(q+.0013,2.8)*.9)*(.7+.5*N2.r));
@@ -5545,8 +5547,8 @@
         float dry=smoothstep(.25,.62,gr+ink*.5); ink=max(ink*mix(.86,1.,dry),ed*.92); if(!s&&!gd&&o1>.99&&z<120.){ float ws=smoothstep(.40,.62,fb(wq.xy*vec2(.32,.42)+wq.z*.21+3.))*(1.-smoothstep(60.,120.,z)*.6); pap=mix(pap,vec3(.755,.59,.49),ws*.62); } // 산수화처럼 바위와 벽에 엷은 붉은 흙빛
         o=mix(pap,vec3(.045,.045,.06),clamp(ink,0.,.97)); vec3 sc=S(q); float wm=smoothstep(.16,.5,sc.r-sc.b)*(s?0.:1.)*smoothstep(.45,.8,lu(sc)+.2); wm*=(1.-wt*.6)*(1.-ik); o=mix(o,pap*vec3(.98,.55,.22)*(.85+.3*pa),wm*.42); o*=1.-.12*smoothstep(.35,.8,length(u-.5));
         }
-        if(texelFetch(tM,ivec2(vUv*vec2(68.,120.)),0).r>.5){ vec2 e=1./vec2(540.,960.); vec3 pp=vec3(.845,.815,.750)*(.975+.04*texelFetch(tO,ivec2(gl_FragCoord.xy),0).b); const vec4 K=vec4(1.15,.0,1.1,.95); // 선 굵기, 배경 옅게, 채도, 선 진하기
-          float ho=0.,oo=0.,hb=hh(u)*2.,ob=oM(u)*2.; for(int i=0;i<16;i++){float a=float(i)*2.39996, r=sqrt((float(i)+.5)/16.); vec2 d=vec2(cos(a),sin(a))*r*e; ho+=hh(u+d*(K.x+.35)); oo+=oM(u+d*(K.x+.1)); if(i<6){hb+=hh(u+d*.9);ob+=oM(u+d*.9);} } ho/=16.; oo/=16.; hb=smoothstep(.3,.7,hb/8.); ob=smoothstep(.3,.7,ob/8.);
+        if(near>.5){ vec3 pp=vec3(.845,.815,.750)*(.975+.04*texelFetch(tO,ivec2(gl_FragCoord.xy),0).b); const vec4 K=vec4(1.15,.0,1.1,.95); // 선 굵기, 배경 옅게, 채도, 선 진하기
+          
           vec3 inkc=vec3(.055,.05,.06); float zz=Z(u), ie=edge(u,.75)*step(zz,130.);
           { vec3 f=mix(S(u),pp,smoothstep(34.,90.,zz)*.22); f=mix(f,inkc,ie*(.72*(1.-smoothstep(40.,90.,zz)*.5))); o=mix(o,inkc,smoothstep(.03,.22,oo)*(1.-ob)*K.w); o=mix(o,f,ob); }
           vec3 hc=sat(ac(texture2D(tScene,u).rgb),K.z*1.02); hc=mix(hc,inkc,ie*step(.9,hh(u))*.6*(1.-smoothstep(25.,60.,zz)));
@@ -5600,7 +5602,7 @@
     };
     renderer.render = (s, c) => {
       if (s === scene && c === camera) pre();
-      if (s === bloomScene) { const rt = renderer.getRenderTarget(); LU.iP.value.copy(camera.projectionMatrixInverse); LU.cW.value.copy(camera.matrixWorld); LU.uP.value.copy(camera.position); LU.uM.value.copy(moonSprite.position).sub(camera.position).normalize(); _v.copy(moonSprite.position).project(camera); LU.uMs.value.set(_v.x * 0.5 + 0.5, _v.y * 0.5 + 0.5, _v.z < 1 && moonSprite.visible ? 1 : 0); renderer.setRenderTarget(lookRT); r9(lookScene, postOrthoCam); underlay(); renderer.setRenderTarget(rt); }
+      if (s === bloomScene) { const rt = renderer.getRenderTarget(); LU.iP.value.copy(camera.projectionMatrixInverse); LU.cW.value.copy(camera.matrixWorld); LU.uP.value.copy(camera.position); LU.uM.value.copy(moonSprite.position).sub(camera.position).normalize(); _v.copy(moonSprite.position).project(camera); LU.uMs.value.set(_v.x * 0.5 + 0.5, _v.y * 0.5 + 0.5, _v.z < 1 && moonSprite.visible ? 1 : 0); renderer.setRenderTarget(lookRT); r9(lookScene, postOrthoCam); underlay(); renderer.setRenderTarget(rt); return; }
       r9(s, c);
     };
     relight(); state.dpr = Math.min(state.dpr, 2); // 휴대폰 부담 줄이기
@@ -12610,16 +12612,17 @@ DRESS.man = {
   buildStage(Math.min(STAGES.length, state.unlockedStage || 1)); // 하던 자리에서 이어 한다
   renderFrame();
 
-  // 60fps 지키기: 최근 40장 가운데 넷 중 셋이 18.5ms 를 넘으면 그림 해상도를 한 단계 낮춘다(글씨 판은 그대로).
+  // 60fps 지키기: 최근 24장 가운데 넷 중 셋이 18.5ms 를 넘거나 두 번 잇따라 넉 장 넘게 20ms 를 넘으면(순간 끊김) 그림 해상도를 한 단계 낮춘다(글씨 판은 그대로).
   // 끝까지 낮춰도 빨라지지 않으면 기기가 화면 갱신을 묶어 둔 것이므로(절전 등) 처음 해상도로 되돌리고 그만둔다
-  const PACE = [1, 0.87, 0.75, 0.62, 0.5], pace = { i: 0, L: [], skip: 60, first: 0, off: false };
+  const PACE = [1, 0.87, 0.75, 0.62, 0.5], pace = { i: 0, L: [], skip: 30, first: 0, h: 0, off: false };
   function paceTick(ms) {
     if (pace.off || document.hidden || ms > 250) { pace.L.length = 0; return; }
     if (pace.skip > 0) { pace.skip--; return; }
-    pace.L.push(ms); if (pace.L.length < 40) return;
-    const L = pace.L.sort((a, b) => a - b), slow = L[10] > 18.5, mid = L[20]; pace.L = []; if (!slow) return;
+    pace.L.push(ms); if (pace.L.length < 24) return;
+    const L = pace.L.sort((a, b) => a - b), slow = L[6] > 18.5, mid = L[12], fit = slow ? PACE[pace.i] * Math.sqrt(15.5 / mid) + 0.03 : 1; pace.h = L[20] > 20 ? pace.h + 1 : 0; pace.L = [];
+    if (!slow && (pace.h < 2 || PACE[pace.i] <= 0.75)) return; pace.h = 0; // 장면을 불러오며 한 번 끊긴 것은 넘기고, 순간 끊김만으로는 0.75배 밑으로 내리지 않는다(그 밑은 계단이 보인다)
     if (!pace.i) pace.first = mid;
-    if (pace.i < PACE.length - 1 && state.dpr * PACE[pace.i + 1] >= 0.99) { pace.i++; pace.skip = 20; }
+    if (pace.i < PACE.length - 1 && state.dpr * PACE[pace.i + 1] >= 0.99) { do pace.i++; while (pace.i < PACE.length - 1 && PACE[pace.i] > fit && state.dpr * PACE[pace.i + 1] >= 0.99); pace.skip = 8; } // 느린 만큼 한 번에 여러 단계
     else if (mid > pace.first * 0.9) { pace.i = 0; pace.off = true; }
     else { pace.i = PACE.length - 1; pace.off = true; }
     if (!(pace.off && pace.i)) state.renderScale = PACE[pace.i];
