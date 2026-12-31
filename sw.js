@@ -1,5 +1,5 @@
 // 인터넷이 되면 새 판을, 3초 안에 안 오거나 끊기면 저장해 둔 판을 연다
-const C = "singung-v1", F = ["./", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-180.png"];
+const C = "singung-v2-65", F = ["./", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-180.png"];
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(F))); });
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith("singung-") && n !== C).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", e => {
