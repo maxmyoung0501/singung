@@ -1,10 +1,45 @@
-// 인터넷이 되면 새 판을, 3초 안에 안 오거나 끊기면 저장해 둔 판을 연다
-const C = "singung-v2-65", F = ["./", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-180.png"];
-self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(F))); });
-self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith("singung-") && n !== C).map(n => caches.delete(n)))).then(() => self.clients.claim())));
+const C = "singung-v3-65";
+const root = new URL("./", self.location);
+const files = ["./", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-180.png"];
+
+self.addEventListener("install", e => e.waitUntil((async () => {
+  const cache = await caches.open(C);
+  await cache.addAll(files.map(p => new Request(new URL(p, root), { cache: "reload" })));
+  await self.skipWaiting();
+})()));
+
+self.addEventListener("activate", e => e.waitUntil((async () => {
+  const keys = await caches.keys();
+  await Promise.all(keys.filter(k => k.startsWith("singung-") && k !== C).map(k => caches.delete(k)));
+  await self.clients.claim();
+})()));
+
 self.addEventListener("fetch", e => {
-  const u = new URL(e.request.url), root = new URL("./", self.location).pathname; if (e.request.method !== "GET" || u.origin !== location.origin) return;
-  const p = u.pathname === root || u.pathname === root + "index.html" ? "./" : u.pathname.slice(root.length); if (!F.includes(p)) return;
-  const net = fetch(e.request).then(r => { if (r.ok) { const k = r.clone(); return caches.open(C).then(c => c.put(p, k)).then(() => r, () => r); } return r; }); e.waitUntil(net.catch(() => { }));
-  e.respondWith((async () => { const old = await caches.match(p, { cacheName: C }); if (!old) return net; return Promise.race([net.catch(() => old), new Promise(r => setTimeout(() => r(old), 3000))]); })());
+  const u = new URL(e.request.url);
+  if (e.request.method !== "GET" || u.origin !== root.origin || !u.pathname.startsWith(root.pathname)) return;
+  const name = u.pathname.slice(root.pathname.length);
+  const key = !name || name === "index.html" ? "./" : name;
+  if (!files.includes(key)) return;
+
+  // 응답이 시작되면 바로 열고, 복사본은 다운로드가 끝날 때까지 따로 저장한다.
+  let saving;
+  const net = fetch(e.request, { cache: "no-cache" }).then(response => {
+    if (response.status === 200) {
+      const copy = response.clone();
+      saving = caches.open(C).then(cache => cache.put(key, copy));
+    }
+    return response;
+  });
+  e.waitUntil(net.then(() => saving).catch(() => {}));
+
+  // 8초 동안 응답이 없거나 연결이 끊기면 마지막으로 저장한 판을 연다.
+  e.respondWith((async () => {
+    let timer;
+    const timeout = new Promise(resolve => { timer = setTimeout(resolve, 8000); });
+    const response = await Promise.race([net.catch(() => null), timeout]);
+    clearTimeout(timer);
+    if (response && response.status < 500) return response;
+    const old = await caches.match(key, { cacheName: C }).catch(() => null);
+    return old || response || net;
+  })());
 });
