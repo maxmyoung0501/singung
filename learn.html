@@ -7576,12 +7576,33 @@ pole([FX[0], FY[0] - 34], [FX[0] + 2, FY[1] + 36], 17); pole([FX[1], FY[0] - 36]
     const headMat = (c, s, a = AL, far = 0) => HM[c + "_" + s + a + far] || (HM[c + "_" + s + a + far] = (() => { const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: "attribute vec3 sn; varying vec3 vN; varying float vP; void main(){ vN=sn; vec4 p=modelViewMatrix*vec4(position,1.); vP=-2.*p.z/(projectionMatrix[1][1]*960.); " + (far === 1 ? "p=modelViewMatrix*vec4(position+vec3(0.,sn.y,0.)*clamp((vP-.0008)*.42,0.,.0022),1.); " : "") + "gl_Position=projectionMatrix*p; }", fragmentShader: "varying vec3 vN; varying float vP; void main(){ float k=dot(normalize(vN)," + LIT + "), w=max(fwidth(k),.004); gl_FragColor=vec4(mix(" + glv(undo(s)) + "," + glv(undo(c)) + ",smoothstep(.10-w,.10+w,k))," + a + "); " + (far === 2 ? "gl_FragColor.rgb=mix(gl_FragColor.rgb," + glv(undo(0xb8a6a2)) + ",smoothstep(.0009,.0034,vP)*.85); " : "") + "}" }); m.color = new THREE.Color(c); m.userData = { lk: 1, ob: 1, person: 1, line: 1 }; return m; })());
     // 뒤집은 껍질 선: 겉면을 법선 쪽으로 부풀려 뒷면만 그린다. 가까이서는 1.7mm(얼굴 폭의 1.2%), 멀리서는 화면 1.5칸(960칸 기준) 아래로 가늘어지지 않는다
     const HULL = () => HM.hull || (HM.hull = (() => { const m = new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: "attribute vec3 hn; void main(){ vec4 p=modelViewMatrix*vec4(position,1.); vec3 n=normalize(normalMatrix*hn); float px=-2.*p.z/(projectionMatrix[1][1]*960.); p.xyz+=n*clamp(px*1.5,.0017,.014); gl_Position=projectionMatrix*p; }", fragmentShader: "void main(){ gl_FragColor=vec4(" + glv(undo(0x1e1a1c)) + "," + AL + "); }" }); m.color = new THREE.Color(0x1e1a1c); m.userData = { lk: 1, ob: 1, person: 1, line: 1 }; return m; })());
-    const headLoad = who => HC[who] || (HC[who] = NH[who].parts.map(p => { const a = i16(p.p), P = new Float32Array(a.length), g = new THREE.BufferGeometry(); for (let j = 0; j < a.length; j++) P[j] = a[j] * 0.00002; const f8 = s => { const b = i8(s), r = new Float32Array(b.length); for (let j = 0; j < b.length; j++) r[j] = b[j] / 127; return r; }, q = f8(p.q), h = p.h ? f8(p.h) : null; g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.setAttribute("sn", new THREE.BufferAttribute(q, 3)); if (h) g.setAttribute("hn", new THREE.BufferAttribute(h, 3)); g.setIndex(new THREE.BufferAttribute(u16(p.i), 1)); g.computeBoundingSphere(); g.boundingSphere.radius *= 1.1; return { g, P, q, h, m: headMat(p.c, p.s === undefined ? dim(p.c) : p.s, AL, p.far || 0), tail: p.path ? tailRig(p.path, P) : null }; }));
+    const headLoad = who => HC[who] || (HC[who] = NH[who].parts.map(p => { const a = i16(p.p), P = new Float32Array(a.length), g = new THREE.BufferGeometry(); for (let j = 0; j < a.length; j++) P[j] = a[j] * 0.00002; const f8 = s => { const b = i8(s), r = new Float32Array(b.length); for (let j = 0; j < b.length; j++) r[j] = b[j] / 127; return r; }, q = f8(p.q), h = p.h ? f8(p.h) : null; g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.setAttribute("sn", new THREE.BufferAttribute(q, 3)); if (h) g.setAttribute("hn", new THREE.BufferAttribute(h, 3)); g.setIndex(new THREE.BufferAttribute(u16(p.i), 1)); g.computeBoundingSphere(); g.boundingSphere.radius *= 1.1; return { g, P, q, h, m: who === "girl" && p.id === 5 ? headMat(p.n === "목" ? 0xefd6c0 : 0xe2bea8, 0xe2bea8) : headMat(p.c, p.s === undefined ? dim(p.c) : p.s, AL, p.far || 0), tail: p.path ? tailRig(p.path, P) : null }; }));
     // 꼬리(묶은 머리): 길을 13토막으로 나누고, 점마다 어느 토막의 어디에 달렸는지 적어 둔다
     const TN = 14, along = (C, u, o) => { const k = Math.min(TN - 2, Math.max(0, Math.floor(u))), t = u - k, a = C[Math.max(0, k - 1)], b = C[k], c = C[k + 1], d = C[Math.min(TN - 1, k + 2)], t2 = t * t, t3 = t2 * t; for (const q of ["x", "y", "z"]) o[q] = 0.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t2 + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t3); return o; };
     const tangent = (C, u, o) => { const k = Math.min(TN - 2, Math.max(0, Math.floor(u))), t = u - k, s = i => V().subVectors(C[Math.min(TN - 1, i + 1)], C[Math.max(0, i - 1)]).normalize(); return o.copy(s(k)).lerp(s(k + 1), t).normalize(); };
     const tailRig = (path, P) => { const w = path.map(p => V(p[0], p[1], p[2])), d = [0]; for (let i = 1; i < w.length; i++) d.push(d[i - 1] + w[i].distanceTo(w[i - 1])); const L = d[d.length - 1], C = []; for (let i = 0; i < TN; i++) { const x = L * i / (TN - 1); let k = 1; while (k < d.length - 1 && d[k] < x) k++; C.push(w[k - 1].clone().lerp(w[k], (x - d[k - 1]) / (d[k] - d[k - 1] || 1))); } const n = P.length / 3, U = new Float32Array(n), R = new Float32Array(TN), v = V(), e = V(), h = V(); for (let i = 0; i < n; i++) { v.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); let b = 9; for (let k = 0; k < TN - 1; k++) { e.subVectors(C[k + 1], C[k]); const t = Math.min(1, Math.max(0, h.subVectors(v, C[k]).dot(e) / e.lengthSq())), D = h.addScaledVector(e, -t).length(); if (D < b) { b = D; U[i] = k + t; } } const j = Math.round(U[i]); R[j] = Math.max(R[j], Math.min(b, 0.05)); } return { C, U, R, L: L / (TN - 1) }; };
     // 자세마다 휘기: 묶은 곳은 머리에 붙어 있고 나머지는 무게로 늘어지다가 등 겉(옷, 화살통)에 얹힌다. 몸 자리에서 풀고 머리 자리로 돌려 준다
+    // 딸의 짧은 다발은 끈에서 깃을 넘어 등판을 따라 내린다.
+    const girlTail = (rig, M, pos, L) => {
+      const inv = M.clone().invert(), a = rig.C[0].clone().applyMatrix4(M);
+      const back = [];
+      const cloth = L.cloth || (L.cloth = new Set(L.par.filter(p => p.id === 4 || p.id === 7).flatMap(p => Array.from(p.i))));
+      for (const j of cloth) {
+        const x = pos[j*3], y = pos[j*3+1], z = pos[j*3+2];
+        if (Math.abs(x-a.x) < .045 && y < a.y+.025 && y > a.y-.23 && z < a.z) back.push({ y, z });
+      }
+      // 각 높이에서 가장 뒤에 있는 천을 찾고, 깃에서 등으로 넘어가는 굴곡을 부드럽게 잇는다.
+      const C = [a];
+      for (let i=1; i<TN; i++) {
+        const t = i/(TN-1), y = a.y - t*rig.L*(TN-1)*.93;
+        let z = a.z;
+        for (const p of back) z = Math.min(z, p.z + .65*Math.abs(p.y-y));
+        C.push(V(a.x, y, z - .016 - .006*Math.sin(t*Math.PI)));
+      }
+      for (let r=0; r<6; r++) for (let i=1; i<TN-1; i++)
+        C[i].z = .5*C[i].z + .25*(C[i-1].z+C[i+1].z);
+      return C.map(p => p.applyMatrix4(inv));
+    };
     const hang = (rig, M, pos, nrm, T) => { const q = rig.C.map(p => p.clone().applyMatrix4(M)), a = q[0], len = rig.L, far = len * TN + 0.12, S = [], seen = new Uint8Array(pos.length / 3), v = V(), n = V(), lo = 0.012; for (const j of T) { const i = j / 3; if (seen[i]) continue; seen[i] = 1; if (Math.hypot(pos[j] - a.x, pos[j + 1] - a.y, pos[j + 2] - a.z) < far) S.push(j); }
       // 등 쪽(B)으로 가장 바깥에 있는 겉: 깃 틈으로 옷 속에 들어가지 않고 겉옷 위를 탄다
       const e = M.elements, B = V(-e[8], -e[9], -e[10]), ax = V(); for (const j of S) ax.add(v.set(pos[j], pos[j + 1], pos[j + 2])); ax.multiplyScalar(1 / (S.length || 1)).sub(a).normalize(); B.addScaledVector(ax, -B.dot(ax)).normalize(); const Y = V().crossVectors(ax, B), sb = S.map(j => (pos[j] * B.x + pos[j + 1] * B.y + pos[j + 2] * B.z)), sx = S.map(j => pos[j] * ax.x + pos[j + 1] * ax.y + pos[j + 2] * ax.z), sy = S.map(j => pos[j] * Y.x + pos[j + 1] * Y.y + pos[j + 2] * Y.z);
@@ -7594,7 +7615,7 @@ pole([FX[0], FY[0] - 34], [FX[0] + 2, FY[1] + 36], 17); pole([FX[1], FY[0] - 36]
     const r3 = q => q && q.isVector3 ? [q.x, q.y, q.z].map(a => +a.toFixed(3)) : q, flat = q => { const r = {}; Object.keys(q || {}).sort().forEach(k => { if (k !== "_own") r[k] = r3(q[k]); }); return r; };
     const sig = (who, pose, o) => [who, typeof pose === "string" ? pose : pose.clip, o.open || 0, o.bow ? 1 : 0, JSON.stringify(flat(o.pose))].join("|");
     const keyOf = (who, pose, o) => { const D = NB[base(who)]; return D && D.keys[sig(who, pose, o || {})]; };
-    const group = (who, L, pos, nrm, live, fit, noq) => { const g = new THREE.Group(), pa = new THREE.BufferAttribute(pos, 3), na = new THREE.BufferAttribute(nrm, 3), worn = (fit || NP.outfit) === "worn", R = Object.assign({}, recolor[who], worn ? fade[who] : tidy[who]); if (live) { pa.setUsage(THREE.DynamicDrawUsage); na.setUsage(THREE.DynamicDrawUsage); } const box = new THREE.Box3().setFromBufferAttribute(pa), sp = box.getBoundingSphere(new THREE.Sphere()); sp.radius *= 1.15; L.par.forEach(p => { if (p.o && p.o !== (worn ? 2 : 1) || R[p.c] === null || p.o === 1 && p.id === 8 && who === "man") return; const q = new THREE.BufferGeometry(); q.setAttribute("position", pa); q.setAttribute("normal", na); q.setIndex(p.a); q.boundingSphere = sp.clone(); const m = new THREE.Mesh(q, mat(R[p.c] || p.c, p.id, worn && who === "man" && (p.id === 4 || p.id === 9 || p.id === 10))); m.castShadow = true; m.userData.line = p.id; if (noq && m.userData.line === 12) m.visible = false; g.add(m); }); return { g, pa, na }; }; // noq: 화살통을 내려놓은 장면. 부위 12(통, 테, 화살, 메는 끈과 고리)를 모두 숨긴다
+    const group = (who, L, pos, nrm, live, fit, noq, skinLine) => { const g = new THREE.Group(), pa = new THREE.BufferAttribute(pos, 3), na = new THREE.BufferAttribute(nrm, 3), worn = (fit || NP.outfit) === "worn", R = Object.assign({}, recolor[who], worn ? fade[who] : tidy[who]); if (live) { pa.setUsage(THREE.DynamicDrawUsage); na.setUsage(THREE.DynamicDrawUsage); } const box = new THREE.Box3().setFromBufferAttribute(pa), sp = box.getBoundingSphere(new THREE.Sphere()); sp.radius *= 1.15; L.par.forEach(p => { if (p.o && p.o !== (worn ? 2 : 1) || R[p.c] === null || p.o === 1 && p.id === 8 && who === "man") return; const q = new THREE.BufferGeometry(); q.setAttribute("position", pa); q.setAttribute("normal", na); q.setIndex(p.a); q.boundingSphere = sp.clone(); const m = new THREE.Mesh(q, mat(R[p.c] || p.c, skinLine && p.id === 1 ? skinLine : p.id, worn && who === "man" && (p.id === 4 || p.id === 9 || p.id === 10))); m.castShadow = true; m.userData.line = p.id; if (noq && m.userData.line === 12) m.visible = false; g.add(m); }); return { g, pa, na }; }; // noq: 화살통을 내려놓은 장면. 부위 12(통, 테, 화살, 메는 끈과 고리)를 모두 숨긴다
     const at = (pos, i) => V(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]), hands = (pos, h) => ["aL", "aR"].reduce((r, k, i) => { const b = h + i * 6, H = at(pos, b); r[k] = { H, d: at(pos, b + 4).sub(H).normalize(), W: H.clone() }; return r; }, {});
     // 발밑 짧은 그늘: 발이 땅에서 떠 보이지 않게. 발이 들리면 줄어든다
     const shades = (g, D) => { const M = (D.sole || []).map(() => { const q = new THREE.CircleGeometry(1, 18); q.rotateX(-Math.PI / 2); const m = new THREE.Mesh(q, mat(0x100e0e)); g.add(m); return m; }); return pos => M.forEach((m, i) => { const a = D.sole[i][0] * 3, b = D.sole[i][1] * 3, h = Math.min(pos[a + 1], pos[b + 1]), k = Math.max(0, 1 - Math.max(0, h - 0.012) / 0.05), dx = pos[b] - pos[a], dz = pos[b + 2] - pos[a + 2]; m.visible = k > 0.05; m.position.set((pos[a] + pos[b]) / 2, 0.007, (pos[a + 2] + pos[b + 2]) / 2); m.rotation.y = Math.atan2(dx, dz); m.scale.set((0.062 + 0.012 * k) * k, 1, (Math.hypot(dx, dz) / 2 + 0.03) * k); }); };
@@ -7603,12 +7624,13 @@ pole([FX[0], FY[0] - 34], [FX[0] + 2, FY[1] + 36], 17); pole([FX[1], FY[0] - 36]
     const reach = (P, r, L) => { const no = new Uint8Array(L.D.n); const big = Math.max(...L.par.map(p => p.id ? 0 : p.i.length)); L.par.forEach(p => { if (p.id >= 1 && p.id <= 3 || !p.id && p.i.length < big) for (const i of p.i) no[i] = 1; }); if (L.face) { for (const i of L.face.i) no[i] = 1; for (let i = 0; i < 5; i++) no[L.D.face.f + i] = 1; } const S0 = r.from, d = r.hand.clone().sub(S0), len = d.length(), u = d.clone().normalize(), t = r.to.clone().sub(S0), Q = new THREE.Quaternion().setFromUnitVectors(u, t.clone().normalize()), I = new THREE.Quaternion(), q = new THREE.Quaternion(), v = V(), k = t.length() / len; for (let j = 0; j < P.length; j += 3) { v.set(P[j], P[j + 1], P[j + 2]).sub(S0); const a = v.dot(u) / len; if (a < 0.12 || no[j / 3] || P[j + 2] < 0.2 && P[j + 1] > S0.y + 0.07) continue; if (v.lengthSq() - a * a * len * len > r.rad * r.rad) continue; const w = Math.min(1, (a - 0.12) / 0.4), e = w * w * (3 - 2 * w); q.copy(I).slerp(Q, e); v.applyQuaternion(q).multiplyScalar(1 + (k - 1) * e).add(S0); P[j] = v.x; P[j + 1] = v.y; P[j + 2] = v.z; } };
     const make = (who, pose, o) => {
       o = o || {}; const b = base(who), L = load(b, o), k = keyOf(who, pose, o), cl = L.D.clips[k], n3 = L.n3, s = L.D.scale, o0 = cl.at * n3, bp = new Float32Array(n3), nr = L.geo[k] || new Float32Array(n3); for (let j = 0; j < n3; j++) bp[j] = L.P[o0 + j] * s;
+      if (b === "old" && window.__oldCollar) window.__oldCollar(bp, L);
       if (o.reach) reach(bp, o.reach, L);
       if (!L.geo[k]) { normals(bp, nr, L.T); face(L, bp, nr); L.geo[k] = nr; }
-      const pos = bp.slice(), A = group(who, L, pos, nr, true, o.outfit, o.noq), G = A.g, stout = who === "old" && /^stand/.test(k), hd = headOn(b, L, o.adultDaughter ? V(0.91, 0.97, 0.94) : stout ? V(0.97, 1.03, 0.97) : null), h = hands(bp, L.D.hand), t0 = count++ * 1.37, low = /lie/.test(k), bw = L.bw;
+      const pos = bp.slice(), A = group(who, L, pos, nr, true, o.outfit, o.noq, o.skinLine), G = A.g, stout = who === "old" && /^stand/.test(k), hd = headOn(b, L, o.adultDaughter ? V(0.91, 0.97, 0.94) : stout ? V(0.97, 1.03, 0.97) : null), h = hands(bp, L.D.hand), t0 = count++ * 1.37, low = /lie/.test(k), bw = L.bw;
       // 숨쉬기: 가슴과 어깨가 아주 조금 오르내린다. 화면에 그려질 때만 계산한다
       if (!o.crowd) { let last = -1; G.children[0].onBeforeRender = () => { const t = performance.now() / 1000; if (t - last < 0.015) return; last = t; const u = Math.sin((t + t0) * 1.55), up = (low ? 0.0035 : 0.0050) * (u + 0.25 * u * u), sw = low ? 0 : 0.0035 * Math.sin((t + t0) * 0.62); for (let i = 0, j = 0; j < n3; i++, j += 3) { const w = bw[i] / 255; if (!w) continue; pos[j] = bp[j] + sw * w; pos[j + 1] = bp[j + 1] + up * w; } A.pa.needsUpdate = true; if (hd) hd.put(pos); }; }
-      if (hd) { hd.put(pos); if (hd.rigs.length) { const M = frameOf(bp, L.face.o, new THREE.Matrix4()); hd.tail(L.hang[k] || (L.hang[k] = hd.hang(r => hang(r, M, bp, nr, L.T)))); } G.add(...hd.ms); }
+      if (hd) { hd.put(pos); if (hd.rigs.length) { const M = frameOf(bp, L.face.o, new THREE.Matrix4()); hd.tail(L.hang[k] || (L.hang[k] = hd.hang(r => b === "girl" ? girlTail(r, M, bp, L) : hang(r, M, bp, nr, L.T)))); } G.add(...hd.ms); }
       shades(G, L.D)(bp); if (who === "old" && /^stand/.test(k)) G.scale.set(1.12, 1.045, 1.12); // 노인: 서 있을 때 품과 키를 조금 키워 무게가 있게
       G.userData = { aL: h.aL, aR: h.aR, H: null, at: (y, x, z) => V(x || 0, 0.9 + y, z || 0) };
       return G;
@@ -7616,8 +7638,8 @@ pole([FX[0], FY[0] - 34], [FX[0] + 2, FY[1] + 36], 17); pole([FX[1], FY[0] - 36]
     // 걷기: 16장 사이를 매 화면 곡선으로 잇는다. 나아가는 거리는 디딘 발에 맞춘다(미끄러지지 않게)
     const walker = (who, x, z, ry, o, bowOf) => {
       const D = NB[who], cl = D && D.clips.walk; if (!cl) return null; const L = load(who, o), n3 = L.n3, F = cl.frames, p = L.P, pos = new Float32Array(n3), nr = new Float32Array(n3), KS = { man: 0.86, old: 0.72, girl: 1.28 }[who] || 0.86; let t = 0, last = null;
-      const put = () => { const u = (t % cl.dur) / cl.dur * F, f = Math.floor(u) % F, k = u - Math.floor(u), k2 = k * k, k3 = k2 * k, s = D.scale / 2, a = s * (-k + 2 * k2 - k3), b = s * (2 - 5 * k2 + 3 * k3), c = s * (k + 4 * k2 - 3 * k3), d = s * (k3 - k2), O = i => (cl.at + (i + F) % F) * n3, A = O(f - 1), B = O(f), E = O(f + 1), G = O(f + 2); for (let j = 0; j < n3; j++) pos[j] = p[A + j] * a + p[B + j] * b + p[E + j] * c + p[G + j] * d; normals(pos, nr, L.T); face(L, pos, nr); if (hd) { hd.put(pos); if (hang16) { const e = hang16[f], g = hang16[(f + 1) % F]; hd.tail(e.map((C, i) => C.map((p, j) => p.clone().lerp(g[i][j], k)))); } } };
-      const hd = headOn(who, L, null); let hang16 = null; if (hd && hd.rigs.length) { hang16 = L.hang.walk; if (!hang16) { const all = []; for (let f = 0; f < F; f++) { const o0 = (cl.at + f) * n3; for (let j = 0; j < n3; j++) pos[j] = p[o0 + j] * D.scale; normals(pos, nr, L.T); const M = frameOf(pos, L.face.o, new THREE.Matrix4()); all.push(hd.hang(r => hang(r, M, pos, nr, L.T))); } L.hang.walk = hang16 = all.map((c, f) => c.map((C, i) => C.map((q, j) => q.clone().multiplyScalar(2).add(all[(f + 1) % F][i][j]).add(all[(f + F - 1) % F][i][j]).multiplyScalar(0.25)))); } }
+      const put = () => { const u = (t % cl.dur) / cl.dur * F, f = Math.floor(u) % F, k = u - Math.floor(u), k2 = k * k, k3 = k2 * k, s = D.scale / 2, a = s * (-k + 2 * k2 - k3), b = s * (2 - 5 * k2 + 3 * k3), c = s * (k + 4 * k2 - 3 * k3), d = s * (k3 - k2), O = i => (cl.at + (i + F) % F) * n3, A = O(f - 1), B = O(f), E = O(f + 1), G = O(f + 2); for (let j = 0; j < n3; j++) pos[j] = p[A + j] * a + p[B + j] * b + p[E + j] * c + p[G + j] * d; if (who === "old" && window.__oldCollar) window.__oldCollar(pos, L); normals(pos, nr, L.T); face(L, pos, nr); if (hd) { hd.put(pos); if (hang16) { const e = hang16[f], g = hang16[(f + 1) % F]; hd.tail(e.map((C, i) => C.map((p, j) => p.clone().lerp(g[i][j], k)))); } } };
+      const hd = headOn(who, L, null); let hang16 = null; if (hd && hd.rigs.length) { hang16 = L.hang.walk; if (!hang16) { const all = []; for (let f = 0; f < F; f++) { const o0 = (cl.at + f) * n3; for (let j = 0; j < n3; j++) pos[j] = p[o0 + j] * D.scale; if (who === "old" && window.__oldCollar) window.__oldCollar(pos, L); normals(pos, nr, L.T); const M = frameOf(pos, L.face.o, new THREE.Matrix4()); all.push(hd.hang(r => who === "girl" ? girlTail(r, M, pos, L) : hang(r, M, pos, nr, L.T))); } L.hang.walk = hang16 = all.map((c, f) => c.map((C, i) => C.map((q, j) => q.clone().multiplyScalar(2).add(all[(f + 1) % F][i][j]).add(all[(f + F - 1) % F][i][j]).multiplyScalar(0.25)))); } }
       put(); const A = group(who, L, pos, nr, true, o && o.outfit, o && o.noq), g = new THREE.Group(), sh = shades(g, D); g.add(A.g); if (hd) g.add(...hd.ms); sh(pos); const bow = o && o.bow && bowOf ? bowOf() : null, X = V(), Y = V(), Z = V(), H = V(), M = new THREE.Matrix4(); if (bow) { bow.matrixAutoUpdate = false; g.add(bow); }
       const hold = () => { if (!bow) return; const h = D.hand * 3; H.set(pos[h], pos[h + 1], pos[h + 2]); if (o.aim) { Z.copy(o.aim).normalize(); Y.copy(o.bowUp || Y.set(0, 1, 0)); Y.addScaledVector(Z, -Y.dot(Z)).normalize(); X.crossVectors(Y, Z); M.makeBasis(X, Y, Z).setPosition(H); bow.matrix.copy(M); return; } // 장면이 활의 방향을 정했으면 그대로 든다(뒤에서도 휜 모양이 보이게)
         Y.set(pos[h + 9], pos[h + 10], pos[h + 11]).sub(H).normalize().multiplyScalar(0.25).add(X.set(-0.42, -0.45, 0.85)).normalize(); Z.set(0, -1, 0); X.crossVectors(Y, Z).normalize(); Z.crossVectors(X, Y); M.makeBasis(X, Y, Z).setPosition(H); bow.matrix.copy(M); };
@@ -7626,6 +7648,43 @@ pole([FX[0], FY[0] - 34], [FX[0] + 2, FY[1] + 36], 17); pole([FX[1], FY[0] - 36]
     };
     NP.has = (who, pose, o) => !!keyOf(who, pose, o); NP.make = make; NP.walker = walker; return NP;
   })();
+  // 노인 속깃 두 폭. 목 뒤에서 여밈까지는 머리의 국소 좌표로 감싸고, 앞단은 몸의 자세를 따른다.
+  window.__oldCollar = (pos, L) => {
+    const strip = L.par.find(p => p.c === 0xcfc8ba && p.id === 7);
+    if (!strip || strip.i.length !== 152 * 3 || !L.face) return;
+    const start = strip.i[0] * 3, f = L.face.o;
+    const point = i => new THREE.Vector3().fromArray(pos, i);
+    const o = point(f), y = point(f + 6).sub(o).normalize(), x = y.clone().cross(point(f + 9).sub(o)).normalize();
+    const z = x.clone().cross(y), inner = new THREE.Vector3();
+    // 옛 목 뒷살이 동정 위로 솟지 않게 눌러 넣는다. 손은 건드리지 않는다.
+    const skin = L.par.find(p => p.c === 0xd0b096 && p.id === 1);
+    if (skin) {
+      const neck = L.oldNeck || (L.oldNeck = [...new Set(skin.i)].filter(i => {
+        const base = L.D.clips.stand4.at * L.n3, offset = base + 3 * i;
+        return Math.abs(L.P[offset] - L.P[base + f]) * L.D.scale < 0.16 &&
+          Math.abs(L.P[offset + 1] - L.P[base + f + 1]) * L.D.scale < 0.18;
+      }));
+      for (const n of neck) {
+        const q = point(n * 3).sub(o);
+        const t = THREE.MathUtils.smoothstep(q.dot(y), -0.18, -0.09) * (1 - THREE.MathUtils.smoothstep(q.dot(z), 0.01, 0.065));
+        q.lerp(inner.copy(y).multiplyScalar(-0.14).addScaledVector(z, 0.025), t).add(o).toArray(pos, n * 3);
+      }
+    }
+    for (let side = 0; side < 2; side++) {
+      const sign = side ? 1 : -1;
+      for (let j = 0; j < 13; j++) {
+        const i = start + (side * 20 + j) * 9, a = Math.min(j, 10) * 0.235;
+        const h = 0.056 + 0.072 * (j / 10) ** 2;
+        const depth = 0.018 + Math.min(0.024, (h - 0.055) * 0.50);
+        const from = i + 6 * side, to = i + 6 * (1 - side);
+        inner.copy(o).addScaledVector(x, sign * 0.049 * Math.sin(a)).addScaledVector(y, -h).addScaledVector(z, depth - 0.051 * Math.cos(a));
+        if (j > 9) inner.lerp(point(from), (j - 9) / 4);
+        inner.toArray(pos, from);
+        const edge = point(to);
+        inner.lerp(edge, 0.49).addScaledVector(y, (j < 8 ? 0.012 : 0.004)).toArray(pos, i + 3);
+      }
+    }
+  };
   // [사람] 뼈대부터 세우는 사람. 어깨-팔꿈치-손, 골반-무릎-발을 길이가 정해진 뼈로 풀고(ik) 그 위에 옷을 입힌다
   // 팔은 소매까지 한 덩어리다. 앞은 +Z, 발바닥 y=0, 키 약 1.7. 자세는 POSE 에, 옷과 머리는 WHO 에 있다
   const PM = {}, pMat = c => PM[c] || (PM[c] = new THREE.MeshStandardMaterial({ color: c, roughness: 1, side: THREE.DoubleSide }));
@@ -12615,10 +12674,11 @@ DRESS.man = {
             open: 1,
             pose: { hip: V3(0, 0.78, 0), up: V3(0, 1, 0.22), head: [0.34, 0.12, 0], L: V3(0.08, 0.90, 0.56), R: V3(-0.22, 0.74, 0.14) }
           });
-          S.kA = kid("stand", 0.50, 0, -4.65, -1.22, {
+          S.kA = kid("stand", 0.51, 0, -4.61, -1.22, {
             pose: { head: [-0.08, 0.35, 0], palmL: V3(-1, 0, 0.1), L: V3(0.225, 0.87, 0.05), R: V3(-0.06, 1.16, 0.23), pL: V3(0.8, -0.8, -0.3), pR: V3(-0.8, -0.9, -0.3), gL: 0.6, gR: 0.5 }
           });
-          S.kB = kid("stand", 0.50, 0, -4.65, -1.22, {
+          S.kB = kid("stand", 0.51, 0, -4.61, -1.22, {
+            skinLine: 11, // 맞잡은 손이 한 덩어리로 보이지 않도록 아버지와 다른 먹선 번호를 쓴다.
             open: -1,
             pose: { head: [-0.30, -0.25, 0], L: V3(0.225, 0.87, 0.05), pL: V3(0.4, 0, -1), palmL: V3(-1, 0, 0.1), gL: 0.4, R: V3(-0.01, 1.42, 0.49), pR: V3(-0.6, -0.9, -0.2), gR: 0.45 }
           });
@@ -14087,7 +14147,8 @@ DRESS.man = {
             makeHomeWithDoor(0.35, -8.4);
             P("man", "stand", -0.78, 0, -4.8, 1.18, down);
             const dg = daughter("stand", 0.42, 0, -5.2, -0.85, kidLan);
-            holdBowL(dg);
+            // 손잡이를 축으로 활채와 시위가 얼굴 바깥에 보이게 한다.
+            holdBowL(dg).rotation.set(0, -0.67, -0.36, "YZX");
             S.lan = holdLan(dg, 0.105);
           }, cam: k => [mv([-0.15, 1.38, -1.6], [0.05, 1.34, -2.25], k), V3(0.18, 1.18, -5.15), 36], tick: t => {
             if (S.lan) S.lan.rotation.z = Math.sin(t * 1.9) * 0.04;
