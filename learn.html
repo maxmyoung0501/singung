@@ -357,9 +357,9 @@
   // 노인의 귀띔 두루마리 9종 (두 줄 이내 자연스러운 끊김 + 먹빛 시범)
   // ============================================================================
   const LESSONS = {
-    1: { tag: "당기고 겨누기", text: "아래로 당겨 시위를 채운 뒤,\n겨눌 쪽으로 손을 움직여 놓게.", demo: "pull" },
+    1: { tag: "당기고 겨누기", text: "아래로 당겨 시위를 채운 뒤,\n위아래로 활을 기울여 놓게.", demo: "pull" },
     2: { tag: "거리와 낙차", text: "멀수록 화살은 아래로 가라앉네.\n오십 보 너머는 표적 위를 겨누게.", demo: "drop" },
-    3: { tag: "관통", text: "당기기 전에 두 바퀴를 감아 보게.\n점선이 붉어지면 나무를 뚫네.", demo: "pierce" },
+    3: { tag: "관통", text: "당기기 전에 두 바퀴를 감아 보게.\n나무를 뚫고 지나가네.", demo: "pierce" },
     4: { tag: "바람", text: "바람에 깃발이 휘날리는 쪽을 보고\n바람이 불어오는 쪽을 겨누게.", demo: "wind" },
     5: { tag: "휘는 화살", text: "한 손가락을 화면에 댄 채,\n시위를 당긴 손가락을 옆으로 빼게.", demo: "two" },
     6: { tag: "담 너머 치기", text: "곧은 길이 막히면 반대로도 감아 보게.\n어느 쪽이 열려 있는지 먼저 살피게.", demo: "windL" },
@@ -369,11 +369,11 @@
     10: { tag: "흔들리는 표적", text: "흔들리는 것은 끝에서 잠시 멎네.\n멎는 자리를 미리 겨누고 기다리게.", demo: "sway" }
   };
   if (window.__LEARN) {
-    LESSONS[1].text = "아래로 당겨 활줄을 채운 뒤,\n겨눌 쪽으로 손을 움직여 놓게."; LESSONS[5].text = "한 손가락을 화면에 댄 채,\n활줄을 당긴 손가락을 옆으로 빼게.";
-    LESSONS[3].text = "당기기 전에 손가락을 두 바퀴 돌리게.\n점선이 붉어지면 뚫을 수 있네."; LESSONS[9].tag = "한 손일 때 · 돌려서 휘기"; LESSONS[9].text = "손가락 하나로도 휠 수 있네. 한 바퀴 돌리고,\n잠깐 멈췄다가, 아래로 당기게.";
+    LESSONS[1].text = "아래로 당겨 활줄을 채운 뒤,\n위아래로 활을 기울여 놓게."; LESSONS[5].text = "한 손가락을 화면에 댄 채,\n활줄을 당긴 손가락을 옆으로 빼게.";
+    LESSONS[3].text = "당기기 전에 손가락을 두 바퀴 돌리게.\n나무를 뚫고 지나가네."; LESSONS[9].tag = "한 손일 때 · 돌려서 휘기"; LESSONS[9].text = "손가락 하나로도 휠 수 있네. 한 바퀴 돌리고,\n잠깐 멈췄다가, 아래로 당기게.";
     LESSONS[7].tag = "보초의 눈"; LESSONS[7].text = "다른 보초가 보지 않는 보초부터 쏘게.\n쓰러지는 것을 보면 종을 울리네.";
   }
-  if (window.__LEARN) LESSONS[2].text = "멀수록 화살은 아래로 가라앉네.\n활을 조금 더 들어, 점선 끝을 표적에 대게.";
+  if (window.__LEARN) LESSONS[2].text = "멀수록 화살은 아래로 가라앉네.\n먹선을 보며 활을 조금 더 들게.";
   if (window.__LEARN) LESSONS[8].text = "움직이는 배는 지금 자리가 아니라\n곧 닿을 자리를 겨누게.";
 
   // ============================================================================
@@ -2256,7 +2256,13 @@
     if (!fullDrawn && rawDown <= CONFIG.drawPullFullPx) {
       aimY = CONFIG.readyAimY - pull * (CONFIG.readyAimY - CONFIG.aimBaseY);
     } else {
-      aimY = Math.max(CONFIG.aimYTop, Math.min(CONFIG.aimYBottom, CONFIG.aimBaseY + (rawDown - CONFIG.drawPullFullPx) * CONFIG.aimRatio));
+      // 당긴 뒤에는 손의 이동량을 활의 고각으로 바꾼다. 발사와 안내선은 같은 광선을 쓴다.
+      const pitch = y => Math.atan((VH / 2 - y) / VZ.F);
+      const delta = (rawDown - CONFIG.drawPullFullPx) * CONFIG.aimRatio;
+      const limit = delta < 0 ? CONFIG.aimYTop : CONFIG.aimYBottom;
+      const ratio = Math.min(1, delta / (limit - CONFIG.aimBaseY));
+      const angle = pitch(CONFIG.aimBaseY) + (pitch(limit) - pitch(CONFIG.aimBaseY)) * ratio;
+      aimY = VH / 2 - VZ.F * Math.tan(angle);
     }
     return { pull, aimX, aimY };
   }
@@ -3072,7 +3078,9 @@
 
   // 겨눔 확대(VZ): 조준 계산은 늘 같은 화면에서 하고, 보이는 화면만 확대한다. (cx,cy)=계산 화면의 겨눈 곳 → 확대 화면의 (270,400)
   const VZ = { z: 1, w: 0, bw: 0, cx: 270, cy: 445, gx: 306, gy: 770, S: 0.36, F: VH * 0.5 / Math.tan(CONFIG.baseFov * Math.PI / 360), AX: 270, AY: 400 };
-  const vzS = () => [VZ.cx + (VZ.AX - VZ.cx) * VZ.w, VZ.cy + (VZ.AY - VZ.cy) * VZ.w];
+  // 조준점이 화면 중앙에 붙어 버리지 않게, 줌을 해도 활을 든 각도를 남긴다.
+  const pitchOffset = () => Math.atan((VZ.cy - CONFIG.aimBaseY) / VZ.F) * 420;
+  const vzS = () => [VZ.cx + (VZ.AX - VZ.cx) * VZ.w, VZ.cy + (VZ.AY + pitchOffset() - VZ.cy) * VZ.w];
   const vzMap = (x, y) => { const s = vzS(); return [(x - VZ.cx) * VZ.z + s[0], (y - VZ.cy) * VZ.z + s[1]]; };
   function bowAt(gx, gy, S) { // 확대 화면의 (gx,gy)에 활을 놓는다. 크기는 확대와 상관없이 S, 앞뒤 길이는 그대로라 원근이 산다
     const s = vzS(), D = CONFIG.bowCamDist, d = new THREE.Vector3(0, 0.6, 17.8).normalize(), r = new THREE.Vector3(1, 0, 0), u = new THREE.Vector3().crossVectors(d, r); // 시네마틱 카메라가 움직여도 활은 늘 쏘는 사람 눈 기준
@@ -3386,7 +3394,7 @@
     }
 
     const nockLocalBow = new THREE.Vector3(0, 0.090, 0.14 + p * 0.24);
-    { const b = VZ.bw, a = vzMap(VZ.cx, VZ.cy), m = (p, q) => p + (q - p) * b; VZ.S = m(0.36, 0.6 * (0.7 + 0.3 * VZ.w)); VZ.gx = m(306, a[0] + 92 + (window.__bowDX || 0) + 145 * Math.max(0, Math.min(1.2, state.bendV || 0))); VZ.gy = m(770, a[1] + 250 + (window.__bowDY || 0)); bowAt(VZ.gx, VZ.gy, VZ.S); }
+    { const b = VZ.bw, a = vzMap(VZ.cx, VZ.cy), m = (p, q) => p + (q - p) * b; VZ.S = m(0.36, 0.6 * (0.7 + 0.3 * VZ.w)); VZ.gx = m(306, a[0] + 108 + (window.__bowDX || 0) + 145 * Math.max(0, Math.min(1.2, state.bendV || 0))); VZ.gy = m(770, a[1] - pitchOffset() * VZ.w + 250 + (window.__bowDY || 0)); bowAt(VZ.gx, VZ.gy, VZ.S); }
 
     const fwdDir = aimRayDir.clone().normalize();
     let bowRight = new THREE.Vector3().crossVectors(fwdDir, camUp);
@@ -3395,7 +3403,9 @@
     const bowUp = new THREE.Vector3().crossVectors(bowRight, fwdDir).normalize();
     const qBase = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(bowRight, bowUp, fwdDir.clone().negate()));
     // 한 바퀴 감기 14° 기울기 (2바퀴 관일시/무회전 0° 바로 서기)
-    const tiltDeg = -90 + 3 - 5 * VZ.bw + (turnsAbs === 1 ? Math.sign(state.turns) * 14 : 0); // 활은 세워 잡고, 표적을 가리지 않게 윗고자를 오른쪽으로 살짝 눕힌다
+    // 손목을 살짝 돌려 활을 들수록 윗고자가 시야 바깥쪽으로 기운다.
+    const wrist = state.phase === "drawing" && state.stageId !== 65 ? Math.atan((CONFIG.aimBaseY - state.aimY) / VZ.F) * 57.2958 : 0;
+    const tiltDeg = -90 + 3 + (2 + wrist * 1.5) * VZ.bw + (turnsAbs === 1 ? Math.sign(state.turns) * 14 : 0); // 활은 세워 잡고, 표적을 가리지 않게 윗고자를 오른쪽으로 살짝 눕힌다
     if (tiltDeg !== 0) {
       const qRoll = new THREE.Quaternion().setFromAxisAngle(fwdDir, tiltDeg * (Math.PI / 180));
       qBase.premultiply(qRoll);
@@ -4145,7 +4155,7 @@
       "호수는 깊지만\n바닥까지 볼 필요 없다.",
       "젖은 갈대 소리에\n잠 못 든 밤이 묽어진다.",
       "먼 길을 걸어왔으니\n오늘은 여기 머문다.",
-      "조롱박 하나 맞히는 데\n온 힘을 쓸 것 없다.",
+      "시위를 떠난 뒤엔\n바람도 한 손 거든다.",
       "오늘 밤은 그저\n활을 잡은 것으로 됐다."
     ],
     [
@@ -4154,7 +4164,7 @@
       "잎 스치는 소리에\n귀 안의 소음이 잦아든다.",
       "부러지지 않으려\n휘어지는 법을 배운다.",
       "풍경이 울릴 때마다\n생각 하나를 흘려보낸다.",
-      "돌아갈 집이 없어도\n발밑의 흙은 단단하다.",
+      "발을 한 뼘 벌리니\n어깨가 한결 가볍다.",
       "급하게 당긴 시위는\n손끝만 아프게 한다.",
       "나뭇잎 틈으로 든 빛이\n차가운 손등을 데운다.",
       "애써 지우려 하지 마라.\n잊힐 때가 되면 잊힌다.",
@@ -4194,7 +4204,7 @@
       "무너진 돌 위에도\n이끼는 조용히 자란다.",
       "오래된 돌들은\n시간을 재촉하지 않는다.",
       "금이 간 석탑도\n그늘은 여전히 넉넉하다.",
-      "부서진 담을 보고도\n예전만큼 아프지 않다.",
+      "새 한 마리 날아간 뒤\n가지가 한참을 흔들린다.",
       "돌계단에 앉아\n활시위를 쓸어 본다.",
       "풀벌레 소리가\n저녁 온 줄을 알려 준다.",
       "종소리가 멎은 뒤에\n여운이 더 오래 남는다.",
@@ -4236,12 +4246,12 @@
       "앞이 다 안 보여도\n한 걸음은 갈 수 있다.",
       "안개는 감추는 게 아니라\n잠시 덮어 주는 것이다.",
       "나룻배가 흔들려도\n강물이 아래서 받쳐 준다.",
-      "돌아오지 못한 이름을\n강물에 띄워 보낸다.",
+      "물에 비친 달을 밟고\n작은 벌레가 건너간다.",
       "뱃머리 등불 하나 보고\n천천히 노를 젓는다.",
       "못다 한 마음도\n물안개에 맡겨 두어라.",
       "강 건너 빛이 희미해도\n분명히 거기 있다.",
       "오래 묶인 매듭을\n힘 빼고 천천히 푼다.",
-      "어제의 나를\n더는 미워하지 않는다.",
+      "빈 손바닥에\n활줄 자국이 남았다.",
       "노 젓는 물소리가\n일정해서 편안하다.",
       "안개가 걷히고 나면\n강은 생각보다 좁다.",
       "건너온 물길은\n돌아보지 않아도 빛난다."
@@ -4276,6 +4286,19 @@
     ]
   ];
   
+  const WORDS_ANY = [
+    "어깨를 내려놓게.\n거기 하루가 얹혀 있네.",
+    "방금 떠난 화살은\n이미 잊어도 좋다.",
+    "숨을 들이쉬고,\n천천히 내쉰다.",
+    "깃을 고르는 동안\n바람이 두 번 바뀌었다.",
+    "힘껏 쥐었던 손으로\n풀씨 하나를 집는다.",
+    "눈을 감으니\n먼 물소리가 가까워졌다.",
+    "달을 보느라\n다음 살을 늦게 꺼냈다.",
+    "활을 잠깐 내려놓고\n굽은 등을 편다.",
+    "한 걸음 물러서니\n과녁 옆의 꽃이 보인다.",
+    "손을 펴면\n놓지 못할 것이 없다."
+  ];
+
   const WORDS_AGAIN = [
     "화살은 아직 넉넉하다.\n다시 한 번 당겨 보자.",
     "빗나간 자국이 있어야\n다음 길이 보인다.",
@@ -5086,24 +5109,42 @@
     }
     if (pi && o.hits.length) { o.end = "hit"; o.idx = o.hits[o.hits.length - 1]; } return o;
   }
-  const GD = { a: 0, len: 0, pts: [], gold: 0, end: "", ea: 0, phase: 0 };
+  const GD = { a: 0, len: 0, pts: [], end: "" };
   function updateGuide(dt) {
     const on = state.phase === "drawing" && (state.pullStarted || state.isPreWinding), wound = Math.min(1, Math.abs(state.bendV) / 0.35), pi = Math.abs(state.shape) >= 2, strong = pi || window.__LEARN && state.stageId <= 5 ? 1 : wound, k = r => 1 - Math.exp(-dt / r);
-    GD.a += ((on ? (state.pullStarted ? 0.5 + 0.42 * strong : 0.62 * Math.max(strong, 0.15)) : 0) - GD.a) * k(on ? 0.12 : 0.09); GD.len += ((strong > 0.3 ? 1 : 0.36 + 0.64 * strong) - GD.len) * k(0.14); GD.gold += ((pi ? 1 : 0) - GD.gold) * k(0.1); GD.phase += dt * 34; if (!on) { if (GD.a < 0.01) GD.pts.length = 0; return; }
+    GD.a += ((on ? (state.pullStarted ? 0.5 + 0.42 * strong : 0.62 * Math.max(strong, 0.15)) : 0) - GD.a) * k(on ? 0.12 : 0.09); GD.len = 1; if (!on) { if (GD.a < 0.01) GD.pts.length = 0; return; }
     const T = trace(state.aimX, state.aimY, state.shape, state.simTime), P = T.P, tip0 = nockTip(), nz = nockedArrowMesh.position.z; nockedArrowMesh.position.z = 0.03; nockedArrowMesh.updateMatrixWorld(true); const tip = nockTip(); nockedArrowMesh.position.z = nz; nockedArrowMesh.updateMatrixWorld(true); const ox = tip.x - P[0], oy = tip.y - P[1], oz = tip.z - P[2], pts = []; let last = null; { const c = projectToScreen(tip0); pts.push([c.x, c.y, 0]); }
     for (let i = 0; i < T.n; i += i < 24 ? 2 : 4) { const j = Math.min(i, T.n - 1), s = T.speed * j * BALLISTIC.DT, f = 1 - sstep(0, 18, s); _tq.set(P[j * 3] + ox * f, P[j * 3 + 1] + oy * f, P[j * 3 + 2] + oz * f); const c = projectToScreen(_tq); last = [c.x, c.y, s]; pts.push(last); }
     { const j = T.n - 1, s = T.speed * j * BALLISTIC.DT, f = 1 - sstep(0, 18, s); _tq.set(P[j * 3] + ox * f, P[j * 3 + 1] + oy * f, P[j * 3 + 2] + oz * f); const c = projectToScreen(_tq); pts.push([c.x, c.y, s]); }
-    GD.pts = pts; GD.end = T.end; GD.idx = T.idx; const see = GD.len > 0.93; GD.ea += ((see && (T.end === "hit" || T.end === "block") ? 1 : 0) - GD.ea) * k(0.08);
+    GD.pts = pts; GD.end = T.end; GD.idx = T.idx;
   }
   const _ov6 = drawOverlayUI;
   drawOverlayUI = function () {
     _ov6(); if (GD.a < 0.012 || GD.pts.length < 3 || state.phase === "cinematic" && state.cine.t > 0.3) return; const c = uiCtx, P = GD.pts, dpr = state.dpr; c.save(); c.scale(dpr, dpr); c.lineCap = "round";
-    const EZ = window.__LEARN && state.stageId <= 5; /* 처음 다섯 관문은 점선을 굵게, 닿는 곳에 점 */ const S = P[P.length - 1][2], stop = S * GD.len, col = `${Math.round(mixN(40, 176, GD.gold))},${Math.round(mixN(42, 60, GD.gold))},${Math.round(mixN(52, 34, GD.gold))}`;
-    let acc = -(GD.phase % 15), px = P[0][0], py = P[0][1];
-    for (let i = 1; i < P.length; i++) { const [x, y, s] = P[i], l = Math.hypot(x - px, y - py); if (l < 0.01) continue; if (s > stop) break; const fade = (0.4 + 0.6 * Math.min(1, s / 1.2)) * (GD.len > 0.93 ? 1 - 0.35 * s / S : Math.max(0, 1 - s / stop)), w = mixN(3.1, 1.5, sstep(0, 26, s)) * (EZ ? 1.9 : 1), al = EZ ? Math.min(1, GD.a * 1.1) * Math.max(0.9 * Math.min(1, fade * 3), fade) : GD.a * fade;
-      c.strokeStyle = `rgba(${col},${(al * 0.3).toFixed(3)})`; c.lineWidth = w * 0.8; c.beginPath(); c.moveTo(px, py); c.lineTo(x, y); c.stroke();
-      for (; acc < l; acc += 15) { if (acc < 0) continue; const a0 = acc / l, a1 = Math.min(1, (acc + 6) / l); c.strokeStyle = `rgba(${col},${al.toFixed(3)})`; c.lineWidth = w; c.beginPath(); c.moveTo(px + (x - px) * a0, py + (y - py) * a0); c.lineTo(px + (x - px) * a1, py + (y - py) * a1); c.stroke(); } acc -= l; px = x; py = y; }
-    if (GD.ea > 0.03) { const e = P[P.length - 1], hit = GD.end === "hit", r = hit ? 17 : 10, q = hit ? col : "255,132,104", g = c.createRadialGradient(e[0], e[1], 0, e[0], e[1], r); g.addColorStop(0, `rgba(${q},${(0.75 * GD.ea * GD.a).toFixed(3)})`); g.addColorStop(1, `rgba(${q},0)`); c.fillStyle = g; c.beginPath(); c.arc(e[0], e[1], r, 0, 7); c.fill(); if (hit && EZ) { c.fillStyle = `rgba(176,48,28,${(GD.ea * Math.min(1, GD.a * 1.2)).toFixed(3)})`; c.beginPath(); c.arc(e[0], e[1], 5.5, 0, 7); c.fill(); } if (!hit) { c.strokeStyle = `rgba(${q},${(0.9 * GD.ea * GD.a).toFixed(3)})`; c.lineWidth = 1.8; c.beginPath(); c.moveTo(e[0] - 4, e[1] - 4); c.lineTo(e[0] + 4, e[1] + 4); c.moveTo(e[0] + 4, e[1] - 4); c.lineTo(e[0] - 4, e[1] + 4); c.stroke(); } }
+    // 화살촉에서 시작해 화면에 그려진 살선을 따라 먹이 옅어진다.
+    const lengths = [0];
+    for (let i = 1; i < P.length; i++) {
+      lengths.push(lengths[i-1] + Math.hypot(P[i][0]-P[i-1][0], P[i][1]-P[i-1][1]));
+    }
+    const total = lengths[lengths.length-1] || 1;
+    c.setLineDash([]);
+    c.lineWidth = 2.8;
+    c.lineJoin = "round";
+    const ink = i => "rgba(24,23,22," + GD.a * (1 - lengths[i] / total) + ")";
+    // 직선은 한 획으로, 굽은 곳에서는 진행 방향에 맞추어 그라데이션을 돌린다.
+    for (let i = 0; i < P.length - 1;) {
+      let j = i + 1;
+      while (j + 1 < P.length &&
+        Math.hypot(P[j+1][0]-P[i][0], P[j+1][1]-P[i][1]) >= (lengths[j+1]-lengths[i]) * 0.985) j++;
+      const fade = c.createLinearGradient(P[i][0], P[i][1], P[j][0], P[j][1]);
+      fade.addColorStop(0, ink(i)); fade.addColorStop(1, ink(j));
+      c.strokeStyle = fade;
+      c.lineCap = "butt";
+      c.beginPath(); c.moveTo(P[i][0], P[i][1]);
+      for (let k = i+1; k <= j; k++) c.lineTo(P[k][0], P[k][1]);
+      c.stroke();
+      i = j;
+    }
     c.restore();
   };
 
@@ -5219,13 +5260,13 @@
       ["물레 사이로", "날개 사이가 빌 때 쏘게.", {}, [lan(0.2, 2.5, -26), wheel(0.5, 1.35, 0.75)], [lan(-3, 2.9, -33)]],
       ["엇갈린 박자", "두 통나무가 함께 비키는 때를 보게.", {}, [lan(-2.1, 2.3, -25), log(0.5, 0.6, 1.5)], [lan(2.2, 2.6, -31), log(0.42, 0.55, 1.2), log(0.66, 0.55, 1.75, { ph: 1.4, r: 0.5 })]],
 
-      ["휘는 화살", "감은 쪽으로 휘네. 점선을 보며 돌아 치게.", { lesson: 5 }, [gd(-0.6, 2.7, -32), pillar(0.5, 0.86, -0.12)], [gd(2.6, 2.8, -28)]],
+      ["휘는 화살", "감은 쪽으로 휘네. 먹선을 보며 돌아 치게.", { lesson: 5 }, [gd(-0.6, 2.7, -32), pillar(0.5, 0.86, -0.12)], [gd(2.6, 2.8, -28)]],
       ["좌우의 기둥", "왼쪽이 막혔으면 오른쪽으로 돌아 치게.", {}, [gd(-2.4, 2.6, -31), pillar(0.52, 0.9, -0.25)], [gd(2.6, 3, -39), pillar(0.5, 0.95, 0.3)]],
       ["얕게, 깊게", "얇은 것은 조금, 두꺼운 것은 많이 감게.", {}, [gd(-1.9, 2.6, -29), pillar(0.55, 0.62, 0)], [gd(1.9, 3, -43), pillar(0.42, 1.35, 0)]],
       ["숲의 문지기", "기둥을 돌아 치되, 통나무가 비킬 때 쏘게.", {}, [gd(0, 2.8, -36), pillar(0.5, 0.9, 0), log(0.68, 0.7, 1.2, { dx: 0 })], [wb(3.3, 3.6, -45)]],
       ["대숲의 끝", "기둥은 돌아 치고, 물레는 틈을 노리게.", {}, [gd(-2.8, 2.5, -30), pillar(0.5, 0.95, 0.1)], [gd(0.2, 3.2, -42), wheel(0.45, 1.3, 0.9)], [wb(3.3, 3.8, -49), pillar(0.45, 1.05, -0.1)]],
 
-      ["붉은 점선", "두 바퀴 감아 점선이 붉어지면 나무를 뚫네.", { lesson: 3 }, [dm(-2.25, 1.55, -29), screen(0.62, 2.5, 2.3)], [dm(2.7, 2.05, -45), screen(0.45, 2.7, 2.5), shield(0.82, 0.96)]],
+      ["나무 너머", "두 바퀴 감으면 나무를 뚫네.", { lesson: 3 }, [dm(-2.25, 1.55, -29), screen(0.62, 2.5, 2.3)], [dm(2.7, 2.05, -45), screen(0.45, 2.7, 2.5), shield(0.82, 0.96)]],
       ["오가는 방패", "기다려도 되고, 감아 뚫어도 되네.", {}, [dm(-2.25, 1.55, -29), shield(0.7, 0.8, { ax: 0.95, spd: 0.9 })], [lan(2.2, 2.7, -33), shield(0.55, 0.75, { ax: 0.9, spd: 1.15, ph: 1 })]],
       ["물레방아", "물레는 못 뚫네. 날개 사이를 노리게.", {}, [dm(-2.25, 1.55, -29), wheel(0.48, 1.3, 0.7), shield(0.8, 0.72)], [dm(2.7, 2.05, -45), wheel(0.5, 1.45, -0.8)]],
       ["겹방패", "두 바퀴를 감으면 겹친 방패도 한 번에 뚫네.", {}, [dm(-2.25, 1.55, -29), screen(0.42, 2.4, 2.3), shield(0.64, 0.75), shield(0.82, 0.72)], [dm(2.7, 2.05, -45), log(0.45, 0.6, 1.3), shield(0.8, 0.96)]],
@@ -5257,7 +5298,7 @@
 
       ["움직이는 배", "배가 갈 앞길을 미리 겨누게.", { lesson: 8 }, [T("wuxiaEnemy", 3.1, 0.36, -53, { role: "guard", onBoat: true, patrolAmp: 2.1, patrolSpd: 0.42, facing: 3.1, fov: 0.6, range: 3.6 })], [lan(-2.6, 2.6, -30), log(0.5, 0.6, 1.3)]],
       ["나루의 짐짝", "줄 매듭을 끊으면 짐짝이 떨어지네.", { rope: 1 }, [T("ropeTarget", -2.75, 4.65, -35, { swayX: 0.58, swaySpd: 0.56, dropTargetIdx: 1 })], [T("wuxiaEnemy", -2.75, 0.76, -35, { role: "guard", facing: 0.15, rotSpd: 0.11, fov: 0.6, range: 3.6 }), shield(0.6, 0.8)], [lan(2.3, 2.8, -38), wheel(0.5, 1.4, 0.8)]],
-      ["안개 속 물레", "안개가 짙으니 점선을 보고 쏘게.", {}, [T("wuxiaEnemy", -2.75, 0.76, -35, { role: "guard", facing: 0.15, rotSpd: 0.11, fov: 0.6, range: 3.6 }), wheel(0.5, 1.35, 0.75)], [lan(0.6, 2.9, -42), pillar(0.5, 1.0, 0)], [lan(3.2, 2.6, -34)]],
+      ["안개 속 물레", "안개가 짙으니 먹선을 보고 쏘게.", {}, [T("wuxiaEnemy", -2.75, 0.76, -35, { role: "guard", facing: 0.15, rotSpd: 0.11, fov: 0.6, range: 3.6 }), wheel(0.5, 1.35, 0.75)], [lan(0.6, 2.9, -42), pillar(0.5, 1.0, 0)], [lan(3.2, 2.6, -34)]],
       ["배와 통나무", "배와 통나무가 어긋나는 때를 보게.", {}, [T("wuxiaEnemy", 3.1, 0.36, -53, { role: "guard", onBoat: true, patrolAmp: 1.8, patrolSpd: 0.42, facing: 3.1, fov: 0.6, range: 3.6 }), log(0.4, 0.55, 1.1)], [lan(-2.4, 2.8, -36), pillar(0.5, 1.1, 0), log(0.75, 0.5, 1.5)]],
       ["마지막 나룻배", "문과 기둥을 넘고, 배 위 방패를 뚫게.", {}, [lan(0, 2.9, -36), gate(0.5, 1.5, 2.0, 1.0, 1.0)], [T("wuxiaEnemy", -2.75, 0.76, -35, { role: "guard", facing: 0.15, rotSpd: 0.11, fov: 0.6, range: 3.6 }), pillar(0.5, 1.0, 0)], [T("wuxiaEnemy", 3.1, 0.36, -53, { role: "guard", onBoat: true, patrolAmp: 2.1, patrolSpd: 0.45, facing: 3.1, fov: 0.6, range: 3.6 }), shield(0.42, 0.7, { ax: 0.8, spd: 0.9 })]],
 
@@ -5290,7 +5331,7 @@
       ["대숲의 끝", "흔들리는 것, 먼 것, 지나가는 것.", {}, [sw(gd(-2.5, 2.6, -26), 0.3, 0.7)], [gd(0.3, 3, -36), log(0.5, 0.62, 1.2)], [wb(3, 3.9, -42)]],
 
       ["바람의 결", "깃발이 눕는 반대쪽을 겨누게.", { lesson: 4, wind: -2 }, [kt(0.2, 3.3, -25)]],
-      ["조금 센 바람", "점선이 바람까지 셈해 주네. 점선 끝을 맞추게.", { wind: -3.2 }, [kt(-1.8, 3.2, -29)], [kt(2.2, 3.8, -35, 1.5)]],
+      ["조금 센 바람", "먹선이 바람까지 셈해 주네. 바람을 읽고 놓게.", { wind: -3.2 }, [kt(-1.8, 3.2, -29)], [kt(2.2, 3.8, -35, 1.5)]],
       ["돌아선 바람", "바람이 반대로 부네. 깃발을 다시 보게.", { wind: 3.2 }, [kt(1.8, 3.2, -30)], [kt(-2.3, 3.9, -40, 1)]],
       ["먼 연", "멀리 갈수록 바람은 오래 부네.", { wind: -4 }, [kt(-0.4, 3.6, -36)], [kt(3, 4.4, -50, 2)]],
       ["절벽 끝 세 연", "바람이 세네. 먼 연일수록 더 비껴 겨누게.", { wind: 4.4 }, [kt(-0.3, 3.4, -32)], [kt(-2.9, 3.6, -43, 1.5)], [kt(2.9, 4.6, -53, 2.9)]],
@@ -5309,7 +5350,7 @@
 
       ["움직이는 배", "배가 갈 앞길을 겨누게.", { lesson: 8 }, [boat(-53, 1.4, 0.34)], [lan(-2.4, 2.5, -32)]],
       ["꿰뚫는 화살", "당기기 전에 손가락을 두 바퀴 돌리게. 종이와 나무를 뚫네.", { lesson: 3 }, [lan(-0.2, 2.5, -34), screen(0.55, 2.2, 2.2)], [lan(2.8, 2.7, -44)]],
-      ["안개 속 기둥", "안개가 짙네. 점선을 보고 쏘게.", {}, [lan(0.4, 2.9, -42), pillar(0.5, 1.0, 0)], [boat(-53, 1.8, 0.4)]],
+      ["안개 속 기둥", "안개가 짙네. 먹선을 보고 쏘게.", {}, [lan(0.4, 2.9, -42), pillar(0.5, 1.0, 0)], [boat(-53, 1.8, 0.4)]],
       ["바람 부는 나루", "바람과 통나무와 먼 등. 배운 대로.", { wind: -3 }, [lan(0, 2.9, -40), log(0.5, 0.6, 1.2)], [lan(-3, 2.8, -50)], [lan(2.9, 2.6, -36)]],
       ["노인의 배웅", "숨을 고르고 셋을 잇게.", {}, [lan(-2.5, 2.7, -38), pillar(0.5, 1.05, 0.1)], [lan(0.2, 3, -48), wheel(0.45, 1.4, 0.85)], [boat(-53, 2.1, 0.44)]]
     ];
@@ -5363,7 +5404,7 @@
           [RB(2.4, -32, { span: 1.3 })]],
         ["나무 뒤 사슴", "나무 기둥을 휘어 돌아 사슴을 맞히기로 하였다.", {},
           [DR(-0.5, -34, { span: 0.65 }), pillar(0.5, 0.85, -0.15)]],
-        ["두 마리 사슴", "걷는 사슴의 앞자리를 점선으로 맞추어 둘을 이어 쏘기로 하였다.", {},
+        ["두 마리 사슴", "걷는 사슴의 앞자리를 먹선으로 맞추어 둘을 이어 쏘기로 하였다.", {},
           [DR(-2.2, -32, { span: 1.45 })],
           [DR(2.4, -40, { span: 1.45 })]],
         ["수풀 뒤 멧돼지", "앞의 울타리를 두 바퀴 돌려 뚫고 멧돼지를 맞히기로 하였다.", {},
@@ -5391,7 +5432,7 @@
     ADD([
       ["강 위의 배", "배가 갈 앞길을 겨누기로 하였다.", {}, [BT(2.0, 0.4)], [lan(-2.6, 2.6, -30)]],
       ["매달린 짐", "밧줄을 쏘면 짐이 그 아래로 떨어질 것이었다.", { rope: 1 }, [T("ropeTarget", -2.75, 4.65, -35, { swayX: 0.58, swaySpd: 0.56, dropTargetIdx: 1 })], [PIER(), shield(0.6, 0.8)], [lan(2.3, 2.8, -38)]],
-      ["안개 속 등불", "안개가 짙어 점선을 보고 쏘기로 하였다.", {}, [PIER(), wheel(0.5, 1.35, 0.7)], [lan(0.6, 2.9, -42), pillar(0.5, 1.0, 0)]],
+      ["안개 속 등불", "안개가 짙어 먹선을 보고 쏘기로 하였다.", {}, [PIER(), wheel(0.5, 1.35, 0.7)], [lan(0.6, 2.9, -42), pillar(0.5, 1.0, 0)]],
       ["배와 통나무", "배와 통나무가 어긋나는 때를 기다리기로 하였다.", {}, [BT(1.8, 0.42), log(0.4, 0.55, 1.05)], [lan(-2.4, 2.8, -36), pillar(0.5, 1.0, 0)]],
       ["마지막 나룻배", "문을 넘고, 기둥을 돌고, 배를 맨 뒤에 두기로 하였다.", {}, [lan(0, 2.9, -36), gate(0.5, 1.5, 2.0, 1.0, 1.0)], [PIER(), pillar(0.5, 1.0, 0)], [BT(2.1, 0.45)]]
     ], ["ferry", "drizzle", 0, "십장 · 안개 나루"], { place: 1 });
@@ -5506,18 +5547,37 @@
   // ============================================================================
   // 달로 건너가기: 성적표 없이, 시선이 달로 오르고 달빛 속에서 다음 자리로 바뀐 뒤 같은 달에서 내려온다(한 호흡)
   // ============================================================================
-  const WORDS = ["숨을 들이쉬고,\n천천히 내쉰다.", "방금 떠난 화살은\n이미 잊어도 좋다.", "마음이 고요하면\n달도 흔들리지 않는다.", "잘 쏘려 하지 말고\n그저 놓게.", "바람이 지나간 자리에\n아무것도 남지 않았다.", "서두를 것 없다.\n밤은 길다.", "한 번의 숨,\n한 번의 화살.", "생각은 물결 같아서\n두면 가라앉는다.", "어깨를 내려놓게.\n거기 하루가 얹혀 있네.", "멀리 보고,\n가까이 숨 쉬게.", "소리가 멎은 뒤의\n고요를 듣게.", "손을 펴면\n놓지 못할 것이 없다."];
+  const verses = WORDS_CH.flat().concat(WORDS_ANY);
   let cross = null; const SWAP = 2.0, DOWN = 4.0, DONE = 5.7; // 글이 두 줄이라 읽을 틈을 준다. 누르면 빨리 지나간다
-  // 그 장의 글을 한 번씩 다 꺼낸 뒤에 다시 섞는다(껐다 켜도 이어진다). 네 번에 한 번은 어디서나 어울리는 글
-  const wordBag = (() => { let B = {}; try { B = JSON.parse(localStorage.getItem("singung_words") || "{}"); } catch (e) { } return (key, list) => { let b = B[key]; if (!Array.isArray(b) || !b.length || b.some(i => i >= list.length)) { b = list.map((_, i) => i); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } } const r = list[b.pop()]; B[key] = b; try { localStorage.setItem("singung_words", JSON.stringify(B)); } catch (e) { } return r; }; })();
-  const chOf = () => ["lake", "bamboo", "waterfall", "cliff", "ruin", "snow", "market", "ferry", "fortress", "heukru"].indexOf(getStageCfg(state.stageId).env); // 글은 관문 번호가 아니라 장소를 따른다
-  const LEARN_NO = /부서진 담|어제의 나를|돌아갈 집이|돌아오지 못한|조롱박 하나/; if (window.__LEARN) WORDS_CH.forEach((a, i) => { WORDS_CH[i] = a.filter(s => !LEARN_NO.test(s)); }); // 이야기와 부딪치는 글은 배움에서 뺀다
-  const pickWord = again => again ? wordBag("again", WORDS_AGAIN) : Math.random() < 0.25 ? wordBag("any", WORDS) : wordBag("c" + chOf(), WORDS_CH[chOf()] || WORDS);
+  // 같은 기기에서는 이어하기와 다음 회차에도 남은 글부터 꺼낸다.
+  const bags = {};
+  function pickWord(again = false) {
+    const list = again ? WORDS_AGAIN : verses;
+    const key = (location.pathname.endsWith("/learn.html") ? "test" : "main") + "_verse_" + list.length;
+    let bag = bags[key];
+    if (!bag) {
+      try { bag = JSON.parse(localStorage.getItem(key)); } catch (_) {}
+      if (!Array.isArray(bag?.left) || new Set(bag.left).size !== bag.left.length ||
+          bag.left.some(i => !Number.isInteger(i) || !list[i])) bag = { left: [] };
+      bags[key] = bag;
+    }
+    if (!bag.left.length) bag.left = list.map((_, i) => i);
+    const env = ["lake","bamboo","waterfall","cliff","ruin","snow","market","ferry","fortress","heukru"].indexOf(getStageCfg(state.stageId).env);
+    const choices = bag.left.filter(i => i !== bag.last);
+    const local = choices.filter(i => WORDS_CH[env]?.includes(list[i]));
+    const general = choices.filter(i => WORDS_ANY.includes(list[i]));
+    const pool = again ? choices : general.length && (!local.length || Math.random() < 0.08) ? general : local.length ? local : choices;
+    const id = pool[Math.floor(Math.random() * pool.length)] ?? bag.left[0];
+    bag.left.splice(bag.left.indexOf(id), 1);
+    bag.last = id;
+    try { localStorage.setItem(key, JSON.stringify(bag)); } catch (_) {}
+    return list[id];
+  }
   document.head.insertAdjacentHTML("beforeend", "<style>#stageNote,#hintLine,#skipHint,.hud-top{transition:opacity .5s} .crossing #stageNote,.crossing #hintLine,.crossing #skipHint,.crossing .hud-top{opacity:0!important;pointer-events:none}</style>");
   function bowl(f, vol, len) { try { const a = audio.ctx; if (!a || a.state !== "running" || audio.muted) return; [1, 2.71, 5.2].forEach((k, i) => { const o = a.createOscillator(), g = a.createGain(), n = a.currentTime; o.frequency.value = f * k; g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(vol / Math.pow(3, i), n + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, n + len / (1 + i * 0.7)); o.connect(g); g.connect(audio.master || a.destination); o.start(); o.stop(n + len); }); } catch (e) { } } // 싱잉볼 한 번
   function startCross(next, again) {
-    const due = !again && window.__epDue && window.__epDue(next, state.stageId), N = getStageCfg(next), last = state.stageId === STAGES.length && !again;
-    cross = { t: 0, next, built: false, rate: 1, p: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov, word: due ? "" : again ? pickWord(true) : last ? "밤이 고요해졌네.\n언제든 다시 오게." : pickWord(), sub: !due && !again && (N.chapter !== getStageCfg(state.stageId).chapter) ? N.chapter.split(" · ")[1] : "", lesson: 0 };
+    const due = !again && window.__epDue && window.__epDue(next, state.stageId), N = getStageCfg(next);
+    cross = { t: 0, next, built: false, rate: 1, p: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov, word: pickWord(again), sub: !due && !again && (N.chapter !== getStageCfg(state.stageId).chapter) ? N.chapter.split(" · ")[1] : "", lesson: 0 };
     endPanel.classList.remove("show"); document.body.classList.add("crossing"); bowl(196, 0.09, 5);
   }
   const _end9 = checkRoundEnd;
@@ -14291,7 +14351,7 @@ DRESS.man = {
           state.aimY = mixN(CONFIG.readyAimY, 440, L65.pull);
         }
         _st65(dt);
-        if (L65 && !L65.done && !S && !cross && typeof GD !== "undefined") { GD.a = 0; GD.ea = 0; }
+        if (L65 && !L65.done && !S && !cross && typeof GD !== "undefined") { GD.a = 0; }
       };
 
       const finish65 = () => {
@@ -14416,8 +14476,7 @@ DRESS.man = {
     };
     const _st = stepSim; stepSim = function (dt) {
       if (pend) { pend = false; const e = !seen[1] ? EP[0] : state.stageId > 1 && EP.find(q => q.at === state.stageId && !seen[q.at]); if (e) begin(e, state.stageId); } // 이어 할 때, 아직 못 본 이야기가 있으면 먼저 보여 준다
-      if (want) begin(...want);
-      if (window.__LEARN && cross && cross.word) { cross.word = ""; cross.rate = Math.max(cross.rate, 1.7); } // 배움에서는 넘어갈 때 비유 글을 띄우지 않는다(이야기 글 규칙)
+      if (want && (!cross || cross.t >= DOWN + 0.4)) begin(...want);
       _st(dt);
 
       if (!S) return;
